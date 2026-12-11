@@ -219,5 +219,30 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[notify] reminder bridge check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// Handover drawing: once a building is handed over, sales only swap the curtains and lamps; the windows are not redrawn.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.cash = 1e12; S.auto = true;
+    for (let i = 0; i < 3000 && !S.projects.length; i++) step();
+    const p = S.projects[0]; if (!p) return null;
+    Object.assign(p, { status: 'sell', prog: p.months, blocks: 3, fl: 8, upf: 4, sold: 0, rentN: 0 });
+    p.U = p.fl * p.upf * p.blocks; p.o = Math.round(p.U * .4); p.dev = p.U - p.o;
+    S.stageId = p.id; render();
+    const pic = document.querySelector('#stage .pic'), w0 = pic.querySelector('rect.w');
+    p.sold = Math.floor(p.dev / 2); render();
+    return { same: pic.querySelector('rect.w') === w0, cur: pic.querySelectorAll('rect.cur').length, groups: pic.querySelectorAll('g.occ').length };
+  });
+  const ok = r && r.same && r.cur > 0 && r.groups === 3 && !errors.length;
+  console.log(`[handover] windows kept on sale=${r && r.same}, curtains=${r && r.cur}, occupancy groups=${r && r.groups}`);
+  if (!ok) { console.error('[handover] drawing update check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);
