@@ -20,7 +20,7 @@ inşa eder, daireleri satar veya kiraya verir. Oyun sonsuzdur (bitiş yok). Web 
 | `docs/play-store/` | Google Play mağaza metinleri (TR/EN), görseller, Veri güvenliği cevapları, kapalı test adımları. Play Games kurulumu: `play-games.md`. |
 | `docs/privacy.html` | Gizlilik politikası (GitHub Pages: `https://theaob.github.io/concrete-empire/privacy.html`). |
 | `.github/workflows/ci.yml` | Test → imzalı APK + AAB → (main'de) itch.io. |
-| `.github/workflows/pages.yml` | Web sürümü ve gizlilik politikası GitHub Pages'e: `https://theaob.github.io/concrete-empire/`. Settings › Pages › Source: **GitHub Actions** olmalı. |
+| `.github/workflows/pages.yml` | Web sitesi GitHub Pages'e: tanıtım sayfası `https://theaob.github.io/concrete-empire/` (`docs/index.html`), oyun `/play/`, `privacy.html`, `terms.html`. Settings › Pages › Source: **GitHub Actions** olmalı. |
 
 ## APK derleme
 
@@ -52,7 +52,7 @@ uygulama adına yazar. Çıktı: `android/out/ConcreteEmpire-<sürüm>.apk` (v1+
 
 Testler: `npm install && npx playwright install chromium && npm test`.
 
-## Mevcut durum (sürüm 2.4)
+## Mevcut durum (sürüm 2.5)
 
 **Arayüz**
 - Üst bar: nakit, anlık kira (₺/sn, güçlendirme açıkken "×2"), net değer, firma seviyesi, itibar, çimento/demir.
@@ -102,7 +102,8 @@ Testler: `npm install && npx playwright install chromium && npm test`.
 - Kirayla yavaş ilerlerken şantiye ancak 3 sn üst üste nakit yoksa "durdu" olur.
 
 **Android**
-- Paket `com.onur.concreteempire`, son sürüm 2.4 (versionCode 14).
+- Paket `com.onur.concreteempire`, son sürüm 2.5 (versionCode 15).
+- Manifest `android.hardware.screen.portrait` özelliğini `required="false"` bildirir; yoksa dikey kilit yüzünden Play tablet, Chromebook, PC ve XR cihazlarını dışlar. Oyun yine dikey açılır.
 - Play Games `androidx.fragment` 1.1.0 getiriyor (Play Console "eski SDK" uyarısı); `build.gradle` 1.8.9'a sabitler, `build.sh` 1.1.x geri gelirse derlemeyi durdurur.
 - 1.x sürümleri `com.onur.katkarsiligi` paketindeydi; kayıt Ayarlar > Kayıt kodu ile taşınır.
 - Kayıt anahtarları (`kk-tycoon-*`) eski adla kaldı, değiştirilirse kayıtlar kaybolur.

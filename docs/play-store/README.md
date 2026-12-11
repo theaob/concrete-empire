@@ -28,7 +28,7 @@ uygulama imzalama anahtarıyla imzalar. Dosya adında `-TESTKEY` varsa secret'la
 ## Gizlilik politikası adresi
 
 `docs/privacy.html` ve oyunun web sürümü `.github/workflows/pages.yml` ile GitHub Pages'e yayınlanır. Bir kerelik ayar: repo
-**Settings › Pages › Build and deployment › Source: GitHub Actions**. Web sürümü: https://theaob.github.io/concrete-empire/ . Gizlilik adresi:
+**Settings › Pages › Build and deployment › Source: GitHub Actions**. Tanıtım sayfası (mağaza kaydındaki "Web sitesi" alanı için): https://theaob.github.io/concrete-empire/ , web sürümü: https://theaob.github.io/concrete-empire/play/ , kullanım koşulları: https://theaob.github.io/concrete-empire/terms.html . Gizlilik adresi:
 
 **https://theaob.github.io/concrete-empire/privacy.html**
 
@@ -153,6 +153,10 @@ O sayfaya göre önerilen cevaplar (formu doldururken sayfayla bir daha karşıl
 Aktarımda şifreli: Evet. Reklam verisi zorunlu (reklam izlemek isteğe bağlı ama SDK açılışta çalışıyor).
 "Reklamlar: Evet" ve "Reklam kimliği: Evet" beyanları v2.4 AAB'si ile **aynı anda** gönderilmeli; manifest'teki
 `com.google.android.gms.permission.AD_ID` izni bu sürümde eklendi. AdMob kurulumu: [admob.md](admob.md).
+
+**Bildirimler (hatırlatmalar):** Uygulama `POST_NOTIFICATIONS` izni ister (Android 13+). Hatırlatmalar cihazda
+zamanlanan yerel bildirimlerdir; sunucu, push servisi veya Firebase yok, hiçbir veri gönderilmez. Veri güvenliği
+formuna **eklenecek satır yok**, Play Console'da ayrıca izin beyanı da gerekmez.
 
 ---
 
