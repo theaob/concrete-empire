@@ -1112,7 +1112,11 @@ function genListing(){
   const L=firmLv(), fl=ri(D.fl)+lvFloors(L), upf=Math.min(6,ri(D.upf)+lvUpf(L)), blocks=Math.max(1,Math.min(blockCap(L),Math.ceil(m2ps()*MIN_SECS/((fl+Math.floor(E('arch')+1e-9))*upf*100))));
   /* The owner's bottom line is a share, but deals are struck in whole flats (rounded up). Keep it at or below
      the last flat count that still leaves a profit of ~3 points, so no plot is a guaranteed loss. */
-  const U=(fl+Math.floor(E('arch')+1e-9))*upf*blocks, capF=Math.floor(((1-unitCost(d)/estSale(d,'std'))*100-3)/100*U+1e-9);
+  const U=(fl+Math.floor(E('arch')+1e-9))*upf*blocks, Pr=estSale(d,'std');
+  /* When your cash can't cover the build, the off-plan discount comes out of the margin too, so the cap counts it. */
+  let capF=Math.floor(((1-unitCost(d)/Pr)*100-3)/100*U+1e-9);
+  { const pl={d,fl,upf,blocks}, ok=o=>dealProfit(pl,o,0,'std')>=0.03*U*Pr;
+    if(capF>1&&!ok(capF)){ let lo=1, hi=capF; while(lo<hi){ const m=Math.ceil((lo+hi)/2); if(ok(m)) lo=m; else hi=m-1; } capF=lo; } }
   const b=itiPts(), res=Math.min(Math.max(20,rf(T.res)-b),Math.max(1,capF)/U*100), ask=Math.max(res+2,Math.min(85,res+rf(T.gap))), pat=Math.max(2,T.pat+itiPat()+Math.max(0,up('scout')-2));
   const used=new Set(S.listings.map(l=>l.name));
   let name=pick(NAMES); for(let i=0;i<5&&used.has(name);i++) name=pick(NAMES);
@@ -1144,7 +1148,14 @@ const flatsFromPts=(pts,U)=>Math.round(Math.abs(pts)/100*U);
 /* What one of your flats is expected to sell for: the same factors priceOf() books at handover. */
 const estSale=(d,q)=>brandMul()*price(d)*QUAL[q||'std'].price*(1+E('design'));
 /* Break-even: the most flats the owner can take while a standard-quality build still makes money. */
-const beF=l=>{ const U=unitsOf(l); return clamp(Math.ceil(U*(1-unitCost(l.d)/estSale(l.d,'std'))-1e-9)-1,0,U); };
+/* Building past your cash is financed by selling flats off-plan at presellK() of the price. Returns the sales
+   that discount costs on a build of `cost`, given the cash on hand and dev flats of your own (P each). */
+const preLoss=(cost,P,dev,cash)=>{ const k=presellK(); if(k>=1||P<=0) return 0; const n=Math.min(dev,Math.max(0,Math.ceil((cost-cash)/(P*k)-1e-9))); return n*P*(1-k); };
+/* Most flats the owner can get while the deal still pays at standard quality, off-plan financing included. */
+const beF=l=>{ const U=unitsOf(l); let lo=0, hi=clamp(Math.ceil(U*(1-unitCost(l.d)/estSale(l.d,'std'))-1e-9)-1,0,U);
+  if(dealProfit(l,hi,0,'std')>0) return hi;
+  while(lo<hi){ const m=Math.ceil((lo+hi)/2); if(dealProfit(l,m,0,'std')>0) lo=m; else hi=m-1; }
+  return lo; };
 function line(l,kind){return pick(LINES[l.type][kind]).replace('{n}',askF(l)).replace('{u}',unitsOf(l))}
 function toast(t){addLog(t,'badt')}
 
@@ -2133,7 +2144,7 @@ function maxCash(l){return Math.max(0,Math.floor(Math.min(S.cash,unitsOf(l)*pric
 /* What a cash sweetener is worth to this owner, in share points (and so in flats). */
 const cashPts=(l,c)=>c/(unitsOf(l)*price(l.d))*100*TYPES[l.type].cash*(1+E('lawyer'));
 /* Expected profit of a deal: o flats to the owner, c cash, build quality q. */
-function dealProfit(l,o,c,q){ const U=unitsOf(l); return (U-o)*estSale(l.d,q)-U*unitCost(l.d)*QUAL[q||'std'].cost-(c||0); }
+function dealProfit(l,o,c,q){ const U=unitsOf(l), P=estSale(l.d,q), cost=U*unitCost(l.d)*QUAL[q||'std'].cost; return (U-o)*P-cost-(c||0)-preLoss(cost,P,U-o,S.cash-(c||0)); }
 function renderNeg(){
   const l=negListing(), el=$('#neg');
   if(!l){ if(N&&N.gone){/* already rendered */} else closeNeg(); return; }
@@ -2144,14 +2155,14 @@ function renderNeg(){
   let body;
   if(N.deal){
     const Q=QUAL[N.q], dev=U-N.deal.o, total=U*unitCost(l.d)*Q.cost, rev=dev*estSale(l.d,N.q), prof=dealProfit(l,N.deal.o,N.deal.c,N.q);
-    const short=total+N.deal.c-S.cash;
+    const short=total+N.deal.c-S.cash, pl=preLoss(total,estSale(l.d,N.q),dev,S.cash-N.deal.c);
     body=`<div class="note">${LANG==='en'?`Deal shaken on. ${esc(l.name)} gets <b>${N.deal.o}</b> ${N.deal.o===1?'unit':'units'}, you get <b>${dev}</b>${N.deal.c?`, plus ${fmt(N.deal.c)} cash today`:''}. The build takes ${buildMonths(fl)} mo at ${fmt(total/buildMonths(fl))} a month.`:`El sıkışıldı. ${esc(l.name)} <b>${N.deal.o}</b> daire alıyor, sen <b>${dev}</b> daire${N.deal.c?`, artı bugün ${fmt(N.deal.c)} nakit`:''}. İnşaat ${buildMonths(fl)} ay sürer, ayda ${fmt(total/buildMonths(fl))}.`}</div>
       <div class="qsel" role="radiogroup" aria-label="${T('İnşaat kalitesi','Build quality')}"><span class="qsel-l">${T('İnşaat kalitesi','Build quality')}</span>
         ${Object.entries(QUAL).map(([k,x])=>{ const pk=dealProfit(l,N.deal.o,N.deal.c,k); return `<button class="qopt${N.q===k?' on':''}" role="radio" aria-checked="${N.q===k}" data-a="qual" data-c="${k}"><b>${x.name}</b><span>${x.fx}</span><em class="${pk>=0?'pos':'neg'}">${T('Beklenen kâr','Expected profit')} ${fmt(pk)}</em></button>`; }).join('')}</div>
       <div class="proj"><div><span>${T('Senin satışın','Your sales')}</span><b class="num">${fmt(rev)}</b></div><div><span>${T('İnşaat maliyeti','Build cost')}</span><b class="num">${fmt(total)}</b></div>
       <div class="tot"><span>${T('Beklenen kâr','Expected profit')}</span><b class="num ${prof>=0?'pos':'neg'}">${fmt(prof)}</b></div></div>
       ${prof<0?`<div class="note warn">${Object.keys(QUAL).some(k=>dealProfit(l,N.deal.o,N.deal.c,k)>=0)?T('Bu kaliteyle zarar edersin. Kârlı bir kalite seç ya da anlaşmayı bozup pazarlığa dön.','You lose money at this quality. Pick one that pays, or call the deal off and go back to haggling.'):T('Bu anlaşma hiçbir kalitede kâr bırakmıyor. Anlaşmayı bozup pazarlığa dönebilirsin.','This deal makes no money at any quality. You can call it off and go back to haggling.')}</div>`
-        :short>0.5?`<div class="note">${T(`Kasan inşaatın tamamını karşılamıyor (${fmt(short)} eksik). Farkı inşaat sürerken maketten satışla kapatırsın; maketten satış piyasa fiyatının ${pc(presellK())} kadarını getirir.`,`Your cash doesn't cover the whole build (${fmt(short)} short). You'll bridge it with off-plan sales during the build, which bring in ${pc(presellK())} of the market price.`)}</div>`:''}
+        :short>0.5?`<div class="note">${T(`Kasan inşaatın tamamını karşılamıyor (${fmt(short)} eksik). Farkı inşaat sürerken maketten satışla kapatırsın; maketten satış piyasa fiyatının ${pc(presellK())} kadarını getirir${pl>0.005?` ve beklenen kârdan ${fmt(pl)} düşülmüştür`:''}.`,`Your cash doesn't cover the whole build (${fmt(short)} short). You'll bridge it with off-plan sales during the build, which bring in ${pc(presellK())} of the market price${pl>0.005?`; the expected profit already counts that ${fmt(pl)} discount`:''}.`)}</div>`:''}
       <div class="row"><button class="btn" data-a="sign">${N.sure2?T('Zararına imzala: emin misin?','Sign at a loss: are you sure?'):T('İmzala ve temeli at','Sign & break ground')}</button><button class="link" data-a="undeal">${T('Anlaşmayı boz (1 sabır)','Call the deal off (1 patience)')}</button></div>`;
   } else {
     const last=l.last, pct=n=>(clamp(n/U,0,1)*100).toFixed(2);
@@ -2218,7 +2229,7 @@ function updatePreview(){
   }
   $('#negTally').innerHTML=`<span><i style="background:var(--rust)"></i><b>${o}</b>${T('ev sahibine','to owner')}</span><span><i style="background:var(--hiviz)"></i><b>${U-o}</b>${T('sana','to you')}</span>`;
   if(N.deal) return;
-  const dev=U-N.o, total=U*unitCost(l.d), rev=dev*estSale(l.d,'std'), prof=rev-total-N.c;
+  const dev=U-N.o, total=U*unitCost(l.d), prof=dealProfit(l,N.o,N.c,'std'), rev=prof+total+N.c;   /* sales net of any off-plan discount */
   $('#oOwn').textContent=fmtM2(N.o); $('#oMe').textContent=fmtM2(dev);
   const on=$('#oN'); if(on&&document.activeElement!==on) on.value=N.o; const so=$('#sO'); if(so&&+so.value!==N.o) so.value=N.o;
   if($('#cLbl')) $('#cLbl').textContent=N.c?fmt(N.c):T('yok','none');
@@ -2332,7 +2343,7 @@ const AUTO_SECS=20, AUTO_K=0.5, AUTO_MARGIN=1.05;
 const autoOn=()=>S.auto!==false;
 function autoPlan(l){
   const U=unitsOf(l), total=U*unitCost(l.d)*AUTO_MARGIN, pr=brandMul()*price(l.d)*(1+E('design'));
-  const lo=clamp(resF(l),1,U-1), ok=o=>(U-o)*pr>=total&&S.cash+(U-o)*pr*presellK()>=total;
+  const lo=clamp(resF(l),1,U-1), ok=o=>(U-o)*pr-preLoss(U*unitCost(l.d),pr,U-o,S.cash)>=total&&S.cash+(U-o)*pr*presellK()>=total;
   let o=clamp(Math.ceil((effRes(l)+(l.ask-effRes(l))*AUTO_K)/100*U-1e-9),lo,Math.max(lo,Math.min(askF(l),U-1)));
   while(o>lo&&!ok(o)) o--;
   return ok(o)?o:null;
