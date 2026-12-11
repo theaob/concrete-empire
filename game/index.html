@@ -297,8 +297,8 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
   .live .drum-s{animation:drum .9s linear infinite}
   .live .whl{animation:none}
   .stage .bsvg .w{animation:winIn .5s cubic-bezier(.3,1.5,.5,1) backwards}
-  .bsvg .bt1,.bsvg .bt2{animation:bunt 1.6s ease-in-out infinite}
-  .bsvg .flag{animation:flag 1.1s ease-in-out infinite}
+  .bsvg .bt1,.bsvg .bt2{animation:bunt 1.6s ease-in-out 3}
+  .bsvg .flag{animation:flag 1.1s ease-in-out 4}
 }
 .stage.idle .bsvg *{animation-play-state:paused!important}
 .stage.idle .bsvg .spark,.stage.idle .bsvg .dust{display:none}
@@ -1370,6 +1370,14 @@ function siteSvg(p,f,B={}){
   const cols=[x0+1.5]; for(let c=1;c<upf;c++) cols.push(x0+pad+c*UW); cols.push(x1-1.5);
   const winX=c=>x0+pad+c*UW+3, fy=i=>gY-(i+1)*FH;      // floor i spans fy(i)..fy(i)+FH
   const devIdx=[]; for(let i=0;i<U;i++){ const g=bi*U+i; devIdx[i]=isOwner(g,Ut,oD)?-1:g-Math.floor(g*oD/Ut); }
+  /* after handover: curtains on sold units, a lamp on rented ones. They sit in one group per block so that
+     a sale only swaps this group (drawPic) instead of rebuilding the whole drawing. */
+  const occ=()=>{ let o=''; for(let u=0;u<U;u++){ const d=devIdx[u]; if(d<0) continue;
+    const wx=winX(u%upf), wy=fy(Math.floor(u/upf))+4;
+    if(d<soldD) o+=`<rect class="cur" x="${wx}" y="${wy+(FH-8)/2}" width="${UW-6}" height="${(FH-8)/2}"/>`;
+    else if(d>=devD-rentD) o+=`<circle class="lamp" cx="${wx+(UW-6)/2}" cy="${wy+2.5}" r="1.6"/><path class="rnt" d="M${wx+1} ${wy+FH-9.5}h${UW-8}"/>`; }
+    return o; };
+  if(B.occ) return occ();
   const s=[];
   if(first) s.push(`<defs>
     <pattern id="brk" width="8" height="4" patternUnits="userSpaceOnUse"><rect class="brk-bg" width="8" height="4"/><path class="brk-ln" d="M0 .5H8M0 2.5H8M2 .5V2.5M6 2.5V4.5"/></pattern>
@@ -1395,7 +1403,7 @@ function siteSvg(p,f,B={}){
   if(p.d==='sea'&&!B.noSky){ let w=`M0 ${gY+10}`; for(let x=0;x<W;x+=10) w+=` q2.5 -3 5 0 t5 0`; s.push(`<path class="sea" d="${w}"/>`); }
 
   /* brick infill with window openings */
-  for(let i=0;i<fl;i++){
+  for(let i=0;i<(done?0:fl);i++){   /* once handed over the plaster covers all of it */
     const h=clamp(wallF-i,0,1)*FH; if(h<=0) break;
     const y=fy(i)+FH-h;
     s.push(`<rect class="brick" x="${x0}" y="${y.toFixed(1)}" width="${bw}" height="${h.toFixed(1)}"/>`);
@@ -1404,7 +1412,7 @@ function siteSvg(p,f,B={}){
   /* RC frame: columns and slabs; the floor in progress has timber formwork and starter bars */
   for(let i=0;i<Math.min(frameN,fl);i++){
     const y=fy(i);
-    cols.forEach(cx=>s.push(`<rect class="col" x="${cx-1.5}" y="${y+3}" width="3" height="${FH-3}"/>`));
+    if(!done) cols.forEach(cx=>s.push(`<rect class="col" x="${cx-1.5}" y="${y+3}" width="3" height="${FH-3}"/>`));
     s.push(`<rect class="slab" x="${x0-2}" y="${y}" width="${bw+4}" height="3"/>`);
   }
   if(!done&&f>=PH.frame[0]&&frameN<fl){
@@ -1434,13 +1442,12 @@ function siteSvg(p,f,B={}){
         const u=i*upf+c, own=devIdx[u]<0, wx=winX(c), wy=fy(i)+4;
         if(done){
           s.push(`<rect class="w ${own?'o':'m'}" data-i="${u}" style="animation-delay:${c*70}ms" x="${wx}" y="${wy}" width="${UW-6}" height="${FH-8}" rx="1"/>`);
-          if(!own&&devIdx[u]<soldD) s.push(`<rect class="cur" x="${wx}" y="${wy+(FH-8)/2}" width="${UW-6}" height="${(FH-8)/2}"/>`);
-          else if(!own&&devIdx[u]>=devD-rentD) s.push(`<circle class="lamp" cx="${wx+(UW-6)/2}" cy="${wy+2.5}" r="1.6"/><path class="rnt" d="M${wx+1} ${wy+FH-9.5}h${UW-8}"/>`);
         } else s.push(`<rect class="glass" style="animation-delay:${c*70}ms" x="${wx}" y="${wy}" width="${UW-6}" height="${FH-8}" rx="1"/><line class="mull" x1="${wx+(UW-6)/2}" y1="${wy}" x2="${wx+(UW-6)/2}" y2="${wy+FH-8}"/>`);
         s.push(`<rect class="sill" x="${wx-1}" y="${wy+FH-8}" width="${UW-4}" height="1.5"/>`);
       }
     }
   }
+  if(done) s.push(`<g class="occ" data-b="${bi}">${occ()}</g>`);
   if(done||plF>=fl) s.push(`<rect class="door" x="${x0+bw/2-5}" y="${gY-11}" width="10" height="11"/>`);
   if(f>=PH.frame[0]||done) s.push(`<rect class="edge" x="${x0}" y="${gY-Math.min(fl,Math.max(frameF,done?fl:0))*FH}" width="${bw}" height="${Math.min(fl,Math.max(frameF,done?fl:0))*FH}"/>`);
 
@@ -1562,8 +1569,16 @@ let PICQ=null;
 function drawPic(){
   const p=PICQ; PICQ=null; const el=document.querySelector('#stage .pic'); if(!el||!p) return;
   const building=p.status==='build', f=building?p.prog/p.months:1, dev=Math.max(1,p.dev||1), q=n=>Math.round((n||0)/dev*40);
-  const k=building?`${p.id}|b|${f.toFixed(4)}|${p.stalled?1:0}|${p.pend?1:0}`:`${p.id}|${p.status}|${p.o}|${q(p.sold)}|${q(p.rentN)}`;
-  if(el._k===k) return; el._k=k; const seen=shapeKeys(el); el.innerHTML=siteMulti(p,f); syncLoops(el,seen);
+  const kb=building?`${p.id}|b|${f.toFixed(4)}|${p.stalled?1:0}|${p.pend?1:0}`:`${p.id}|${p.status}|${p.o}`, k=building?kb:`${kb}|${q(p.sold)}|${q(p.rentN)}`;
+  if(el._k===k) return;
+  const B=p.blocks||1;
+  if(!building&&el._kb===kb&&B<=DETAIL_MAX){
+    /* same handed-over drawing, only sales or lettings moved: swap the curtains and lamps, leave the rest alone */
+    const g=el.querySelectorAll('g.occ');
+    if(g.length===B){ g.forEach(n=>{ n.innerHTML=B===1?siteSvg(p,1,{occ:1}):siteSvg(p,1,{bi:+n.dataset.b,nb:B,occ:1}); }); el._k=k; return; }
+  }
+  const again=el._kb===kb;   /* same picture redrawn: one-shot motion (windows, bunting) has already played */
+  el._k=k; el._kb=kb; const seen=shapeKeys(el); el.innerHTML=siteMulti(p,f); syncLoops(el,seen,again);
 }
 /* The site picture is redrawn as work progresses; looping animations (crane, crew, trucks) would restart
    from frame 0 on every redraw. Pin each looping animation to the page clock so a redraw carries on mid-motion. */
@@ -1571,13 +1586,13 @@ function drawPic(){
    shapes that were already on screen jump straight to their end state. */
 const shapeKey=n=>`${n.classList.contains('glass')?'g':'w'}|${n.parentElement?.closest('[transform]')?.getAttribute('transform')||''}|${n.getAttribute('x')}|${n.getAttribute('y')}`;
 function shapeKeys(el){ const s=new Set(); el.querySelectorAll('rect.w,rect.glass').forEach(n=>s.add(shapeKey(n))); return s; }
-function syncLoops(el,seen){
+function syncLoops(el,seen,again){
   if(!el.getAnimations) return;
   const now=document.timeline?.currentTime;
   for(const a of el.getAnimations({subtree:true})){
     try{
       if(a.effect?.getTiming().iterations===Infinity){ if(now!=null) a.currentTime=now; }
-      else if(seen&&seen.has(shapeKey(a.effect.target))) a.finish();
+      else if(again||seen&&seen.has(shapeKey(a.effect.target))) a.finish();
     }catch(e){}
   }
 }
