@@ -352,5 +352,50 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[pace] build floor / level curve check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// Space era: locked until the spaceport (8th mega project) is done; then the fleet mines ore every second, a terraform
+// phase needs both cash and ore, the finished planet returns the stake plus TF_PAY and adds its bonus, the research
+// centre speeds up during a phase, and a save from before the space era opens it without errors.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.auto = true; S.cash = 1e9; S.lv = 40; S.tDone = MEGA_T;
+    S.mega = { n: MEGA.length - 1, st: 0, wk: 0, on: false, cost: null, paid: 0 }; render();
+    const locked = !spaceOpen() && !document.getElementById('sWrap').hidden && /Opens once the spaceport/.test(document.getElementById('space').textContent);
+    S.mega.n = MEGA.length; render();
+    const open = spaceOpen() && !!document.querySelector('[data-a="sfund"]') && !!document.querySelector('[data-a="ship"]');
+    const o0 = S.space.ore; step(); const mined = S.space.ore - o0 > 0;
+    S.space.ore = 0; render(); const noOre = document.querySelector('[data-a="sfund"]').disabled; spaceFund(null); const heldByOre = !S.space.on;
+    const ships0 = S.space.ships, cash0 = S.cash, sc = shipCost(); document.querySelector('[data-a="ship"]').click();
+    const ship = S.space.ships === ships0 + 1 && Math.abs(cash0 - S.cash - sc) < 1e-6 && oreRate() > 0;
+    const d = planetDef(0); let paid = 0, faster = false;
+    for (let st = 0; st < d.n; st++) {
+      S.space.ore += S.space.ore0; S.cash += S.space.cost; paid += S.space.cost;
+      const rp0 = S.res.rp; spaceFund(null); if (st === 0) { const r0 = S.res.rp; step(); faster = S.res.rp - r0 === RES_RATE * RES_MEGA; }
+      for (let i = 0; i < d.wk + 2 && spaceDone() === 0 && S.space.on; i++) step();
+    }
+    const done = spaceDone() === 1 && megaMul('ore') > 1.2;
+    render();
+    const chip = /The Moon/.test(document.getElementById('space').textContent);
+    const old = JSON.parse(JSON.stringify(S)); delete old.space; delete old.incR; delete old.incA;
+    return { old: JSON.stringify(old), locked, open, mined, noOre, heldByOre, ship, faster, done, chip };
+  });
+  const ctx2 = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
+  await ctx2.addInitScript(o => { localStorage.setItem('kk-tycoon-lang-v1', 'tr'); localStorage.setItem('kk-tycoon-v1', o); }, r.old);
+  const page2 = await ctx2.newPage();
+  page2.on('pageerror', e => errors.push(String(e)));
+  await page2.goto(url); await page2.waitForTimeout(1500);
+  const old = await page2.evaluate(() => spaceOpen() && !!S.space && /Terraform|terraform/.test(document.getElementById('space').textContent));
+  const ok = r.locked && r.open && r.mined && r.noOre && r.heldByOre && r.ship && r.faster && r.done && r.chip && old && !errors.length;
+  console.log(`[space] locked before spaceport=${r.locked}, opens=${r.open}, fleet mines=${r.mined}, phase waits for ore=${r.noOre && r.heldByOre}, ship bought=${r.ship}, research faster=${r.faster}, planet done + bonus=${r.done}, shown as done=${r.chip}, old save=${old}`);
+  if (!ok) { console.error('[space] space era check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx2.close();
+  await ctx.close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);

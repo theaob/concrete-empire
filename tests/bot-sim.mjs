@@ -1,0 +1,62 @@
+// Bot simulation: plays a fresh company for N game hours (1 step = 1 s) with a simple greedy policy and prints
+// milestones and income per hour. Not part of CI; used to check pacing after balance changes.
+// Usage: node tests/bot-sim.mjs [hours=30] [path/to/index.html] [js run in the page first, for experiments]
+import { chromium } from 'playwright';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+
+const hours = +(process.argv[2] || 30);
+const url = pathToFileURL(resolve(process.argv[3] || 'game/index.html')).href;
+const browser = await chromium.launch();
+const page = await browser.newPage();
+await page.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
+await page.goto(url);
+await page.waitForTimeout(300);
+await page.evaluate(() => { clearInterval(window.__kkTimer); clearInterval(window.__kkDay); window.save = () => {}; window.render = () => {};
+  Math.random = (() => { let s = 12345; return () => (s = (s * 16807) % 2147483647) / 2147483647; })(); });
+if (process.argv[4]) await page.evaluate(process.argv[4]);
+const out = await page.evaluate(async (hours) => {
+  const log = [], ms = {}, mark = (k, t) => { if (ms[k] == null) ms[k] = t; };
+  S.auto = true; let alt = 0;
+  const hr = t => (t / 3600).toFixed(2);
+  let lastAll = P.all || 0;
+  for (let t = 1; t <= hours * 3600; t++) {
+    step();
+    if (t % 5 === 0) {
+      // crews and upgrades: cheapest first, keep 75 % of cash
+      for (let k = 0; k < 4; k++) {
+        const opts = [...CREWS.map(c => ({ c: crewCost(c), f: () => { S.cash -= crewCost(c); S.crew[c.id] = crewN(c.id) + 1; } })),
+          ...UPG.filter(u => !upMax(u)).map(u => ({ c: upCost(u, up(u.id)), f: () => { S.cash -= upCost(u, up(u.id)); S.up[u.id] = up(u.id) + 1; } }))];
+        opts.sort((a, b) => a.c - b.c); if (opts[0].c <= S.cash * 0.25) opts[0].f(); else break;
+      }
+      // tenders: when the site is free, take every other one at the commission's best margin
+      if (!busy() && firmLv() >= TENDER_LV && (S.tenders || []).length && (alt++ % 2 === 0)) {
+        const tn = S.tenders[0]; openTender(tn.id); tn.model = 'hak'; tn.deal = { rate: tn.maxHak }; tSign(); TN = null;
+      }
+      if (typeof megaOpen === 'function' && megaOpen()) {
+        mark('mega open', t); const m = megaOffer(); if (!m.on && m.cost != null && S.cash >= m.cost) megaFund(null);
+        if (S.mega.n >= 1) mark('1st mega done', t); if (S.mega.n >= 8) mark('spaceport done', t);
+        const r = resS(); const ids = [...RES.map(x => x.id), resNextDeep()];
+        const id = ids.find(x => !r.got.includes(x) && (RES.some(y => y.id === x) || r.got.length >= RES.length)); if (id && r.rp >= resCost()) research(id, null);
+      }
+      if (typeof spaceOpen === 'function' && spaceOpen()) {
+        mark('space open', t); const s = spaceOffer();
+        if (!s.on && s.cost != null && S.cash >= s.cost && s.ore >= s.ore0) spaceFund(null);
+        // a ship when ore holds the next phase back (or will by the end of this one)
+        const need = s.ore0 != null ? s.ore0 : Math.ceil(ORE_K * planetDef(s.n).wk * planetDef(s.n).oreG), endOre = s.ore + (s.on ? oreRate() * (planetDef(s.n).wk - s.wk) : 0);
+        if (endOre < need && shipCost() <= S.cash * 0.3) buyShip(null);
+        for (let i = 1; i <= 12; i++) if (spaceDone() >= i) mark('planet ' + i, t);
+      }
+    }
+    if (t % 3600 === 0) {
+      const all = P.all || 0;
+      log.push(`h${t / 3600}: lv ${firmLv()} cash ${fmt(S.cash)} earned/h ${fmt(all - lastAll)} rate ${fmt(megaRate())}/s brand pts ${brandTotal()} mega ${S.mega ? S.mega.n : 0}${typeof spaceOpen === 'function' && spaceOpen() ? ` | planets ${spaceDone()} phase ${S.space.st} ships ${S.space.ships} ore ${fmtM2(S.space.ore)}${S.space.ore0 ? '/' + fmtM2(S.space.ore0) : ''} ${S.space.on ? 'on' : S.cash < (S.space.cost || 0) ? 'need cash' : 'need ore'}` : ''}`);
+      lastAll = all;
+    }
+    for (const L of [10, 20, 25, 30, 35, 40, 45, 50]) if (firmLv() >= L) mark('lv' + L, t);
+    if (t % 20000 === 0) await new Promise(r => setTimeout(r, 0));
+  }
+  return { log, ms: Object.entries(ms).map(([k, v]) => `${k}: ${hr(v)} h`) };
+}, hours);
+console.log(out.log.join('\n')); console.log(out.ms.join('\n'));
+await browser.close();

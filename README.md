@@ -73,6 +73,12 @@ Testler: `npm install && npx playwright install chromium && npm test`.
 - Araştırma merkezi (uzay teknolojileri) mega projelerle açılır: saniyede 1 AP, mega aşama sürerken ×3 (`RES_RATE`, `RES_MEGA`).
   8 teknoloji istenen sırayla, her alınan sonrakini ×1,8 pahalılaştırır (`RES_C0`=600). Etkiler ılımlı (%5–20), `megaMul` üzerinden;
   sekizinden sonra "Derin uzay" seviyeleri +%2 gelir. Kayıt: `S.res` (`rp`, `got`).
+- Uzay çağı: uzay üssü (8. mega proje) bitince açılır. Gezegenler sırayla terraform edilir (Ay, Mars, Venüs, Europa, Titan,
+  Proxima b, sonra ötegezegenler yarım bonusla). Her aşama nakit (`TF_K`×son ~10 dk ortalama gelir `incRate`×aşama süresi) ve
+  asteroit cevheri ister; gezegen bitince yatırım ×`TF_PAY`=1,25 döner (sadece kâr kazanç sayılır), kalıcı bonus (`megaMul`)
+  ve yarım seviye deneyim. Ay ~1 sa, her gezegen ×1,3 (en çok 8 sa). Madenci gemileri cevher kazar; mega/araştırma hız
+  bonusları ve Hız ×2 reklamı filoyu hızlandırır. Cevher satılmaz. Terraform sürerken araştırma ×3. Kayıt: `S.space`, `S.incR`.
+  Bot (`node tests/bot-sim.mjs 60`): uzay ~13,5 sa'te açılır, 60 sa'te 10 gezegen; seviye hızı uzaysız koşuyla aynı, gelir ~%60–75 fazla.
 - Seviye eşiği `20·L²·1,07^(L−1)` (bot: sv. 10 ≈ 45 dk, 20 ≈ 3 sa, 25/mega ≈ 6 sa). Konut şantiyesi en az `MIN_BUILD=30` sn sürer;
   ihale ve mega proje boyutu da seviyenin kullanabileceği hızla (`lvRate`, `useM2`) sınırlı, fazla ekip hızı birikmez.
   Teslim edilen ihale ~1/40 seviye deneyim verir (`TENDER_XP`). Eski kayıtlar bir kez yarı seviyeye çevrildi (`lvMig2`).
