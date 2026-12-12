@@ -244,5 +244,33 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[handover] drawing update check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// Government tenders: a well-haggled contract beats housing on the same site time, the estate manager doesn't sign
+// housing while you're at the tender table, and a signed progress-pay contract is paid weekly and ends in profit.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.cash = 1e6; S.auto = true; S.market = 3; S.crew = { kalfa: 50, usta: 40, kalip: 30, pompa: 20 };
+    for (let i = 0; i < 300 && busy(); i++) step();
+    S.lv = TENDER_LV; S.tenders = []; refillTenders(); S.listings = []; refill(); render();
+    const t = S.tenders[0], beats = tProfit(t, 'hak', t.maxHak) / t.m2Tot > 1.4 * housingM2();
+    openTender(t.id); document.querySelector('[data-a="tmodel"][data-c="hak"]').click();
+    for (let i = 0; i < AUTO_SECS + 5; i++) step();
+    const held = !busy() && S.listings.length > 0;
+    t.deal = { rate: t.maxHak }; renderTender(); document.querySelector('[data-a="tsign"]').click();
+    const p = S.projects.find(x => x.kind === 'tender'); let bills = 0, last = 0;
+    for (let i = 0; i < 2000 && p.status === 'build'; i++) { step(); if (p.income > last) { bills++; last = p.income; } }
+    return { beats, held, signed: !!p, bills, prof: p.income - p.spent, done: p.status !== 'build' };
+  });
+  const ok = r.beats && r.held && r.signed && r.done && r.bills > 10 && r.prof > 0 && !errors.length;
+  console.log(`[tender] max margin beats housing=${r.beats}, manager held at table=${r.held}, weekly payments=${r.bills}, profit>0=${r.prof > 0}, finished=${r.done}`);
+  if (!ok) { console.error('[tender] government tender check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);
