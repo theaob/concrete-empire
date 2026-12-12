@@ -397,5 +397,37 @@ for (const lang of ['tr', 'en']) {
   await ctx2.close();
   await ctx.close();
 }
+// Money tiers: named up to desilyon / decillion, then aa, ab …; no e-notation even at 1e305 mn, and the phone HUD still fits.
+for (const lang of ['tr', 'en']) {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: lang === 'tr' ? 'tr-TR' : 'en-US' });
+  await ctx.addInitScript(l => localStorage.setItem('kk-tycoon-lang-v1', l), lang);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(500);
+  const r = await page.evaluate(() => {
+    const samples = Object.fromEntries([1.5e9, 123e12, 1e15, 2.5e27, 1e30, 1e33, 1e300].map(m => [m, fmt(m)]));
+    const eNote = []; let wide = 0;
+    for (let k = 3; k <= 305; k++) for (const v of [1, 9.99, 99.9, 999]) {
+      const s = fmt(v * 10 ** k);
+      if (/\de\d/.test(s)) eNote.push(s);
+      wide = Math.max(wide, s.length);
+    }
+    // worst case for the HUD: three digits in a four-letter tier, negative cash, debt on
+    S.cash = -888e15; S.debt = 888e15; render();
+    const cut = [...document.querySelectorAll('#stats .stat span')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim());
+    return { samples, eNote: eNote.slice(0, 5), wide, cut, overflow: document.documentElement.scrollWidth - innerWidth, hud: document.querySelector('#stats').innerText.replace(/\s+/g, ' ') };
+  });
+  const s = r.samples;
+  const want = lang === 'tr'
+    ? { 1.5e9: '₺1,50 katr', 123e12: '₺123 kent', 1e15: '₺1,00 seks', 2.5e27: '₺2,50 des', 1e30: '₺1,00 aa', 1e33: '₺1,00 ab' }
+    : { 1.5e9: '$1.50Qa', 123e12: '$123Qi', 1e15: '$1.00Sx', 2.5e27: '$2.50Dc', 1e30: '$1.00aa', 1e33: '$1.00ab' };
+  const wrong = Object.entries(want).filter(([k, v]) => s[k] !== v).map(([k, v]) => `${k}: ${s[k]} (want ${v})`);
+  const ok = !errors.length && !r.eNote.length && !r.cut.length && r.overflow <= 0 && !wrong.length;
+  console.log(`[money ${lang}] ${Object.values(s).join(' · ')}; e-notation up to 1e305 mn: ${r.eNote.join(' ') || 'none'}, longest ${r.wide} chars, cut HUD values: ${r.cut.join(' | ') || 'none'}, sideways overflow=${r.overflow}`);
+  if (!ok) { console.error(`[money ${lang}] money tier check failed` + (wrong.length ? '\n  ' + wrong.join('\n  ') : '') + (errors.length ? '\n  ' + errors.join('\n  ') : '') + '\n  HUD: ' + r.hud); failed = true; }
+  await ctx.close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);
