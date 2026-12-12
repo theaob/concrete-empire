@@ -272,5 +272,57 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[tender] government tender check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// Mega projects: locked until firm level MEGA_LV with MEGA_T tenders delivered, a stage is paid up front and runs on its
+// own lane while the housing site keeps building, the finished project pays back more than it took and leaves a
+// permanent bonus, and an old save past the mega level (no tender count) opens them straight away.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.auto = true; S.cash = 1e9; S.crew = { kalfa: 50, usta: 40, kalip: 30, pompa: 20 };
+    S.lv = MEGA_LV; S.tDone = MEGA_T - 1; render();
+    const locked = !document.getElementById('mWrap').hidden && !document.querySelector('[data-a="mfund"]') && /Unlocks at Firm level/.test(document.getElementById('mega').textContent);
+    S.tDone = MEGA_T; render();
+    const btn = document.querySelector('[data-a="mfund"]'), cash0 = S.cash, cost = S.mega.cost, d = megaDef(0);
+    btn.click();
+    const paid = Math.abs(cash0 - S.cash - cost) < 1e-6 && S.mega.on;
+    let parallel = false;
+    for (let st = 0; st < d.n; st++) {
+      if (!S.mega.on) { S.cash += S.mega.cost; megaFund(null); }
+      for (let i = 0; i < d.wk + 2 && S.mega.n === 0; i++) { step(); if (busy() && S.mega.on) parallel = true; }
+    }
+    const p0 = estSale('sub', 'std') / megaMul('sale'), income0 = brandMul() / megaMul('inc');
+    const finished = S.mega.n === 1, bonus = megaMul('inc') > 1.09 && brandMul() > income0;
+    render();
+    const chip = /City hospital/.test(document.getElementById('mega').textContent);
+    // research centre: points flow faster during a stage, a technology costs points and applies its bonus
+    const rp0 = S.res.rp; step(); const idle = S.res.rp - rp0;
+    S.cash += S.mega.cost; megaFund(null); const rp1 = S.res.rp; step(); const busyRate = S.res.rp - rp1;
+    S.res.rp = resCost(); const sp0 = m2ps(); render();
+    document.querySelector('[data-a="research"][data-id="robot"]').click();
+    const research = busyRate === RES_MEGA * idle && S.res.got.includes('robot') && S.res.rp < 1 && Math.abs(m2ps() / sp0 - 1.1) < 1e-6 && !!document.querySelector('#mega .techs li.own');
+    // an old save at level 30 without tDone/mega
+    const old = JSON.parse(JSON.stringify(S)); delete old.tDone; delete old.mega; old.lv = 30;
+    return { old: JSON.stringify(old), locked, paid, parallel, finished, bonus, chip, research, log: S.log.slice(0, 3).map(x => x.t || x).join(' | ') };
+  });
+  // load the old save in a fresh page, so nothing from the first page can write over it
+  const ctx2 = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'en-US' });
+  await ctx2.addInitScript(o => { localStorage.setItem('kk-tycoon-lang-v1', 'en'); localStorage.setItem('kk-tycoon-v1', o); }, r.old);
+  const page2 = await ctx2.newPage();
+  page2.on('pageerror', e => errors.push(String(e)));
+  await page2.goto(url); await page2.waitForTimeout(300);
+  const old = await page2.evaluate(() => ({ open: megaOpen(), btn: !!document.querySelector('[data-a="mfund"]'), lv: S.lv, tDone: S.tDone, mega: JSON.stringify(S.mega) }));
+  if (!old.open || !old.btn) console.error('[mega] old save: ' + JSON.stringify(old));
+  const ok = r.locked && r.paid && r.parallel && r.finished && r.bonus && r.chip && r.research && old.open && old.btn && !errors.length;
+  console.log(`[mega] locked without tenders=${r.locked}, stage paid up front=${r.paid}, ran beside housing=${r.parallel}, finished=${r.finished}, bonus applied=${r.bonus}, shown as done=${r.chip}, research centre=${r.research}, old save opens=${old.open && old.btn}`);
+  if (!ok) { console.error('[mega] mega project check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx2.close();
+  await ctx.close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);
