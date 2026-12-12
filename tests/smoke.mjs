@@ -272,5 +272,31 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[tender] government tender check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// Pace: a housing site can't finish faster than MIN_BUILD seconds however many crews you own, the crews panel says so,
+// each level needs more experience than the last, and brand points add experience on handover.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.cash = 1e9; S.auto = true; S.crew = { kalfa: 6, usta: 4, robot: 50 };
+    let p = null;
+    for (let i = 0; i < 200 && !p; i++) { step(); p = S.projects.find(x => x.status === 'build'); }
+    const id = p.id; let secs = 0; render();
+    const note = /en yüksek hızında/.test(document.getElementById('crews').textContent);
+    while (S.projects.some(x => x.id === id && x.status === 'build') && secs < 500) { step(); secs++; }
+    let grows = true; for (let L = 1; L < 60; L++) if (lvlNeed(L + 1) <= lvlNeed(L)) grows = false;
+    P.brand = 10; const xp = brandXp();
+    return { secs, note, grows, xp, l25: lvlNeed(25) };
+  });
+  const ok = r.secs >= 29 && r.note && r.grows && Math.abs(r.xp - 1.3) < 1e-9 && !errors.length;
+  console.log(`[pace] capped build took ${r.secs}s (min 30), capped note=${r.note}, level need grows=${r.grows}, lv25 need=${r.l25}, brand 10 xp=x${r.xp}`);
+  if (!ok) { console.error('[pace] build floor / level curve check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);

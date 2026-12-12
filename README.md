@@ -66,7 +66,9 @@ Testler: `npm install && npx playwright install chromium && npm test`.
 **Denge**
 - Proje büyüklüğü firma seviyesine bağlı (`blockCap`, `lvFloors`, `lvUpf`): seviye 1–3 tek blok az katlı,
   4'te ikinci blok, ~2000 daireli 10 bloklu siteler ve devlet ihaleleri 20. seviyede (`TENDER_LV=20`).
-- Seviye eşiği `12·L²`; 1→20 yaklaşık 70 proje. Eski kayıtlar bir kez yarı seviyeye çevrildi (`lvMig2`).
+- Seviye eşiği `20·L²·1,07^(L−1)` (bot: sv. 10 ≈ 45 dk, 20 ≈ 3 sa, 25 ≈ 5 sa). Konut şantiyesi en az `MIN_BUILD=30` sn sürer;
+  fazla ekip hızı ihalelerde işe yarar. Eski kayıtlar bir kez yarı seviyeye çevrildi (`lvMig2`).
+- Marka puanı başına: inşaat hızı +%4, gelir +%2, başlangıç sermayesi +%10, teslim deneyimi +%3 (v2.6'da %10/%5/%25, deneyim yok).
 - İtibar kazancı 100'e kalan mesafeyle orantılı (`addIti`); kayıplar tam düşer.
 
 **Dil**
