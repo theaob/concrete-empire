@@ -334,6 +334,7 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 .brand-top b{font-family:var(--f-stencil);font-size:38px;line-height:1}
 #listings{grid-template-columns:minmax(0,1fr)}
 #listings .card{max-width:560px}
+#mega .card{max-width:560px} .mdone{flex-wrap:wrap;gap:6px}
 .away{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--ok);border-radius:4px;padding:12px 14px}
 .auto{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--muted)}
 .auto span{flex:1;min-width:0}
@@ -599,6 +600,10 @@ input[type=range]{width:100%;accent-color:var(--rust);height:28px}
     <section id="tWrap">
       <h2><span data-en="Government tenders">Devlet ihaleleri</span> <span class="num" id="tCount"></span></h2>
       <div class="grid" id="tenders"></div>
+    </section>
+    <section id="mWrap" hidden>
+      <h2><span data-en="Mega projects">Mega projeler</span> <span class="num" id="mCount"></span></h2>
+      <div id="mega"></div>
     </section>
     <section id="lWrap">
       <h2><span data-en="Next plot">Sıradaki parsel</span> <span class="num" id="lCount"></span></h2>
@@ -923,7 +928,7 @@ const dateStr=m=>MONTHS[m%12]+' '+(2027+Math.floor(m/12));
 let S=null, N=null;
 
 function newGame(){
-  S={crew:{kalfa:6,usta:4},runEarned:0,m2Run:0,month:0,cash:15*(1+BR_CASH*brand()),market:1,mHist:[1],listings:[],projects:[],up:{talk:0,arch:0,crew:0,supp:0,sales:0,scout:0,site:0},rep:0,iti:50,lv:1,xp:0,lvMig2:1,mat:{c:4200,s:27500,ch:[4200],sh:[27500]},profit:0,log:[],nextId:1,rank:0};
+  S={crew:{kalfa:6,usta:4},runEarned:0,m2Run:0,month:0,cash:15*(1+BR_CASH*brand()),market:1,mHist:[1],listings:[],projects:[],up:{talk:0,arch:0,crew:0,supp:0,sales:0,scout:0,site:0},rep:0,iti:50,lv:1,xp:0,lvMig2:1,mat:{c:4200,s:27500,ch:[4200],sh:[27500]},profit:0,log:[],nextId:1,rank:0,tDone:0};
   refill(true);
   addLog(T('₺15 mn, bir baret ve ev sahibi numaralarıyla dolu bir telefon. Bir parsel seç.',`${fmt(15)}, a hard hat and a phone full of landowners' numbers. Pick a plot.`));
 }
@@ -952,10 +957,10 @@ const DECS={
 const DEC_ORDER=['found','frame','wall','facade','fin'];
 const Q_EXTRA=.25, SKIM_GAIN=.30, CAUGHT_LOSS=8;
 const nextDec=p=>DEC_ORDER.find(k=>!(p.dec||{})[k]);
-const priceOf=p=>brandMul()*price(p.d)*QUAL[p.q||'std'].price*(1+0.03*(p.qs||0))*(1+E('design'));
+const priceOf=p=>saleMul()*price(p.d)*QUAL[p.q||'std'].price*(1+0.03*(p.qs||0))*(1+E('design'));
 /* Rent: each rented flat earns a share of its sale value every month. */
 const RENT_M=0.008;
-const rentPerFlat=p=>priceOf(p)*RENT_M*(1+E('rentm'));
+const rentPerFlat=p=>priceOf(p)*RENT_M*(1+E('rentm'))*megaMul('rent');
 const rentOf=p=>p.rentN?p.rentN*rentPerFlat(p):0;
 const toSell=p=>p.dev-(p.rentN||0);
 /* Apartment names the way they read on Turkish building signs. */
@@ -1013,8 +1018,11 @@ const BKEY='kk-tycoon-brand-v1';
 let P={brand:0,all:0,m2All:0,resets:0};
 const brand=()=>P.brand||0;
 const BR_SPD=0.10, BR_INC=0.05, BR_CASH=0.25;   // per brand point: build speed, all income, starting cash
-const brandMul=()=>1+BR_INC*brand();
-const brandSpd=()=>1+BR_SPD*brand();
+/* Finished mega projects stack on top: 'inc' on every income, 'spd' on build speed (see megaMul). */
+const brandMul=()=>(1+BR_INC*brand())*megaMul('inc');
+const brandSpd=()=>(1+BR_SPD*brand())*megaMul('spd');
+const saleMul=()=>brandMul()*megaMul('sale');
+const tenMul=()=>brandMul()*megaMul('ten');
 const m2ps=()=>CREWS.reduce((a,c)=>a+crewN(c.id)*c.m2,0)/(1-E('crew'))*brandSpd();
 const tapM2=()=>(3+m2ps()*(0.08+0.04*up('rush')))*boostMul('speed');
 const costPerM2=p=>(p.total||p.monthly*p.months)/(p.m2Tot||1)*matF()/(p.mf0||matF());
@@ -1080,7 +1088,7 @@ const maxSites=()=>1;
 const busy=()=>activeBuilds()>=maxSites();
 const slots=()=>1;
 function netWorth(){
-  let w=S.cash-(S.debt||0);
+  let w=S.cash-(S.debt||0)+((S.mega&&S.mega.paid)||0);
   for(const p of S.projects){ if(p.kind==='tender'){ w+=p.status==='build'?p.spent:(p.opLeft||0)*p.total*p.rate/12*0.5; continue; } if(p.status==='build') w+=p.spent; else w+=(p.dev-p.sold)*priceOf(p)*0.9; }
   return w;
 }
@@ -1146,7 +1154,7 @@ const askF=l=>Math.min(unitsOf(l),Math.ceil(l.ask/100*unitsOf(l)-1e-9));
 const resF=l=>Math.ceil(effRes(l)/100*unitsOf(l)-1e-9);
 const flatsFromPts=(pts,U)=>Math.round(Math.abs(pts)/100*U);
 /* What one of your flats is expected to sell for: the same factors priceOf() books at handover. */
-const estSale=(d,q)=>brandMul()*price(d)*QUAL[q||'std'].price*(1+E('design'));
+const estSale=(d,q)=>saleMul()*price(d)*QUAL[q||'std'].price*(1+E('design'));
 /* Break-even: the most flats the owner can take while a standard-quality build still makes money. */
 /* Building past your cash is financed by selling flats off-plan at presellK() of the price. Returns the sales
    that discount costs on a build of `cost`, given the cash on hand and dev flats of your own (P each). */
@@ -1769,7 +1777,7 @@ function refillTenders(){
   while(S.tenders.length<2&&(!S.tenders.length||Math.random()<.7)) S.tenders.push(genTender());
 }
 const tRateTxt=(m,r)=>m==='hak'?T(`%${nr(r*100)} kâr`,`${nr(r*100)}% profit`):T(`yıllık %${nr(r*100)} getiri`,`${nr(r*100)}% yearly return`);
-const tProfit=(t,m,r)=>m==='hak'?t.total*r*brandMul():tInv(t,m)*(r/12*YID_MONTHS*brandMul()-1);
+const tProfit=(t,m,r)=>m==='hak'?t.total*r*tenMul():tInv(t,m)*(r/12*YID_MONTHS*tenMul()-1);
 
 /* ---- the table ---- */
 let TN=null;
@@ -1820,7 +1828,7 @@ function renderTender(){
 function tProjHTML(t,m,r){
   if(m==='hak') return `<div><span>${T('Sözleşme bedeli','Contract value')}</span><b class="num">${fmt(t.total)}</b></div><div><span>${T('Hakediş','Payments')}</span><b class="num">${T('her hafta','weekly')}</b></div>
     <div class="tot"><span>${T('Beklenen kâr','Expected profit')}</span><b class="num pos">${fmt(tProfit(t,'hak',r))}</b></div>`;
-  const inv=tInv(t,'yid'), mo=inv*r/12*brandMul();
+  const inv=tInv(t,'yid'), mo=inv*r/12*tenMul();
   return `<div><span>${T('Yatırım','Investment')}</span><b class="num">${fmt(inv)}</b></div><div><span>${T('Aylık gelir','Monthly income')}</span><b class="num">${fmt(mo)}</b></div>
     <div><span>${T(`${YID_MONTHS} ay toplam`,`${YID_MONTHS}-month total`)}</span><b class="num">${fmt(mo*YID_MONTHS)}</b></div><div><span>${T('Geri dönüş','Payback')}</span><b class="num">${T(`${Math.ceil(inv/mo)} ay`,`${Math.ceil(inv/mo)} months`)}</b></div>
     <div class="tot"><span>${T('Beklenen net kâr','Expected net profit')}</span><b class="num ${mo*YID_MONTHS-inv>=0?'pos':'neg'}">${fmt(mo*YID_MONTHS-inv)}</b></div>`;
@@ -1860,7 +1868,7 @@ function tSign(){
 }
 /* completion, monthly payments and operation */
 function tenderDone(p){
-  p.prog=p.months; emit('complete'); const dI=addIti(3+up('pr')); gainXp(Math.round(60*(1+Math.log2(Math.max(1,p.total/INFRA[p.type].base)))));
+  p.prog=p.months; emit('complete'); S.tDone=(S.tDone||0)+1; const dI=addIti(3+up('pr')); gainXp(Math.round(60*(1+Math.log2(Math.max(1,p.total/INFRA[p.type].base)))));
   if(p.model==='hak'){
     tenderBill(p); p.status='done'; S.rep++; const prof=p.income-p.spent; S.profit+=prof; emit('finalize',{prof});
     if(S.stageId===p.id) S.stageId=null;
@@ -1870,13 +1878,13 @@ function tenderDone(p){
     addLog(T(`${p.apt} açıldı. ${YID_MONTHS} ay boyunca ${INFRA[p.type].rev} senin; ayda ${fmt(p.total*p.rate/12)}. ${itiTxt(dI)}.`,`${p.apt} is open. ${INFRA[p.type].rev} are yours for ${YID_MONTHS} months: ${fmt(p.total*p.rate/12)}/month. ${itiTxt(dI)}.`),'good');
   }
 }
-function tenderBill(p){ const due=(p.spent-p.billed)*(1+p.rate)*brandMul(); if(due>0.001){ earn(due); p.income+=due; p.lastBill=due; p.billed=p.spent; } }
+function tenderBill(p){ const due=(p.spent-p.billed)*(1+p.rate)*tenMul(); if(due>0.001){ earn(due); p.income+=due; p.lastBill=due; p.billed=p.spent; } }
 function tendersMonthly(){
   for(const p of S.projects){
     if(p.kind!=='tender') continue;
     if(p.status==='build'&&p.model==='hak') tenderBill(p);
     if(p.status==='operate'){
-      const r=p.total*p.rate/12*brandMul(); earn(r); p.income+=r; p.opInc=(p.opInc||0)+r; p.opLeft--;
+      const r=p.total*p.rate/12*tenMul(); earn(r); p.income+=r; p.opInc=(p.opInc||0)+r; p.opLeft--;
       if(p.opLeft<=0){ p.status='done'; const prof=p.income-p.spent; S.profit+=prof; emit('finalize',{prof}); const dI=addIti(2);
         if(S.stageId===p.id) S.stageId=null;
         addLog(T(`${p.apt} işletme süresi doldu ve devlete devredildi. Toplam kâr ${fmt(prof)}. ${itiTxt(dI)}.`,`${p.apt} operation period ended; transferred to the state. Total profit ${fmt(prof)}. ${itiTxt(dI)}.`),'good'); }
@@ -1987,6 +1995,111 @@ function tendersHTML(){
       <div class="row"><button class="btn" data-a="tender" data-id="${t.id}">${t.chat.length?T('Masaya dön','Back to the table'):T('İhaleye gir','Enter tender')}</button></div></article>`; }).join('');
 }
 
+/* ===== Mega projects (after government tenders) =====
+   A long goal next to the everyday loop: firm level MEGA_LV and MEGA_T delivered tenders open a chain of giant works.
+   Each runs on its own lane (housing and tenders keep going), in stages: pay a stage up front, then it takes its
+   weeks (1 s = 1 week, Speed ×2 ad applies, half speed while away like the rest of the firm). A stage's price is fixed
+   when it is offered: MEGA_K times what housing earns in the stage's time. The finished project pays back MEGA_PAY
+   times what was put in and leaves a permanent bonus for this company. The first takes ~15 minutes, each next ×1,35
+   longer (capped at 3 h); after the eighth the chain starts again at a higher tier with half bonuses. */
+const MEGA_LV=25, MEGA_T=3, MEGA_K=1.2, MEGA_PAY=1.5;
+const MEGA=[
+  {k:'hastane',name:T('Şehir hastanesi','City hospital'),b:['inc',.10],st:T(['Temel ve sismik izolatörler','Ana bloklar','Tıbbi donanım ve açılış'],['Foundations & seismic isolators','Main blocks','Medical equipment & opening'])},
+  {k:'stad',name:T('Olimpiyat stadyumu','Olympic stadium'),b:['sale',.15],st:T(['Hafriyat ve temel','Tribünler','Çatı ve açılış töreni'],['Excavation & foundations','Stands','Roof & opening ceremony'])},
+  {k:'tren',name:T('Hızlı tren hattı','High-speed rail line'),b:['spd',.25],st:T(['Güzergâh ve istimlak','Viyadükler','Raylar ve katener','Garlar ve test sürüşü'],['Route & land purchase','Viaducts','Track & overhead lines','Stations & test runs'])},
+  {k:'kule',name:T('Bin metrelik kule','Kilometre-high tower'),b:['rent',.25],st:T(['Kazık temeller','Çekirdek perde','Dış cephe','Kule tepesi ve açılış'],['Pile foundations','Core walls','Façade','Spire & opening'])},
+  {k:'ada',name:T('Yapay ada','Artificial island'),b:['ten',.25],st:T(['Dalgakıran','Deniz dolgusu','Zemin iyileştirme','Ada altyapısı','Liman ve yerleşim'],['Breakwater','Sea reclamation','Ground improvement','Island utilities','Harbour & first districts'])},
+  {k:'kanal',name:T('Kanal','Ship canal'),b:['inc',.15],st:T(['İstimlak','Kazı','Şev ve rıhtımlar','Köprüler','Su verme'],['Land purchase','Excavation','Banks & quays','Bridges','Flooding the canal'])},
+  {k:'akilli',name:T('Akıllı şehir','Smart city'),b:['spd',.30],st:T(['Master plan','Ana altyapı','Konut adaları','İş merkezi','Sensör ağı','İlk sakinler'],['Master plan','Trunk utilities','Housing blocks','Business district','Sensor network','First residents'])},
+  {k:'uzay',name:T('Uzay üssü','Spaceport'),b:['inc',.25],st:T(['Fırlatma rampası','Montaj binası','Yakıt tesisleri','Kontrol merkezi','Pist ve hangarlar','İlk fırlatma'],['Launch pad','Assembly building','Fuel farm','Mission control','Runway & hangars','First launch'])}
+];
+const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
+function megaDef(i){
+  const B=MEGA[i%MEGA.length], cyc=Math.floor(i/MEGA.length), n=B.st.length;
+  const secs=Math.min(10800,900*Math.pow(1.35,i));
+  return {i,k:B.k,name:cyc?`${B.name} ${ROMAN[cyc+1]||cyc+1}`:B.name,st:B.st,n,wk:Math.round(secs/n),b:[B.b[0],cyc?B.b[1]/2:B.b[1]]};
+}
+const megaOpen=()=>firmLv()>=MEGA_LV&&(S.tDone||0)>=MEGA_T;
+const megaS=()=>S.mega||(S.mega={n:0,st:0,wk:0,on:false,cost:null,paid:0});
+/* Permanent bonuses from finished projects, cached per finished count (priceOf runs for every sale). */
+let MM={n:-1};
+function megaMul(k){
+  const n=(S&&S.mega&&S.mega.n)||0;
+  if(MM.n!==n){ MM={n}; for(let i=0;i<n;i++){ const [bk,v]=megaDef(i).b; MM[bk]=(MM[bk]||1)*(1+v); } }
+  return MM[k]||1;
+}
+const megaBonusTxt=([k,v])=>{ const p=Math.round(v*100);
+  return ({inc:T(`Tüm gelirler +%${p}`,`All income +${p}%`),sale:T(`Daire fiyatları +%${p}`,`Unit prices +${p}%`),spd:T(`İnşaat hızı +%${p}`,`Build speed +${p}%`),
+    rent:T(`Kira gelirleri +%${p}`,`Rent income +${p}%`),ten:T(`İhale gelirleri +%${p}`,`Tender income +${p}%`)})[k]; };
+/* What a stage costs: housing's cautious profit per second, times the stage's seconds, times MEGA_K. */
+const megaRate=()=>Math.max(0.01,housingM2()*m2ps());
+function megaOffer(){ const m=megaS(); if(m.cost==null&&!m.on&&megaOpen()) m.cost=Math.round(MEGA_K*megaRate()*megaDef(m.n).wk*100)/100; return m; }
+function megaFund(ev){
+  if(!megaOpen()) return; const m=megaOffer(); if(m.on||m.cost==null) return;
+  if(S.cash+1e-9<m.cost){ popAt(ev,T('Nakit yetmiyor','Not enough cash'),true); return; }
+  const d=megaDef(m.n); S.cash-=m.cost; m.paid+=m.cost; m.on=true; m.wk=0; m.cost=null;
+  addLog(T(`${d.name}: "${d.st[m.st]}" aşaması başladı.`,`${d.name}: the "${d.st[m.st]}" stage has started.`),'good');
+  save(); render();
+}
+function megaStep(){
+  const m=S.mega; if(!m||!m.on) return;
+  const d=megaDef(m.n); m.wk+=boostMul('speed'); if(m.wk<d.wk) return;
+  m.on=false; m.wk=0; m.st++;
+  if(m.st<d.n){ addLog(T(`${d.name}: "${d.st[m.st-1]}" tamamlandı. Sıradaki aşama: ${d.st[m.st]}.`,`${d.name}: "${d.st[m.st-1]}" done. Next stage: ${d.st[m.st]}.`),'good'); megaOffer(); return; }
+  const pay=m.paid*MEGA_PAY*brandMul(); earn(pay); S.profit+=pay-m.paid; const dI=addIti(5); gainXp(Math.round(lvlNeed(firmLv())*1.5)); S.rep++;
+  S.mega={n:m.n+1,st:0,wk:0,on:false,cost:null,paid:0};
+  addLog(T(`${d.name} açıldı! ${fmt(pay)} kasaya girdi. Kalıcı bonus: ${megaBonusTxt(d.b)}. ${itiTxt(dI)}.`,`${d.name} is open! ${fmt(pay)} paid in. Permanent bonus: ${megaBonusTxt(d.b)}. ${itiTxt(dI)}.`),'good');
+  megaOffer();
+}
+function megaShape(k){
+  const g=118;
+  const win=(x0,y0,cols,rows,dx,dy,w,h)=>{ let s=''; for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) s+=`<rect class="glass" x="${x0+c*dx}" y="${y0+r*dy}" width="${w}" height="${h}"/>`; return s; };
+  if(k==='hastane') return `<rect class="fac" x="40" y="44" width="70" height="74"/><rect class="fac" x="110" y="60" width="110" height="58"/>${win(48,52,4,6,15,11,8,6)}${win(118,68,7,4,14,11,8,6)}<rect class="slab" x="36" y="40" width="78" height="5"/><rect class="trflag" x="64" y="22" width="22" height="6"/><rect class="trflag" x="72" y="14" width="6" height="22"/><rect class="door" x="155" y="102" width="20" height="16"/>`;
+  if(k==='stad') return `<path class="conc" d="M20 ${g} L34 70 Q130 46 226 70 L240 ${g}Z"/><path class="slab" d="M28 74 Q130 40 232 74 L232 68 Q130 34 28 68Z"/>${win(46,84,12,2,15,14,9,6)}<path class="hanger" d="M34 70 L60 52 M226 70 L200 52 M60 52 Q130 30 200 52"/><rect class="door" x="120" y="100" width="20" height="18"/>`;
+  if(k==='tren'){ let c=''; for(let x=16;x<260;x+=38) c+=`<path class="conc" d="M${x} ${g} V92 h10 V${g}Z"/>`;
+    return `${c}<rect class="slab" x="0" y="86" width="260" height="6"/><path class="rail" d="M0 85 H260"/><path class="hanger" d="M0 62 H260 ${Array.from({length:7},(_,i)=>`M${20+i*38} 62 V86`).join(' ')}"/><path class="planeb" d="M150 84 h80 v-10 h-74 q-8 0 -10 4z"/>${win(160,76,6,1,11,0,7,4)}`; }
+  if(k==='kule') return `<path class="fac" d="M104 ${g} L116 24 L144 24 L156 ${g}Z"/>${win(114,34,3,14,11,6,6,3)}<rect class="slab" x="112" y="20" width="36" height="5"/><path class="col" d="M128 20 V2 h4 V20Z"/><rect class="fac" x="60" y="92" width="30" height="26"/><rect class="fac" x="172" y="86" width="34" height="32"/>`;
+  if(k==='ada') return `<path class="hill" d="M30 ${g} Q40 98 90 96 L190 94 Q232 98 236 ${g}Z"/><path class="conc" d="M14 ${g} Q14 104 30 100 M246 ${g} Q246 104 232 100"/><rect class="fac" x="70" y="70" width="16" height="26"/><rect class="fac" x="94" y="58" width="18" height="38"/><rect class="fac" x="120" y="64" width="14" height="32"/><rect class="fac" x="160" y="76" width="22" height="20"/>${win(73,74,2,4,7,6,4,3)}${win(97,62,2,6,8,6,4,3)}<path class="cable" d="M190 94 V70 L214 70"/>`;
+  if(k==='kanal') return `<path class="hill" d="M0 ${g} L0 92 L80 92 L100 ${g}Z"/><path class="hill" d="M260 ${g} L260 92 L180 92 L160 ${g}Z"/><rect class="slab" x="70" y="60" width="120" height="5"/><path class="cable" d="M80 60 V92 M180 60 V92 M80 60 L130 40 L180 60"/><path class="planeb" d="M112 112 h40 l-6 6 h-28z"/><rect class="fac" x="124" y="102" width="14" height="10"/>`;
+  if(k==='akilli'){ const B=[[20,80,22],[46,56,20],[70,36,24],[98,62,18],[120,22,26],[150,48,20],[174,70,22],[200,40,24],[228,84,20]];
+    return B.map(([x,y,w])=>`<rect class="fac" x="${x}" y="${y}" width="${w}" height="${g-y}"/>${win(x+4,y+6,2,Math.floor((g-y-10)/9),w/2-2,9,w/2-6,4)}`).join('')+`<path class="cable" d="M133 22 V8"/><circle class="trflag" cx="133" cy="7" r="2.5"/>`; }
+  if(k==='uzay') return `<rect class="conc" x="70" y="108" width="120" height="10"/><path class="hanger" d="M96 108 V20 M112 108 V20 M96 20 H112 ${Array.from({length:9},(_,i)=>`M96 ${28+i*9} L112 ${20+i*9}`).join(' ')}"/><path class="fac" d="M130 108 V40 Q138 16 146 40 V108Z"/><path class="trflag" d="M130 108 l-8 0 l8 -16z M146 108 l8 0 l-8 -16z"/><rect class="glass" x="134" y="50" width="8" height="5"/><rect class="fac" x="200" y="88" width="46" height="30"/>`;
+  return '';
+}
+function megaSvg(d,f,live){
+  const W=260,H=150,g=118, id='mg'+d.i+(live?'l':'s'), done=f>=1, water=d.k==='ada'||d.k==='kanal';
+  const s=[`<rect class="sky" x="0" y="0" width="${W}" height="${g}"/>`,`<rect class="${water?'water':'soil'}" x="0" y="${g}" width="${W}" height="${H-g}"/>`];
+  if(d.k==='ada') s.push(`<rect class="water" x="0" y="96" width="${W}" height="22"/>`);
+  if(d.k==='kanal'&&f>.8) s.push(`<rect class="water" x="80" y="104" width="100" height="14"/>`);
+  const shape=megaShape(d.k);
+  s.push(`<defs><clipPath id="${id}"><rect x="0" y="${(g-(g-2)*f).toFixed(1)}" width="${W}" height="${H}"/></clipPath></defs><g class="ghost">${shape}</g><g clip-path="url(#${id})">${shape}</g><line class="gnd" x1="0" y1="${g}" x2="${W}" y2="${g}"/>`);
+  if(!done&&live) for(let k=0;k<3;k++) s.push(worker(60+k*50,g,22,4+k*.9,-k));
+  return `<svg class="bsvg${live?' live':''} infra" viewBox="0 0 ${W} ${H}" width="${W*2.6}" height="${H*2.6}" aria-hidden="true">${s.join('')}</svg>`;
+}
+function megaHTML(){
+  if(firmLv()<TENDER_LV) return '';
+  const L=firmLv(), td=S.tDone||0;
+  if(!megaOpen()) return `<div class="locked"><b>${T(`Firma seviyesi ${MEGA_LV} ve ${MEGA_T} devlet ihalesiyle açılır`,`Unlocks at Firm level ${MEGA_LV} with ${MEGA_T} government tenders delivered`)}</b><span>${T(`Şehir hastanesi, olimpiyat stadyumu, hızlı tren, bin metrelik kule, yapay ada, kanal, akıllı şehir ve uzay üssü. Aşama aşama yapılır, her biri kalıcı bonus bırakır. Şu an seviye ${L}/${MEGA_LV}, teslim edilen ihale ${Math.min(td,MEGA_T)}/${MEGA_T}.`,`City hospital, Olympic stadium, high-speed rail, a kilometre-high tower, an artificial island, a canal, a smart city and a spaceport. Built stage by stage, each leaves a permanent bonus. You're Lv. ${L}/${MEGA_LV}, tenders delivered ${Math.min(td,MEGA_T)}/${MEGA_T}.`)}</span></div>`;
+  const m=megaOffer(), d=megaDef(m.n), f=Math.min(1,(m.st+(m.on?m.wk/d.wk:0))/d.n), pct=Math.floor(f*100);
+  const left=Math.ceil((d.wk-m.wk)/boostMul('speed')), short=!m.on&&S.cash<m.cost;
+  const doneL=Array.from({length:m.n},(_,i)=>megaDef(i));
+  const act=m.on?`<div class="bar thick" role="progressbar" aria-valuenow="${Math.floor(m.wk/d.wk*100)}" aria-valuemax="100"><div style="width:${(m.wk/d.wk*100).toFixed(1)}%"></div></div>
+      <p class="note">${T(`"${d.st[m.st]}" sürüyor · ~${fmtDur(left)} kaldı.`,`"${d.st[m.st]}" in progress · ~${fmtDur(left)} left.`)} ${boostMul('speed')>1?T('Hız ×2 açık.','Speed ×2 is on.'):T('Hız ×2 reklamı bunu da hızlandırır.','The Speed ×2 ad speeds this up too.')}</p>`
+    :`<div class="row"><button class="btn wide" data-a="mfund" ${short?'disabled':''}>${T(`${m.st+1}. aşamayı başlat`,`Start stage ${m.st+1}`)} · ${fmt(m.cost)}</button></div>
+      ${short?`<div class="bar" aria-hidden="true"><div style="width:${Math.min(100,S.cash/m.cost*100).toFixed(1)}%"></div></div><p class="note">${T(`Nakit yetmiyor: ${fmt(m.cost-S.cash)} eksik. Fiyat sabit, beklerken artmaz.`,`Not enough cash: ${fmt(m.cost-S.cash)} short. The price is fixed and won't rise while you save.`)}</p>`:''}`;
+  return `<article class="card mega"><div class="meta"><span>${T(`Mega proje ${m.n+1}`,`Mega project ${m.n+1}`)}</span><span>${T(`Aşama ${Math.min(m.st+1,d.n)}/${d.n}`,`Stage ${Math.min(m.st+1,d.n)}/${d.n}`)}</span><span>${T(`%${pct}`,`${pct}%`)}</span></div>
+    <h3>${esc(d.name)}</h3>
+    <div class="tcard">${megaSvg(d,f,m.on)}</div>
+    <ol class="phases">${d.st.map((x,i)=>`<li class="${i<m.st?'done':i===m.st?'now':''}">${x}</li>`).join('')}</ol>
+    <dl class="kv"><dt>${T('Aşama','Stage')}</dt><dd style="font-family:var(--f-body)">${esc(d.st[Math.min(m.st,d.n-1)])}</dd><dt>${T('Aşama süresi','Stage time')}</dt><dd>~${fmtDur(d.wk)}</dd>
+      <dt>${T('Yatırılan','Invested')}</dt><dd>${fmt(m.paid)}</dd>
+      <dt>${T('Bitince','On completion')}</dt><dd>${T(`yatırımın ×${DEC(String(MEGA_PAY))}'i geri`,`×${MEGA_PAY} of the investment back`)}</dd>
+      <dt>${T('Kalıcı bonus','Permanent bonus')}</dt><dd class="pos">${megaBonusTxt(d.b)}</dd></dl>
+    ${act}
+    ${doneL.length?`<div class="row mdone">${doneL.map(x=>`<span class="chip sell" title="${esc(megaBonusTxt(x.b))}">✓ ${esc(x.name)} · ${megaBonusTxt(x.b)}</span>`).join('')}</div>`:''}
+  </article>`;
+}
+
 /* Finished buildings: one line each, tap to open details (no drawing). */
 const OPEN=new Set();
 function projRow(p){
@@ -2064,6 +2177,8 @@ function render(){
       ?T(`Firma ${fmtDur(S.away.secs)} çalıştı.${S.away.done?` Şantiye yarı hızda ilerledi, ${NUM(S.away.done)} bina teslim edildi.`:''} Satış ve kira geliri:`,`The firm worked for ${fmtDur(S.away.secs)}.${S.away.done?` The site ran at half speed and handed over ${NUM(S.away.done)} ${S.away.done===1?'building':'buildings'}.`:''} Sales and rent income:`)
       :T(`${fmtDur(S.away.secs)} boyunca kiracılar ödedi:`,`Tenants paid over ${fmtDur(S.away.secs)}:`)} <strong class="num">${fmt(S.away.amt)}</strong>${S.away.capH?T(` (kapalıyken en fazla ${S.away.capH} saat kazanılır; Gece bekçisi geliştirmesi uzatır)`,` (at most ${S.away.capH} ${S.away.capH===1?'hour':'hours'} earned while away; the Night watchman upgrade extends it)`):S.away.capped?T(' (en fazla 7 günlük kira birikir)',' (rent piles up for 7 days max)'):''}</span></div><button class="btn" data-a="awayok">${T('Kasaya aldım','Bank it')}</button></div>`:'';
   out['#tenders']=tendersHTML(); $('#tWrap').classList.toggle('late',firmLv()<TENDER_LV); document.body.classList.toggle('vet',firmLv()>=3); $('#tCount').textContent=firmLv()>=TENDER_LV&&(S.tenders||[]).length?(S.tenders.length+T(' İHALE',S.tenders.length===1?' TENDER':' TENDERS')):'';
+
+  $('#mWrap').hidden=firmLv()<TENDER_LV; out['#mega']=megaHTML(); $('#mCount').textContent=S.mega&&S.mega.n?T(`${S.mega.n} TAMAMLANDI`,`${S.mega.n} COMPLETE`):'';
 
   /* listings */
   $('#lCount').textContent=''; $('#lWrap').hidden=busy();
@@ -2352,7 +2467,7 @@ function signDeal(l,o,c,q){
 const AUTO_SECS=20, AUTO_K=0.5, AUTO_MARGIN=1.05;
 const autoOn=()=>S.auto!==false;
 function autoPlan(l){
-  const U=unitsOf(l), total=U*unitCost(l.d)*AUTO_MARGIN, pr=brandMul()*price(l.d)*(1+E('design'));
+  const U=unitsOf(l), total=U*unitCost(l.d)*AUTO_MARGIN, pr=saleMul()*price(l.d)*(1+E('design'));
   const lo=clamp(resF(l),1,U-1), ok=o=>(U-o)*pr-preLoss(U*unitCost(l.d),pr,U-o,S.cash)>=total&&S.cash+(U-o)*pr*presellK()>=total;
   let o=clamp(Math.ceil((effRes(l)+(l.ask-effRes(l))*AUTO_K)/100*U-1e-9),lo,Math.max(lo,Math.min(askF(l),U-1)));
   while(o>lo&&!ok(o)) o--;
@@ -2566,6 +2681,7 @@ function step(){
     }
   }
   S.projects=S.projects.filter(p=>p.status!=='done');
+  megaStep();
   refill();
   if(S.week>=WEEKS){ S.week=0; S.month++; emit('month'); monthly(); }
   serviceDebt();
@@ -2736,6 +2852,7 @@ document.addEventListener('click',e=>{
     case 'tbid': tBid(); break;
     case 'tagree': tAgree(); break;
     case 'tsign': tSign(); break;
+    case 'mfund': megaFund(e); break;
     case 'close': closeNeg(); break;
     case 'offer': makeOffer(); break;
     case 'agree': agreeAsk(); break;
@@ -2791,6 +2908,9 @@ function start(data){
   /* Levels were halved (40 → 20 to the late game): map old saves onto the shorter ladder once. */
   if(!S.lvMig2){ S.lv=Math.max(1,Math.ceil(S.lv/2)); S.xp=Math.min(S.xp||0,lvlNeed(S.lv)-1); S.listings=[]; S.lvMig2=1; }
   if(firmLv()>=TENDER_LV&&!(S.tenders||[]).length) refillTenders();
+  /* Saves from before mega projects never counted delivered tenders: count the ones still operating, and let firms
+     already past the mega level in so nobody has to redo tenders they already built. */
+  if(S.tDone==null) S.tDone=firmLv()>=MEGA_LV?MEGA_T:S.projects.filter(p=>p.kind==='tender'&&p.status==='operate').length;
   UPG.forEach(u=>{ if(S.up[u.id]==null) S.up[u.id]=0; });
   if(!S.mat) S.mat={c:C0,s:S0,ch:[C0],sh:[S0]};
   localizeNames();
