@@ -308,14 +308,20 @@ for (const lang of ['tr', 'en']) {
     const research = busyRate === RES_MEGA * idle && S.res.got.includes('robot') && S.res.rp < 1 && Math.abs(m2ps() / sp0 - 1.1) < 1e-6 && !!document.querySelector('#mega .techs li.own');
     // an old save at level 30 without tDone/mega
     const old = JSON.parse(JSON.stringify(S)); delete old.tDone; delete old.mega; old.lv = 30;
-    localStorage.setItem('kk-tycoon-v1', JSON.stringify(old));
-    return { locked, paid, parallel, finished, bonus, chip, research, log: S.log.slice(0, 3).map(x => x.t || x).join(' | ') };
+    return { old: JSON.stringify(old), locked, paid, parallel, finished, bonus, chip, research, log: S.log.slice(0, 3).map(x => x.t || x).join(' | ') };
   });
-  await page.reload(); await page.waitForTimeout(300);
-  const old = await page.evaluate(() => ({ open: megaOpen(), btn: !!document.querySelector('[data-a="mfund"]') }));
+  // load the old save in a fresh page, so nothing from the first page can write over it
+  const ctx2 = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'en-US' });
+  await ctx2.addInitScript(o => { localStorage.setItem('kk-tycoon-lang-v1', 'en'); localStorage.setItem('kk-tycoon-v1', o); }, r.old);
+  const page2 = await ctx2.newPage();
+  page2.on('pageerror', e => errors.push(String(e)));
+  await page2.goto(url); await page2.waitForTimeout(300);
+  const old = await page2.evaluate(() => ({ open: megaOpen(), btn: !!document.querySelector('[data-a="mfund"]'), lv: S.lv, tDone: S.tDone, mega: JSON.stringify(S.mega) }));
+  if (!old.open || !old.btn) console.error('[mega] old save: ' + JSON.stringify(old));
   const ok = r.locked && r.paid && r.parallel && r.finished && r.bonus && r.chip && r.research && old.open && old.btn && !errors.length;
   console.log(`[mega] locked without tenders=${r.locked}, stage paid up front=${r.paid}, ran beside housing=${r.parallel}, finished=${r.finished}, bonus applied=${r.bonus}, shown as done=${r.chip}, research centre=${r.research}, old save opens=${old.open && old.btn}`);
   if (!ok) { console.error('[mega] mega project check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx2.close();
   await ctx.close();
 }
 await browser.close();
