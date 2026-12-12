@@ -335,7 +335,9 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 .brand-top b small{font-family:var(--f-mono);font-size:15px;color:var(--ok);display:block;margin-top:4px;letter-spacing:0;white-space:nowrap}
 #listings{grid-template-columns:minmax(0,1fr)}
 #listings .card{max-width:560px}
-#mega .card{max-width:560px} #mega .card+.card{margin-top:14px}
+#mega .card,#space .card{max-width:560px} #mega .card+.card,#space .card+.card{margin-top:14px}
+.bsvg.space .orbit{transform-origin:130px 78px;animation:orbit 14s linear infinite} @keyframes orbit{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.bsvg.space .orbit{animation:none}}
 .techs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .techs li{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:8px}
 .techs li>div{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:14px} .techs span{color:var(--muted);font-size:13px} .techs em{font-style:normal;font-family:var(--f-mono);font-size:12px}
@@ -609,6 +611,10 @@ input[type=range]{width:100%;accent-color:var(--rust);height:28px}
     <section id="mWrap" hidden>
       <h2><span data-en="Mega projects">Mega projeler</span> <span class="num" id="mCount"></span></h2>
       <div id="mega"></div>
+    </section>
+    <section id="sWrap" hidden>
+      <h2><span data-en="Space era">Uzay çağı</span> <span class="num" id="sCount"></span></h2>
+      <div id="space"></div>
     </section>
     <section id="lWrap">
       <h2><span data-en="Next plot">Sıradaki parsel</span> <span class="num" id="lCount"></span></h2>
@@ -1108,7 +1114,7 @@ const maxSites=()=>1;
 const busy=()=>activeBuilds()>=maxSites();
 const slots=()=>1;
 function netWorth(){
-  let w=S.cash-(S.debt||0)+((S.mega&&S.mega.paid)||0);
+  let w=S.cash-(S.debt||0)+((S.mega&&S.mega.paid)||0)+((S.space&&S.space.paid)||0);
   for(const p of S.projects){ if(p.kind==='tender'){ w+=p.status==='build'?p.spent:(p.opLeft||0)*p.total*p.rate/12*0.5; continue; } if(p.status==='build') w+=p.spent; else w+=(p.dev-p.sold)*priceOf(p)*0.9; }
   return w;
 }
@@ -2048,10 +2054,11 @@ const megaS=()=>S.mega||(S.mega={n:0,st:0,wk:0,on:false,cost:null,paid:0});
 /* Permanent bonuses from finished projects, cached per finished count (priceOf runs for every sale). */
 let MM={n:-1};
 function megaMul(k){
-  const n=(S&&S.mega&&S.mega.n)||0, got=(S&&S.res&&S.res.got)||[], key=n+'|'+got.length;
+  const n=(S&&S.mega&&S.mega.n)||0, got=(S&&S.res&&S.res.got)||[], pl=spaceDone(), key=n+'|'+got.length+'|'+pl;
   if(MM.key!==key){ MM={key}; const add=([bk,v])=>{ MM[bk]=(MM[bk]||1)*(1+v); };
     for(let i=0;i<n;i++) add(megaDef(i).b);
-    for(const id of got) add(resDef(id).b); }
+    for(const id of got) add(resDef(id).b);
+    for(let i=0;i<pl;i++) add(planetDef(i).b); }
   return MM[k]||1;
 }
 /* ===== Research centre: space technologies =====
@@ -2074,7 +2081,7 @@ const RES=[
 const resDef=id=>RES.find(r=>r.id===id)||{id,name:T(`Derin uzay ${id.slice(4)}`,`Deep space ${id.slice(4)}`),what:T('Bir sonraki sınıra.','On to the next frontier.'),b:['inc',.02]};
 const resS=()=>S.res||(S.res={rp:0,got:[]});
 const resCost=()=>Math.round(RES_C0*Math.pow(RES_G,resS().got.length));
-const resRate=()=>RES_RATE*(S.mega&&S.mega.on?RES_MEGA:1);
+const resRate=()=>RES_RATE*((S.mega&&S.mega.on)||(S.space&&S.space.on)?RES_MEGA:1);
 /* the next deep-space level, once all eight are known */
 const resNextDeep=()=>'deep'+(resS().got.filter(x=>x.startsWith('deep')).length+1);
 function resStep(){ if(megaOpen()) resS().rp+=resRate(); }
@@ -2096,14 +2103,14 @@ function resHTML(){
     <dl class="kv"><dt>${T('Araştırma puanı','Research points')}</dt><dd>${NUM(Math.floor(r.rp))} ${T('AP','RP')}</dd>
       <dt>${T('Kazanım','Rate')}</dt><dd>${T(`${resRate()} AP/sn`,`${resRate()} RP/s`)}</dd>
       <dt>${T('Sıradaki teknoloji','Next technology')}</dt><dd>${NUM(c)} ${T('AP','RP')}${left?T(` · ~${fmtDur(left)}`,` · ~${fmtDur(left)}`):''}</dd></dl>
-    <p class="note">${S.mega&&S.mega.on?T(`Mega proje sürüyor: mühendisler merkeze destek veriyor, puanlar ×${RES_MEGA} geliyor.`,`A mega project is underway: its engineers help out, points come in ×${RES_MEGA}.`):T(`Bir mega proje aşaması sürerken puanlar ×${RES_MEGA} gelir.`,`Points come in ×${RES_MEGA} while a mega project stage is being built.`)} ${T('Her teknoloji bir sonrakini pahalılaştırır; sırayı sen seç.','Each technology makes the next one dearer; pick the order.')}</p>
+    <p class="note">${S.mega&&S.mega.on?T(`Mega proje sürüyor: mühendisler merkeze destek veriyor, puanlar ×${RES_MEGA} geliyor.`,`A mega project is underway: its engineers help out, points come in ×${RES_MEGA}.`):S.space&&S.space.on?T(`Terraform sürüyor: puanlar ×${RES_MEGA} geliyor.`,`Terraforming is underway: points come in ×${RES_MEGA}.`):T(`Bir mega proje ya da terraform aşaması sürerken puanlar ×${RES_MEGA} gelir.`,`Points come in ×${RES_MEGA} while a mega project stage or a terraform phase is being built.`)} ${T('Her teknoloji bir sonrakini pahalılaştırır; sırayı sen seç.','Each technology makes the next one dearer; pick the order.')}</p>
     <ul class="techs">${list.map(id=>{ const d=resDef(id), own=r.got.includes(id);
       return `<li class="${own?'own':''}"><div><b>${esc(d.name)}</b><span>${esc(d.what)}</span><em class="${own?'pos':''}">${megaBonusTxt(d.b)}${id.startsWith('deep')&&deepN?T(` · şimdiye dek +%${deepN*2}`,` · so far +${deepN*2}%`):''}</em></div>
         ${own?`<span class="chip sell">✓</span>`:`<button class="btn" data-a="research" data-id="${id}" ${r.rp<c?'disabled':''}>${T('Araştır','Research')}</button>`}</li>`; }).join('')}</ul>
   </article>`;
 }
 const megaBonusTxt=([k,v])=>{ const p=Math.round(Math.abs(v)*100);
-  return ({cost:T(`İnşaat maliyeti −%${p}`,`Build cost −${p}%`),mwk:T(`Mega aşama süresi −%${p}`,`Mega stage time −${p}%`),mcost:T(`Mega aşama fiyatı −%${p}`,`Mega stage price −${p}%`),off:T(`Kapalıyken çalışma hızı +%${p}`,`Speed while away +${p}%`),
+  return ({ore:T(`Madencilik +%${p}`,`Mining +${p}%`),tf:T(`Terraform süresi −%${p}`,`Terraform time −${p}%`),cost:T(`İnşaat maliyeti −%${p}`,`Build cost −${p}%`),mwk:T(`Mega aşama süresi −%${p}`,`Mega stage time −${p}%`),mcost:T(`Mega aşama fiyatı −%${p}`,`Mega stage price −${p}%`),off:T(`Kapalıyken çalışma hızı +%${p}`,`Speed while away +${p}%`),
     inc:T(`Tüm gelirler +%${p}`,`All income +${p}%`),sale:T(`Daire fiyatları +%${p}`,`Unit prices +${p}%`),spd:T(`İnşaat hızı +%${p}`,`Build speed +${p}%`),
     rent:T(`Kira gelirleri +%${p}`,`Rent income +${p}%`),ten:T(`İhale gelirleri +%${p}`,`Tender income +${p}%`)})[k]; };
 /* What a stage costs: housing's cautious profit per second, times the stage's seconds, times MEGA_K. */
@@ -2172,6 +2179,149 @@ function megaHTML(){
       <dt>${T('Kalıcı bonus','Permanent bonus')}</dt><dd class="pos">${megaBonusTxt(d.b)}</dd></dl>
     ${act}
     ${doneL.length?`<div class="row mdone">${doneL.map(x=>`<span class="chip sell" title="${esc(megaBonusTxt(x.b))}">✓ ${esc(x.name)} · ${megaBonusTxt(x.b)}</span>`).join('')}</div>`:''}
+  </article>`;
+}
+
+/* ===== Space era (after the first spaceport) =====
+   Finishing the spaceport (the eighth mega project) opens space: terraform planets one at a time and mine asteroids.
+   A planet is a long project on its own lane, in phases. Each phase is paid up front in cash and in ore from the
+   asteroid fleet, then takes its weeks (Speed ×2 ad applies, half speed while away). Cash prices follow what the firm
+   really earns (incRate: a ~10 min average of all income, never below housing's cautious rate), because by the
+   spaceport rent and tenders bring in ~50× more than megaRate() and a housing-priced phase would cost nothing.
+   A phase costs TF_K of the income earned over its own time; the terraformed planet pays back TF_PAY times the cash
+   put in (a ~10 % edge, like saving up) and leaves a permanent bonus through megaMul, plus TF_XP of a level. The Moon takes ~1 h, each next planet ×TF_G longer (capped at TF_MAX); after the six named
+   worlds, exoplanets follow with half bonuses.
+   Asteroid mining is the idle side: every ship mines SHIP_T tons a second, times the mega/research build-speed
+   bonuses (which can't speed up housing once a site hits its 30 s floor) and the ore bonus. Ships cost SHIP_C seconds
+   of income; each makes the next SHIP_G times dearer. A phase asks ORE_K tons per second of its time, ×(1+ORE_G·planet),
+   so every planet wants a ship or two more. Ore only feeds terraforming: it is never sold, so mining can't snowball
+   the economy. */
+const TF_K=0.4, TF_PAY=1.25, TF_S0=3600, TF_G=1.3, TF_MAX=28800, ORE_K=4, ORE_G=0.6, TF_XP=0.5;
+const SHIP_T=1, SHIP_C=30, SHIP_G=1.45, AST_SECS=1200, INC_AVG=600;
+/* Income per second, averaged over ~INC_AVG s; tracked from the mega level on so it is warm by the spaceport. */
+const incRate=()=>Math.max(megaRate(),(S&&S.incR)||0);
+function incStep(){ if(!megaOpen()) return; const a=P.all||0; if(S.incA!=null) S.incR=(S.incR||megaRate())+((a-S.incA)-(S.incR||megaRate()))/INC_AVG; S.incA=a; }
+const PLANETS=[
+  {k:'ay',name:T('Ay','The Moon'),c:['#8d8f93','#c9ccd1'],b:['ore',.25],st:T(['Kutup buzu madeni','Regolit tuğla fabrikası','Basınçlı kubbeler','Güneş tarlaları','İlk Ay kenti'],['Polar ice mine','Regolith brick works','Pressurised domes','Solar farms','First lunar town'])},
+  {k:'mars',name:T('Mars','Mars'),c:['#b4532a','#4f8f6a'],b:['inc',.08],st:T(['Yörünge aynaları','Kutup buzlarını eritme','Manyetik kalkan','Liken ve yosun','Nehir yatakları','Kızıl şehirler'],['Orbital mirrors','Melting the polar caps','Magnetic shield','Lichen & moss','River beds','Red cities'])},
+  {k:'venus',name:T('Venüs','Venus'),c:['#d8b26a','#5b9a8a'],b:['sale',.06],st:T(['Güneş gölgeliği','Atmosferi soğutma','Karbon bağlama','Bulut kentleri','Yapay okyanus','Yüzeye iniş'],['Solar sunshade','Cooling the air','Carbon capture','Cloud cities','Man-made ocean','Down to the surface'])},
+  {k:'europa',name:T('Europa','Europa'),c:['#c9c2b0','#5c8fb8'],b:['rent',.08],st:T(['Buz kabuğunu delme','Okyanus habitatları','Radyasyon kalkanı','Buz altı tarlalar','Derin deniz kenti'],['Drilling the ice shell','Ocean habitats','Radiation shield','Under-ice farms','Deep-sea city'])},
+  {k:'titan',name:T('Titan','Titan'),c:['#c98b3c','#6f9a5a'],b:['tf',-.10],st:T(['Metan rafinerisi','Isı istasyonları','Kubbeli vadiler','Hidrokarbon gölleri','Titan limanı'],['Methane refinery','Heat stations','Domed valleys','Hydrocarbon lakes','Titan harbour'])},
+  {k:'proxima',name:T('Proxima b','Proxima b'),c:['#8a4b4b','#3f8a6a'],b:['inc',.10],st:T(['Nesil gemisi','Yörünge istasyonu','Atmosfer dengeleme','Tohum bankası','Okyanus ekimi','İlk yıldızlararası koloni'],['Generation ship','Orbital station','Balancing the air','Seed vault','Seeding the oceans','First interstellar colony'])}
+];
+const EXO=['TRAPPIST-1e','Kepler-442b','Gliese 667 Cc','Ross 128 b','Teegarden b','LHS 1140 b','Kepler-22b','Wolf 1061 c'];
+const EXO_ST=T(['Keşif sondası','Yörünge istasyonu','Atmosfer işleme','Okyanus ekimi','Biyosfer','Koloni'],['Survey probe','Orbital station','Processing the air','Seeding the oceans','Biosphere','Colony']);
+const EXO_B=[['inc',.03],['sale',.03],['rent',.03],['ore',.10]];
+const EXO_C=[['#7a6a9a','#4f8fa0'],['#9a7a5a','#5a9a6a'],['#6a7a8a','#4a8ab0'],['#a06a5a','#6a9a5a']];
+function planetDef(i){
+  const secs=Math.min(TF_MAX,TF_S0*Math.pow(TF_G,i)), oreG=1+ORE_G*i;
+  if(i<PLANETS.length){ const B=PLANETS[i], n=B.st.length; return {i,k:B.k,name:B.name,c:B.c,st:B.st,n,wk:Math.max(1,Math.round(secs/n*megaMul('tf'))),oreG,b:B.b}; }
+  const j=i-PLANETS.length, n=EXO_ST.length, name=j<EXO.length?EXO[j]:T(`Ötegezegen ${j-EXO.length+1}`,`Exoplanet ${j-EXO.length+1}`);
+  return {i,k:'exo',name,c:EXO_C[j%EXO_C.length],st:EXO_ST,n,wk:Math.max(1,Math.round(secs/n*megaMul('tf'))),oreG,b:EXO_B[j%EXO_B.length]};
+}
+const ASTS=[['433 Eros','S'],['101955 Bennu','C'],['16 Psyche','M'],['4 Vesta','S'],['1 Ceres','C'],['25143 Itokawa','S'],['216 Kleopatra','M'],['162173 Ryugu','C']];
+const AST_R={C:1,S:1.25,M:1.6};
+const astOf=i=>{ const [n,t]=ASTS[i%ASTS.length], cyc=Math.floor(i/ASTS.length); return {n:cyc?`${n} ${ROMAN[cyc+1]||cyc+1}`:n,t,r:AST_R[t]}; };
+const spaceOpen=()=>megaOpen()&&((S.mega&&S.mega.n)||0)>=MEGA.length;
+const spaceS=()=>S.space||(S.space={n:0,st:0,wk:0,on:false,cost:null,ore0:null,paid:0,ships:1,ore:0,ast:0,astLeft:null});
+const spaceDone=()=>(S&&S.space&&S.space.n)||0;
+/* Ore a second, before the ad boost: ships × the asteroid's richness × build-speed and ore bonuses. */
+const oreRate=()=>{ const s=spaceS(); return s.ships*SHIP_T*astOf(s.ast).r*megaMul('spd')*megaMul('ore'); };
+const shipCost=()=>Math.round(SHIP_C*incRate()*Math.pow(SHIP_G,spaceS().ships-1)*100)/100;
+function buyShip(ev){
+  if(!spaceOpen()) return; const c=shipCost();
+  if(S.cash+1e-9<c){ popAt(ev,T('Nakit yetmiyor','Not enough cash'),true); return; }
+  S.cash-=c; const s=spaceS(); s.ships++;
+  addLog(T(`Yeni madenci gemisi filoya katıldı. Filo: ${s.ships} gemi.`,`A new mining ship joins the fleet. Fleet: ${s.ships} ships.`),'good');
+  save(); render();
+}
+/* A phase's price is fixed when it is offered, so saving up for it never chases a moving target. */
+function spaceOffer(){ const s=spaceS(); if(s.cost==null&&!s.on&&spaceOpen()){ const d=planetDef(s.n);
+  s.cost=Math.round(TF_K*incRate()*d.wk*megaMul('mcost')*100)/100; s.ore0=Math.ceil(ORE_K*d.wk*d.oreG); } return s; }
+function spaceFund(ev){
+  if(!spaceOpen()) return; const s=spaceOffer(); if(s.on||s.cost==null) return;
+  if(S.cash+1e-9<s.cost){ popAt(ev,T('Nakit yetmiyor','Not enough cash'),true); return; }
+  if(s.ore+1e-9<s.ore0){ popAt(ev,T('Cevher yetmiyor','Not enough ore'),true); return; }
+  const d=planetDef(s.n); S.cash-=s.cost; s.ore-=s.ore0; s.paid+=s.cost; s.on=true; s.wk=0; s.cost=null; s.ore0=null;
+  addLog(T(`${d.name}: "${d.st[s.st]}" başladı.`,`${d.name}: "${d.st[s.st]}" has started.`),'good');
+  save(); render();
+}
+function spaceStep(){
+  if(!spaceOpen()) return;
+  const s=spaceS(), mined=oreRate()*boostMul('speed');
+  s.ore+=mined;
+  if(s.astLeft==null) s.astLeft=oreRate()*AST_SECS;
+  s.astLeft-=mined;
+  if(s.astLeft<=0){ const a=astOf(s.ast); s.ast++; s.astLeft=null; const b=astOf(s.ast);
+    addLog(T(`${a.n} asteroidi tükendi. Filo ${b.n} (${b.t} tipi) asteroidine geçti.`,`Asteroid ${a.n} is mined out. The fleet moves on to ${b.n} (${b.t}-type).`),'good'); }
+  if(!s.on) return;
+  const d=planetDef(s.n); s.wk+=boostMul('speed'); if(s.wk<d.wk) return;
+  s.on=false; s.wk=0; s.st++;
+  if(s.st<d.n){ addLog(T(`${d.name}: "${d.st[s.st-1]}" tamamlandı. Sıradaki: ${d.st[s.st]}.`,`${d.name}: "${d.st[s.st-1]}" done. Next: ${d.st[s.st]}.`),'good'); spaceOffer(); return; }
+  /* the stake comes back as cash, only the profit counts as earnings (brand points, income average) */
+  /* no brandMul here: by now income bonuses stack to ×2–3 and would turn a 25 % return into 200 % */
+  const pay=s.paid*TF_PAY; S.cash+=s.paid; earn(pay-s.paid); S.profit+=pay-s.paid; const dI=addIti(5); gainXp(Math.round(lvlNeed(firmLv())*TF_XP*brandXp())); S.rep++;
+  Object.assign(s,{n:s.n+1,st:0,wk:0,on:false,cost:null,ore0:null,paid:0});
+  addLog(T(`${d.name} yaşanabilir hale geldi! ${fmt(pay)} kasaya girdi. Kalıcı bonus: ${megaBonusTxt(d.b)}. ${itiTxt(dI)}.`,`${d.name} is habitable! ${fmt(pay)} paid in. Permanent bonus: ${megaBonusTxt(d.b)}. ${itiTxt(dI)}.`),'good');
+  spaceOffer();
+}
+/* The planet turns from its barren colour to its living one as phases finish: air, then seas, then green, then lights. */
+function planetSvg(d,f,live){
+  const W=260,H=150,cx=130,cy=78,R=52, mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
+  const stars=Array.from({length:22},(_,i)=>`<circle cx="${(i*67)%W}" cy="${(i*41+13)%H}" r="${i%3?0.7:1.1}" fill="#e6e8e4" fill-opacity="${.35+.5*((i*7)%3)/2}"/>`).join('');
+  const s=[`<rect x="0" y="0" width="${W}" height="${H}" fill="#0d1117"/>`,stars];
+  if(f>.15) s.push(`<circle cx="${cx}" cy="${cy}" r="${R+5}" fill="none" stroke="#9fc3d6" stroke-opacity="${Math.min(.7,(f-.15)*1.4).toFixed(2)}" stroke-width="5"/>`);
+  s.push(`<circle cx="${cx}" cy="${cy}" r="${R}" fill="${mix(d.c[0],d.c[1],f*.45)}"/>`);
+  s.push(`<defs><clipPath id="pl${d.i}${live?'l':'s'}"><circle cx="${cx}" cy="${cy}" r="${R}"/></clipPath></defs><g clip-path="url(#pl${d.i}${live?'l':'s'})">`);
+  s.push(`<circle cx="${cx-14}" cy="${cy-12}" r="9" fill="#000" fill-opacity=".12"/><circle cx="${cx+20}" cy="${cy+16}" r="6" fill="#000" fill-opacity=".12"/><circle cx="${cx+8}" cy="${cy-30}" r="4" fill="#000" fill-opacity=".12"/>`);
+  if(f>.35){ const o=Math.min(1,(f-.35)/.3); s.push(`<path d="M${cx-R} ${cy+8} q30 -18 60 -4 t50 6 v${R} h-${R*2}z" fill="#3d7fa6" fill-opacity="${(.85*o).toFixed(2)}"/><ellipse cx="${cx+24}" cy="${cy-18}" rx="14" ry="8" fill="#3d7fa6" fill-opacity="${(.85*o).toFixed(2)}"/>`); }
+  if(f>.6){ const o=Math.min(1,(f-.6)/.3); s.push(`<path d="M${cx-30} ${cy-30} q14 -8 26 2 q6 12 -8 16 q-16 2 -18 -18z M${cx+6} ${cy+2} q18 -10 30 0 q4 10 -12 12 q-14 0 -18 -12z" fill="${d.c[1]}" fill-opacity="${o.toFixed(2)}"/>`); }
+  s.push(`<circle cx="${cx+22}" cy="${cy+22}" r="${R}" fill="#000" fill-opacity=".28"/>`);
+  if(f>=1) for(let i=0;i<9;i++) s.push(`<circle cx="${cx-10+((i*29)%40)}" cy="${cy+14+((i*17)%22)}" r="1.1" fill="#f5c518"/>`);
+  s.push('</g>');
+  if(live) s.push(`<g class="orbit"><circle cx="${cx+R+18}" cy="${cy}" r="2.5" fill="#f5c518"/></g>`);
+  return `<svg class="bsvg${live?' live':''} infra space" viewBox="0 0 ${W} ${H}" width="${W*2.6}" height="${H*2.6}" aria-hidden="true">${s.join('')}</svg>`;
+}
+function beltSvg(s){
+  const W=260,H=90, a=astOf(s.ast), rocks=[[30,40,7],[70,22,4],[110,58,5],[160,30,6],[205,62,4],[236,26,5],[52,70,3],[186,14,3]];
+  const ships=Math.min(8,s.ships);
+  return `<svg class="bsvg infra space" viewBox="0 0 ${W} ${H}" width="${W*2.6}" height="${H*2.6}" aria-hidden="true"><rect x="0" y="0" width="${W}" height="${H}" fill="#0d1117"/>
+    ${rocks.map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#6b6f74"/>`).join('')}
+    <circle cx="130" cy="45" r="16" fill="${a.t==='M'?'#a8a29a':a.t==='S'?'#9a7d5c':'#4b4d50'}"/><circle cx="124" cy="40" r="4" fill="#000" fill-opacity=".2"/><circle cx="136" cy="51" r="3" fill="#000" fill-opacity=".2"/>
+    ${Array.from({length:ships},(_,i)=>{ const ang=i/ships*Math.PI*2, x=130+Math.cos(ang)*30, y=45+Math.sin(ang)*22; return `<path d="M${x.toFixed(1)} ${y.toFixed(1)} l6 2 l-6 2 z" fill="#f5c518"/>`; }).join('')}</svg>`;
+}
+function spaceHTML(){
+  if(!megaOpen()) return '';
+  const mn=(S.mega&&S.mega.n)||0;
+  if(!spaceOpen()) return `<div class="locked"><b>${T('Uzay üssü tamamlanınca açılır','Opens once the spaceport is complete')}</b><span>${T(`Ay, Mars, Venüs, Europa, Titan ve Proxima b: gezegen gezegen terraform et, asteroit kuşağında madencilik yap. Mega proje ${Math.min(mn,MEGA.length)}/${MEGA.length}.`,`The Moon, Mars, Venus, Europa, Titan and Proxima b: terraform them one by one and mine the asteroid belt. Mega project ${Math.min(mn,MEGA.length)}/${MEGA.length}.`)}</span></div>`;
+  const s=spaceOffer(), d=planetDef(s.n), f=Math.min(1,(s.st+(s.on?s.wk/d.wk:0))/d.n), pct=Math.floor(f*100);
+  const left=Math.ceil((d.wk-s.wk)/boostMul('speed')), cashShort=!s.on&&S.cash<s.cost, oreShort=!s.on&&s.ore<s.ore0, rate=oreRate()*boostMul('speed');
+  const doneL=Array.from({length:s.n},(_,i)=>planetDef(i));
+  const act=s.on?`<div class="bar thick" role="progressbar" aria-valuenow="${Math.floor(s.wk/d.wk*100)}" aria-valuemax="100"><div style="width:${(s.wk/d.wk*100).toFixed(1)}%"></div></div>
+      <p class="note">${T(`"${d.st[s.st]}" sürüyor · ~${fmtDur(left)} kaldı.`,`"${d.st[s.st]}" in progress · ~${fmtDur(left)} left.`)}</p>`
+    :`<div class="row"><button class="btn wide" data-a="sfund" ${cashShort||oreShort?'disabled':''}>${T(`${s.st+1}. aşamayı başlat`,`Start phase ${s.st+1}`)} · ${fmt(s.cost)} · ${fmtM2(s.ore0)} ${T('t cevher','t ore')}</button></div>
+      ${cashShort?`<p class="note">${T(`Nakit yetmiyor: ${fmt(s.cost-S.cash)} eksik. Fiyat sabit, beklerken artmaz.`,`Not enough cash: ${fmt(s.cost-S.cash)} short. The price is fixed and won't rise while you save.`)}</p>`:''}
+      ${oreShort?`<div class="bar" aria-hidden="true"><div style="width:${Math.min(100,s.ore/s.ore0*100).toFixed(1)}%"></div></div><p class="note">${T(`Cevher yetmiyor: ${fmtM2(s.ore0-s.ore)} t eksik, filo ~${fmtDur((s.ore0-s.ore)/Math.max(1e-9,rate))} içinde kazar.`,`Not enough ore: ${fmtM2(s.ore0-s.ore)} t short, the fleet mines it in ~${fmtDur((s.ore0-s.ore)/Math.max(1e-9,rate))}.`)}</p>`:''}`;
+  const a=astOf(s.ast), aLeft=s.astLeft==null?1:Math.max(0,s.astLeft/(oreRate()*AST_SECS)), sc=shipCost();
+  return `<article class="card mega planet"><div class="meta"><span>${T(`Gezegen ${s.n+1}`,`Planet ${s.n+1}`)}</span><span>${T(`Aşama ${Math.min(s.st+1,d.n)}/${d.n}`,`Phase ${Math.min(s.st+1,d.n)}/${d.n}`)}</span><span>${T(`%${pct}`,`${pct}%`)}</span></div>
+    <h3>${T(`${esc(d.name)} terraformu`,`Terraforming ${esc(d.name)}`)}</h3>
+    <div class="tcard">${planetSvg(d,f,s.on)}</div>
+    <ol class="phases">${d.st.map((x,i)=>`<li class="${i<s.st?'done':i===s.st?'now':''}">${x}</li>`).join('')}</ol>
+    <dl class="kv"><dt>${T('Aşama','Phase')}</dt><dd style="font-family:var(--f-body)">${esc(d.st[Math.min(s.st,d.n-1)])}</dd><dt>${T('Aşama süresi','Phase time')}</dt><dd>~${fmtDur(d.wk)}</dd>
+      <dt>${T('Yatırılan','Invested')}</dt><dd>${fmt(s.paid)}</dd>
+      <dt>${T('Bitince','On completion')}</dt><dd>${T(`yatırımın ×${DEC(String(TF_PAY))}'i geri`,`×${TF_PAY} of the investment back`)}</dd>
+      <dt>${T('Kalıcı bonus','Permanent bonus')}</dt><dd class="pos">${megaBonusTxt(d.b)}</dd></dl>
+    ${act}
+    ${doneL.length?`<div class="row mdone">${doneL.map(x=>`<span class="chip sell" title="${esc(megaBonusTxt(x.b))}">✓ ${esc(x.name)} · ${megaBonusTxt(x.b)}</span>`).join('')}</div>`:''}
+  </article>
+  <article class="card mega belt"><div class="meta"><span>${T('Asteroit madenciliği','Asteroid mining')}</span><span>${T(`${s.ships} gemi`,`${s.ships} ${s.ships===1?'ship':'ships'}`)}</span></div>
+    <h3>${T('Asteroit kuşağı','The asteroid belt')}</h3>
+    <div class="tcard">${beltSvg(s)}</div>
+    <dl class="kv"><dt>${T('Cevher deposu','Ore in store')}</dt><dd>${fmtM2(Math.floor(s.ore))} t</dd>
+      <dt>${T('Kazım hızı','Mining rate')}</dt><dd>${T(`${DEC(rate.toFixed(rate<10?1:0))} t/sn`,`${rate.toFixed(rate<10?1:0)} t/s`)}</dd>
+      <dt>${T('Kazılan asteroit','Mining now')}</dt><dd style="font-family:var(--f-body)">${esc(a.n)} · ${T(`${a.t} tipi, ×${DEC(String(a.r))}`,`${a.t}-type, ×${a.r}`)} · ${T(`%${Math.round(aLeft*100)} kaldı`,`${Math.round(aLeft*100)}% left`)}</dd></dl>
+    <p class="note">${T('Cevher yalnızca terraformda kullanılır. Mega projelerden ve araştırmadan gelen inşaat hızı bonusları filoyu da hızlandırır; Hız ×2 reklamı da.','Ore is only used for terraforming. Build-speed bonuses from mega projects and research speed up the fleet too, and so does the Speed ×2 ad.')}</p>
+    <div class="row"><button class="btn wide" data-a="ship" ${S.cash<sc?'disabled':''}>${T('Madenci gemisi al','Buy a mining ship')} · ${fmt(sc)}</button></div>
   </article>`;
 }
 
@@ -2254,6 +2404,7 @@ function render(){
   out['#tenders']=tendersHTML(); $('#tWrap').classList.toggle('late',firmLv()<TENDER_LV); document.body.classList.toggle('vet',firmLv()>=3); $('#tCount').textContent=firmLv()>=TENDER_LV&&(S.tenders||[]).length?(S.tenders.length+T(' İHALE',S.tenders.length===1?' TENDER':' TENDERS')):'';
 
   $('#mWrap').hidden=firmLv()<TENDER_LV; out['#mega']=megaHTML()+resHTML(); $('#mCount').textContent=S.mega&&S.mega.n?T(`${S.mega.n} TAMAMLANDI`,`${S.mega.n} COMPLETE`):'';
+  $('#sWrap').hidden=!megaOpen(); out['#space']=spaceHTML(); $('#sCount').textContent=spaceDone()?T(`${spaceDone()} GEZEGEN`,`${spaceDone()} ${spaceDone()===1?'PLANET':'PLANETS'}`):'';
 
   /* listings */
   $('#lCount').textContent=''; $('#lWrap').hidden=busy();
@@ -2761,7 +2912,7 @@ function step(){
     }
   }
   S.projects=S.projects.filter(p=>p.status!=='done');
-  megaStep(); resStep();
+  megaStep(); spaceStep(); resStep(); incStep();
   refill();
   if(S.week>=WEEKS){ S.week=0; S.month++; emit('month'); monthly(); }
   serviceDebt();
@@ -2934,6 +3085,8 @@ document.addEventListener('click',e=>{
     case 'tsign': tSign(); break;
     case 'mfund': megaFund(e); break;
     case 'research': research(id,e); break;
+    case 'sfund': spaceFund(e); break;
+    case 'ship': buyShip(e); break;
     case 'close': closeNeg(); break;
     case 'offer': makeOffer(); break;
     case 'agree': agreeAsk(); break;
