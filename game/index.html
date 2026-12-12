@@ -334,7 +334,11 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 .brand-top b{font-family:var(--f-stencil);font-size:38px;line-height:1}
 #listings{grid-template-columns:minmax(0,1fr)}
 #listings .card{max-width:560px}
-#mega .card{max-width:560px} .mdone{flex-wrap:wrap;gap:6px}
+#mega .card{max-width:560px} #mega .card+.card{margin-top:14px}
+.techs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.techs li{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:8px}
+.techs li>div{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:14px} .techs span{color:var(--muted);font-size:13px} .techs em{font-style:normal;font-family:var(--f-mono);font-size:12px}
+.techs li.own b{color:var(--muted)} .mdone{flex-wrap:wrap;gap:6px}
 .away{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--ok);border-radius:4px;padding:12px 14px}
 .auto{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--muted)}
 .auto span{flex:1;min-width:0}
@@ -1073,7 +1077,7 @@ function rebuildCompany(){
   save(); setTab('game'); render();
 }
 const COST_K=1.15;   // global build-cost level (difficulty)
-const unitCost=d=>DISTRICTS[d].cost*COST_K*(1-E('supp'))*matF();
+const unitCost=d=>DISTRICTS[d].cost*COST_K*(1-E('supp'))*matF()*megaMul('cost');
 const floorsOf=l=>l.fl+Math.floor(E('arch')+1e-9);
 const MIN_SECS=45;
 const unitsOf=l=>floorsOf(l)*l.upf*(l.blocks||1);
@@ -2017,23 +2021,74 @@ const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
 function megaDef(i){
   const B=MEGA[i%MEGA.length], cyc=Math.floor(i/MEGA.length), n=B.st.length;
   const secs=Math.min(10800,900*Math.pow(1.35,i));
-  return {i,k:B.k,name:cyc?`${B.name} ${ROMAN[cyc+1]||cyc+1}`:B.name,st:B.st,n,wk:Math.round(secs/n),b:[B.b[0],cyc?B.b[1]/2:B.b[1]]};
+  return {i,k:B.k,name:cyc?`${B.name} ${ROMAN[cyc+1]||cyc+1}`:B.name,st:B.st,n,wk:Math.round(secs/n*megaMul('mwk')),b:[B.b[0],cyc?B.b[1]/2:B.b[1]]};
 }
 const megaOpen=()=>firmLv()>=MEGA_LV&&(S.tDone||0)>=MEGA_T;
 const megaS=()=>S.mega||(S.mega={n:0,st:0,wk:0,on:false,cost:null,paid:0});
 /* Permanent bonuses from finished projects, cached per finished count (priceOf runs for every sale). */
 let MM={n:-1};
 function megaMul(k){
-  const n=(S&&S.mega&&S.mega.n)||0;
-  if(MM.n!==n){ MM={n}; for(let i=0;i<n;i++){ const [bk,v]=megaDef(i).b; MM[bk]=(MM[bk]||1)*(1+v); } }
+  const n=(S&&S.mega&&S.mega.n)||0, got=(S&&S.res&&S.res.got)||[], key=n+'|'+got.length;
+  if(MM.key!==key){ MM={key}; const add=([bk,v])=>{ MM[bk]=(MM[bk]||1)*(1+v); };
+    for(let i=0;i<n;i++) add(megaDef(i).b);
+    for(const id of got) add(resDef(id).b); }
   return MM[k]||1;
 }
-const megaBonusTxt=([k,v])=>{ const p=Math.round(v*100);
-  return ({inc:T(`Tüm gelirler +%${p}`,`All income +${p}%`),sale:T(`Daire fiyatları +%${p}`,`Unit prices +${p}%`),spd:T(`İnşaat hızı +%${p}`,`Build speed +${p}%`),
+/* ===== Research centre: space technologies =====
+   Opens with the mega projects. Research points (RP) come in every week: RES_RATE, ×RES_MEGA while a mega stage is
+   being built (the centre works with the project's engineers), half speed while away like everything else. Points
+   buy technologies in any order; each one bought makes the next RES_G times dearer. Effects are kept small on
+   purpose (5–20 %): they add to the mega bonuses through megaMul. After the eight, "deep space" levels repeat
+   for +2 % income each. */
+const RES_RATE=1, RES_MEGA=3, RES_C0=600, RES_G=1.8;
+const RES=[
+  {id:'uydu',name:T('Uydu haritalama','Satellite mapping'),what:T('Yörüngeden arsa ve talep analizi.','Plot and demand analysis from orbit.'),b:['sale',.05]},
+  {id:'kompozit',name:T('Uzay kompozitleri','Space-grade composites'),what:T('Roket gövdesi malzemeleri inşaatta.','Rocket-hull materials on the building site.'),b:['cost',-.05]},
+  {id:'robot',name:T('Uzay robotiği','Space robotics'),what:T('İstasyon montaj kolları şantiyede.','Station assembly arms on site.'),b:['spd',.10]},
+  {id:'gunes',name:T('Yörünge güneş enerjisi','Orbital solar power'),what:T('Binalara uzaydan elektrik, kiracılar memnun.','Power beamed from orbit, happier tenants.'),b:['rent',.10]},
+  {id:'roket',name:T('Yeniden kullanılabilir roket','Reusable rockets'),what:T('Ağır yük her seferinde daha hızlı gelir.','Heavy loads arrive faster every time.'),b:['mwk',-.10]},
+  {id:'habitat',name:T('Kapalı yaşam modülleri','Sealed habitat modules'),what:T('Mars için tasarlanan evler dünyada da satar.','Homes designed for Mars sell on Earth too.'),b:['inc',.05]},
+  {id:'iyon',name:T('İyon itki','Ion propulsion'),what:T('Lojistik maliyeti düşer.','Logistics get cheaper.'),b:['mcost',-.10]},
+  {id:'otonom',name:T('Otonom görev kontrolü','Autonomous mission control'),what:T('Sen yokken yapay zekâ şantiyeyi yönetir.','An AI runs the site while you are away.'),b:['off',.20]}
+];
+const resDef=id=>RES.find(r=>r.id===id)||{id,name:T(`Derin uzay ${id.slice(4)}`,`Deep space ${id.slice(4)}`),what:T('Bir sonraki sınıra.','On to the next frontier.'),b:['inc',.02]};
+const resS=()=>S.res||(S.res={rp:0,got:[]});
+const resCost=()=>Math.round(RES_C0*Math.pow(RES_G,resS().got.length));
+const resRate=()=>RES_RATE*(S.mega&&S.mega.on?RES_MEGA:1);
+/* the next deep-space level, once all eight are known */
+const resNextDeep=()=>'deep'+(resS().got.filter(x=>x.startsWith('deep')).length+1);
+function resStep(){ if(megaOpen()) resS().rp+=resRate(); }
+function research(id,ev){
+  const r=resS(); if(!megaOpen()||r.got.includes(id)) return;
+  if(!RES.some(x=>x.id===id)&&(id!==resNextDeep()||r.got.length<RES.length)) return;
+  const c=resCost(); if(r.rp+1e-9<c){ popAt(ev,T('Araştırma puanı yetmiyor','Not enough research points'),true); return; }
+  r.rp-=c; r.got.push(id); const d=resDef(id);
+  addLog(T(`Araştırma merkezi: ${d.name} tamamlandı. ${megaBonusTxt(d.b)}.`,`Research centre: ${d.name} complete. ${megaBonusTxt(d.b)}.`),'good');
+  save(); render();
+}
+function resHTML(){
+  if(!megaOpen()) return '';
+  const r=resS(), c=resCost(), left=Math.max(0,Math.ceil((c-r.rp)/resRate()));
+  const list=[...RES.map(x=>x.id),...(r.got.length>=RES.length?[resNextDeep()]:[])];
+  const deepN=r.got.filter(x=>x.startsWith('deep')).length;
+  return `<article class="card res"><div class="meta"><span>${T('Araştırma merkezi','Research centre')}</span><span>${T('Uzay teknolojileri','Space technologies')}</span><span>${r.got.length-deepN}/${RES.length}</span></div>
+    <h3>${T('Ar-Ge: uzaydan şantiyeye','R&D: from space to the site')}</h3>
+    <dl class="kv"><dt>${T('Araştırma puanı','Research points')}</dt><dd>${NUM(Math.floor(r.rp))} ${T('AP','RP')}</dd>
+      <dt>${T('Kazanım','Rate')}</dt><dd>${T(`${resRate()} AP/sn`,`${resRate()} RP/s`)}</dd>
+      <dt>${T('Sıradaki teknoloji','Next technology')}</dt><dd>${NUM(c)} ${T('AP','RP')}${left?T(` · ~${fmtDur(left)}`,` · ~${fmtDur(left)}`):''}</dd></dl>
+    <p class="note">${S.mega&&S.mega.on?T(`Mega proje sürüyor: mühendisler merkeze destek veriyor, puanlar ×${RES_MEGA} geliyor.`,`A mega project is underway: its engineers help out, points come in ×${RES_MEGA}.`):T(`Bir mega proje aşaması sürerken puanlar ×${RES_MEGA} gelir.`,`Points come in ×${RES_MEGA} while a mega project stage is being built.`)} ${T('Her teknoloji bir sonrakini pahalılaştırır; sırayı sen seç.','Each technology makes the next one dearer; pick the order.')}</p>
+    <ul class="techs">${list.map(id=>{ const d=resDef(id), own=r.got.includes(id);
+      return `<li class="${own?'own':''}"><div><b>${esc(d.name)}</b><span>${esc(d.what)}</span><em class="${own?'pos':''}">${megaBonusTxt(d.b)}${id.startsWith('deep')&&deepN?T(` · şimdiye dek +%${deepN*2}`,` · so far +${deepN*2}%`):''}</em></div>
+        ${own?`<span class="chip sell">✓</span>`:`<button class="btn" data-a="research" data-id="${id}" ${r.rp<c?'disabled':''}>${T('Araştır','Research')}</button>`}</li>`; }).join('')}</ul>
+  </article>`;
+}
+const megaBonusTxt=([k,v])=>{ const p=Math.round(Math.abs(v)*100);
+  return ({cost:T(`İnşaat maliyeti −%${p}`,`Build cost −${p}%`),mwk:T(`Mega aşama süresi −%${p}`,`Mega stage time −${p}%`),mcost:T(`Mega aşama fiyatı −%${p}`,`Mega stage price −${p}%`),off:T(`Kapalıyken çalışma hızı +%${p}`,`Speed while away +${p}%`),
+    inc:T(`Tüm gelirler +%${p}`,`All income +${p}%`),sale:T(`Daire fiyatları +%${p}`,`Unit prices +${p}%`),spd:T(`İnşaat hızı +%${p}`,`Build speed +${p}%`),
     rent:T(`Kira gelirleri +%${p}`,`Rent income +${p}%`),ten:T(`İhale gelirleri +%${p}`,`Tender income +${p}%`)})[k]; };
 /* What a stage costs: housing's cautious profit per second, times the stage's seconds, times MEGA_K. */
 const megaRate=()=>Math.max(0.01,housingM2()*m2ps());
-function megaOffer(){ const m=megaS(); if(m.cost==null&&!m.on&&megaOpen()) m.cost=Math.round(MEGA_K*megaRate()*megaDef(m.n).wk*100)/100; return m; }
+function megaOffer(){ const m=megaS(); if(m.cost==null&&!m.on&&megaOpen()) m.cost=Math.round(MEGA_K*megaRate()*megaDef(m.n).wk*megaMul('mcost')*100)/100; return m; }
 function megaFund(ev){
   if(!megaOpen()) return; const m=megaOffer(); if(m.on||m.cost==null) return;
   if(S.cash+1e-9<m.cost){ popAt(ev,T('Nakit yetmiyor','Not enough cash'),true); return; }
@@ -2178,7 +2233,7 @@ function render(){
       :T(`${fmtDur(S.away.secs)} boyunca kiracılar ödedi:`,`Tenants paid over ${fmtDur(S.away.secs)}:`)} <strong class="num">${fmt(S.away.amt)}</strong>${S.away.capH?T(` (kapalıyken en fazla ${S.away.capH} saat kazanılır; Gece bekçisi geliştirmesi uzatır)`,` (at most ${S.away.capH} ${S.away.capH===1?'hour':'hours'} earned while away; the Night watchman upgrade extends it)`):S.away.capped?T(' (en fazla 7 günlük kira birikir)',' (rent piles up for 7 days max)'):''}</span></div><button class="btn" data-a="awayok">${T('Kasaya aldım','Bank it')}</button></div>`:'';
   out['#tenders']=tendersHTML(); $('#tWrap').classList.toggle('late',firmLv()<TENDER_LV); document.body.classList.toggle('vet',firmLv()>=3); $('#tCount').textContent=firmLv()>=TENDER_LV&&(S.tenders||[]).length?(S.tenders.length+T(' İHALE',S.tenders.length===1?' TENDER':' TENDERS')):'';
 
-  $('#mWrap').hidden=firmLv()<TENDER_LV; out['#mega']=megaHTML(); $('#mCount').textContent=S.mega&&S.mega.n?T(`${S.mega.n} TAMAMLANDI`,`${S.mega.n} COMPLETE`):'';
+  $('#mWrap').hidden=firmLv()<TENDER_LV; out['#mega']=megaHTML()+resHTML(); $('#mCount').textContent=S.mega&&S.mega.n?T(`${S.mega.n} TAMAMLANDI`,`${S.mega.n} COMPLETE`):'';
 
   /* listings */
   $('#lCount').textContent=''; $('#lWrap').hidden=busy();
@@ -2681,7 +2736,7 @@ function step(){
     }
   }
   S.projects=S.projects.filter(p=>p.status!=='done');
-  megaStep();
+  megaStep(); resStep();
   refill();
   if(S.week>=WEEKS){ S.week=0; S.month++; emit('month'); monthly(); }
   serviceDebt();
@@ -2767,7 +2822,7 @@ function fmtDur(sec){ sec=Math.floor(sec); const d=Math.floor(sec/86400),h=Math.
 function accrueAway(){
   if(!S||!S.seen) return;
   const gap=(Date.now()-S.seen)/1000; if(gap<5) return;
-  const secs=Math.min(gap,offCap()), all0=P.all||0, n=Math.floor(secs*OFF_EFF);
+  const secs=Math.min(gap,offCap()), all0=P.all||0, n=Math.floor(secs*Math.min(1,OFF_EFF*megaMul('off')));
   let ran=0, done=0;
   if(n>0){
     if(N){ N=null; $('#neg').hidden=true; $('#neg').innerHTML=''; }   /* an open haggle would hold the manager back */
@@ -2853,6 +2908,7 @@ document.addEventListener('click',e=>{
     case 'tagree': tAgree(); break;
     case 'tsign': tSign(); break;
     case 'mfund': megaFund(e); break;
+    case 'research': research(id,e); break;
     case 'close': closeNeg(); break;
     case 'offer': makeOffer(); break;
     case 'agree': agreeAsk(); break;

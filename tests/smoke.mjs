@@ -300,15 +300,21 @@ for (const lang of ['tr', 'en']) {
     const finished = S.mega.n === 1, bonus = megaMul('inc') > 1.09 && brandMul() > income0;
     render();
     const chip = /City hospital/.test(document.getElementById('mega').textContent);
+    // research centre: points flow faster during a stage, a technology costs points and applies its bonus
+    const rp0 = S.res.rp; step(); const idle = S.res.rp - rp0;
+    S.cash += S.mega.cost; megaFund(null); const rp1 = S.res.rp; step(); const busyRate = S.res.rp - rp1;
+    S.res.rp = resCost(); const sp0 = m2ps(); render();
+    document.querySelector('[data-a="research"][data-id="robot"]').click();
+    const research = busyRate === RES_MEGA * idle && S.res.got.includes('robot') && S.res.rp < 1 && Math.abs(m2ps() / sp0 - 1.1) < 1e-6 && !!document.querySelector('#mega .techs li.own');
     // an old save at level 30 without tDone/mega
     const old = JSON.parse(JSON.stringify(S)); delete old.tDone; delete old.mega; old.lv = 30;
     localStorage.setItem('kk-tycoon-v1', JSON.stringify(old));
-    return { locked, paid, parallel, finished, bonus, chip, log: S.log.slice(0, 3).map(x => x.t || x).join(' | ') };
+    return { locked, paid, parallel, finished, bonus, chip, research, log: S.log.slice(0, 3).map(x => x.t || x).join(' | ') };
   });
   await page.reload(); await page.waitForTimeout(300);
   const old = await page.evaluate(() => ({ open: megaOpen(), btn: !!document.querySelector('[data-a="mfund"]') }));
-  const ok = r.locked && r.paid && r.parallel && r.finished && r.bonus && r.chip && old.open && old.btn && !errors.length;
-  console.log(`[mega] locked without tenders=${r.locked}, stage paid up front=${r.paid}, ran beside housing=${r.parallel}, finished=${r.finished}, bonus applied=${r.bonus}, shown as done=${r.chip}, old save opens=${old.open && old.btn}`);
+  const ok = r.locked && r.paid && r.parallel && r.finished && r.bonus && r.chip && r.research && old.open && old.btn && !errors.length;
+  console.log(`[mega] locked without tenders=${r.locked}, stage paid up front=${r.paid}, ran beside housing=${r.parallel}, finished=${r.finished}, bonus applied=${r.bonus}, shown as done=${r.chip}, research centre=${r.research}, old save opens=${old.open && old.btn}`);
   if (!ok) { console.error('[mega] mega project check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
