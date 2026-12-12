@@ -1694,8 +1694,8 @@ function stageHTML(p){
 /* ===== Government tenders (firm level 40+) =====
    Bargain over the profit rate with the tender commission, then build under one of two models:
    hak = hakediş: the state pays work done every month plus the agreed margin;
-   yid = yap-işlet-devret: you fund the build, run it for 60 months collecting revenue, then hand it over. */
-const TENDER_LV=20, YID_MONTHS=96;
+   yid = yap-işlet-devret: you fund the build, run it for YID_MONTHS months collecting revenue, then hand it over. */
+const TENDER_LV=20, YID_MONTHS=180;
 const INFRA={
   okul:{name:T('Okul','School'),base:40,mo:[10,14],yid:false,dir:'v',crane:20},
   univ:{name:T('Üniversite kampüsü','University campus'),base:160,mo:[18,26],yid:true,rev:T('kira ve hizmet bedeli','rent and service fees'),dir:'v',crane:250},
@@ -1715,7 +1715,16 @@ function tenderName(t){
     :{okul:`${c} Cumhuriyet Ortaokulu`,univ:`${c} Teknik Üniversitesi`,kopru:`${c} ${pick(['Vadi','Çay','Boğaz'])} Köprüsü`,
     tunel:`${c} Dağı Tüneli`,otoban:`${c}–${c2} Otoyolu`,baraj:`${c} Barajı`,havali:`${c} Havalimanı`})[t];
 }
-const tScale=()=>1+0.16*Math.max(0,firmLv()-TENDER_LV);
+/* Tenders are priced off what housing earns right now, so they stay worth taking at any level (they used to be a
+   flat ₺ amount and fell 10–25× behind housing). housingM2() is a cautious profit per m² of a suburb plot (owner takes
+   half, standard build); a real housing build makes ~2× that. The state pays TENDER_K times it per m² of work, so on the
+   same site time the commission's opening margin (8%) earns ~0.7× housing and a well-haggled ~19% about 1.6×.
+   BOT asks a small investment (YID_K of the contract, payable from cash on hand) and pays back for YID_MONTHS while
+   the site is free for housing again: ~1.5–2× housing in total, but spread over ~12 minutes. */
+const TENDER_K=18, YID_K=0.07;
+const housingM2=()=>Math.max(0.002,(0.5*estSale('sub','std')-unitCost('sub'))/100);
+const tCostM2=()=>Math.max(0.02,housingM2()*TENDER_K);
+const tInv=(t,m)=>m==='yid'?(t.totY||t.total):t.total;
 /* Saved games keep names in the language they were made in. On load, swap landowner, building and tender
    names into the current language: every name is built from parallel TR/EN word lists, so each part maps by position. */
 function swapIn(lists,s){ for(const [tr,en] of lists){ let i=tr.indexOf(s); if(i<0) i=en.indexOf(s); if(i>=0) return (LANG==='en'?en:tr)[i]; } return null; }
@@ -1746,10 +1755,11 @@ function localizeNames(){
 
 function genTender(){
   const keys=Object.keys(INFRA), t=pick(keys), I=INFRA[t];
-  let total=Math.round(I.base*tScale()*(0.85+Math.random()*0.3)*(1-E('supp')));
-  total=Math.round(total*Math.max(1,m2ps()*MIN_SECS/(total*50)));
+  /* Bigger works take longer: a school ~45 s of crew time at today's speed, an airport ~2 min. */
+  const secs=MIN_SECS*Math.pow(I.base/40,0.35)*(0.85+Math.random()*0.3), m2Tot=Math.max(500,Math.round(m2ps()*secs)), cpm=tCostM2();
+  const total=Math.round(m2Tot*cpm*100)/100, totY=Math.round(total*YID_K*100)/100;
   const b=(iti()-50)*0.06+E('talk')*0.3;   // reputation and the broker make the commission more generous
-  return {id:S.nextId++,type:t,name:tenderName(t),total,months:ri(I.mo),ttl:ri([6,10]),
+  return {id:S.nextId++,type:t,name:tenderName(t),total,totY,m2Tot,months:ri(I.mo),ttl:ri([6,10]),
     maxHak:clamp(rf([13,21])+b,8,35)/100,maxYid:clamp(rf([20,30])+b,12,45)/100,
     offHak:.08,offYid:.15,pat:5,patMax:5,chat:[],model:null,deal:null};
 }
@@ -1759,7 +1769,7 @@ function refillTenders(){
   while(S.tenders.length<2&&(!S.tenders.length||Math.random()<.7)) S.tenders.push(genTender());
 }
 const tRateTxt=(m,r)=>m==='hak'?T(`%${nr(r*100)} kâr`,`${nr(r*100)}% profit`):T(`yıllık %${nr(r*100)} getiri`,`${nr(r*100)}% yearly return`);
-const tProfit=(t,m,r)=>m==='hak'?t.total*r:t.total*r/12*YID_MONTHS-t.total;
+const tProfit=(t,m,r)=>m==='hak'?t.total*r*brandMul():tInv(t,m)*(r/12*YID_MONTHS*brandMul()-1);
 
 /* ---- the table ---- */
 let TN=null;
@@ -1775,8 +1785,8 @@ function renderTender(){
   let body='';
   if(step===1){
     body=`<div class="decide"><div class="decide-h"><b>${T('Sözleşme modeli','Contract model')}</b><span>${T('Kâr oranını hangi model üzerinden konuşacağınızı seç.','Pick the model you will haggle the margin on.')}</span></div>
-      <button class="opt s" data-a="tmodel" data-c="hak"><b>${T('Direkt hakediş','Progress payments')}</b><span>${T('Devlet her ay yapılan işin bedelini kâr payıyla öder. Az sermaye, daha düşük kâr.','The state pays for work done each month plus margin. Little capital, lower profit.')}</span><em>${T(`Komisyonun açılışı: %${nr(t.offHak*100)} kâr`,`Opening offer: ${nr(t.offHak*100)}% profit`)} · ≈ ${fmt(tProfit(t,'hak',t.offHak))}</em></button>
-      ${I.yid?`<button class="opt r" data-a="tmodel" data-c="yid"><b>${T('Yap-işlet-devret','Build-operate-transfer')}</b><span>${T(`İnşaatı sen finanse edersin; bitince ${YID_MONTHS} ay ${I.rev} toplarsın, sonra devlete devredersin. Çok sermaye, yüksek getiri.`,`You fund the build, then collect ${I.rev} for ${YID_MONTHS} months before handing it to the state. Big capital, high return.`)}</span><em>${T(`Komisyonun açılışı: yıllık %${nr(t.offYid*100)} getiri`,`Opening offer: ${nr(t.offYid*100)}% yearly return`)} · ≈ ${fmt(tProfit(t,'yid',t.offYid))} net</em></button>`
+      <button class="opt s" data-a="tmodel" data-c="hak"><b>${T('Direkt hakediş','Progress payments')}</b><span>${T('Devlet her hafta yapılan işin bedelini kâr payıyla öder. Az sermaye, kâr hemen gelir.','The state pays for work done every week plus margin. Little capital, profit right away.')}</span><em>${T(`Komisyonun açılışı: %${nr(t.offHak*100)} kâr`,`Opening offer: ${nr(t.offHak*100)}% profit`)} · ≈ ${fmt(tProfit(t,'hak',t.offHak))}</em></button>
+      ${I.yid?`<button class="opt r" data-a="tmodel" data-c="yid"><b>${T('Yap-işlet-devret','Build-operate-transfer')}</b><span>${T(`İnşaatı sen finanse edersin; bitince ${YID_MONTHS} ay ${I.rev} toplarsın, sonra devlete devredersin. Sermaye ister, getiri geç ama yüksek gelir.`,`You fund the build, then collect ${I.rev} for ${YID_MONTHS} months before handing it to the state. Needs capital; the return comes later but runs high.`)}</span><em>${T(`Komisyonun açılışı: yıllık %${nr(t.offYid*100)} getiri`,`Opening offer: ${nr(t.offYid*100)}% yearly return`)} · ≈ ${fmt(tProfit(t,'yid',t.offYid))} net</em></button>`
         :`<p class="note">${T('Okullar sadece hakediş modeliyle yapılır.','Schools are built on progress payments only.')}</p>`}
     </div>`;
   } else if(step===2){
@@ -1802,18 +1812,18 @@ function renderTender(){
       <button class="x" data-a="close" aria-label="${T('Masadan kalk','Leave the table')}">×</button></header>
     <div class="neg-grid tgrid">
       <div class="neg-l"><div class="preview">${infraSvg({id:'pv',type:t.type},1)}</div>
-        <dl class="kv big"><dt>${T('Sözleşme bedeli','Contract value')}</dt><dd>${fmt(t.total)}</dd><dt>${T('Süre','Duration')}</dt><dd>${T(`${t.months} ay`,`${t.months} months`)}</dd><dt>${T('Haftalık maliyet','Weekly cost')}</dt><dd>${fmt(t.total/t.months/WEEKS)}</dd></dl></div>
+        <dl class="kv big"><dt>${m==='yid'?T('Yatırım','Investment'):T('Sözleşme bedeli','Contract value')}</dt><dd>${fmt(tInv(t,m))}</dd><dt>${T('Süre','Duration')}</dt><dd>${T(`${t.months} ay`,`${t.months} months`)}</dd><dt>${T('Bugünkü hızla','At today\'s speed')}</dt><dd>~${Math.ceil((t.m2Tot||t.total*50)/Math.max(1e-9,m2ps()))} ${T('sn','s')}</dd></dl></div>
       <div class="neg-r">${body}</div>
     </div></div>`;
   const ch=$('#chat'); if(ch) ch.scrollTop=ch.scrollHeight;
 }
 function tProjHTML(t,m,r){
-  if(m==='hak') return `<div><span>${T('Sözleşme bedeli','Contract value')}</span><b class="num">${fmt(t.total)}</b></div><div><span>${T('Hakediş','Payments')}</span><b class="num">${T('her ay','monthly')}</b></div>
-    <div class="tot"><span>${T('Beklenen kâr','Expected profit')}</span><b class="num pos">${fmt(t.total*r)}</b></div>`;
-  const mo=t.total*r/12;
-  return `<div><span>${T('Yatırım','Investment')}</span><b class="num">${fmt(t.total)}</b></div><div><span>${T('Aylık gelir','Monthly income')}</span><b class="num">${fmt(mo)}</b></div>
-    <div><span>${T(`${YID_MONTHS} ay toplam`,`${YID_MONTHS}-month total`)}</span><b class="num">${fmt(mo*YID_MONTHS)}</b></div><div><span>${T('Geri dönüş','Payback')}</span><b class="num">${T(`${Math.ceil(t.total/mo)} ay`,`${Math.ceil(t.total/mo)} months`)}</b></div>
-    <div class="tot"><span>${T('Beklenen net kâr','Expected net profit')}</span><b class="num ${mo*YID_MONTHS-t.total>=0?'pos':'neg'}">${fmt(mo*YID_MONTHS-t.total)}</b></div>`;
+  if(m==='hak') return `<div><span>${T('Sözleşme bedeli','Contract value')}</span><b class="num">${fmt(t.total)}</b></div><div><span>${T('Hakediş','Payments')}</span><b class="num">${T('her hafta','weekly')}</b></div>
+    <div class="tot"><span>${T('Beklenen kâr','Expected profit')}</span><b class="num pos">${fmt(tProfit(t,'hak',r))}</b></div>`;
+  const inv=tInv(t,'yid'), mo=inv*r/12*brandMul();
+  return `<div><span>${T('Yatırım','Investment')}</span><b class="num">${fmt(inv)}</b></div><div><span>${T('Aylık gelir','Monthly income')}</span><b class="num">${fmt(mo)}</b></div>
+    <div><span>${T(`${YID_MONTHS} ay toplam`,`${YID_MONTHS}-month total`)}</span><b class="num">${fmt(mo*YID_MONTHS)}</b></div><div><span>${T('Geri dönüş','Payback')}</span><b class="num">${T(`${Math.ceil(inv/mo)} ay`,`${Math.ceil(inv/mo)} months`)}</b></div>
+    <div class="tot"><span>${T('Beklenen net kâr','Expected net profit')}</span><b class="num ${mo*YID_MONTHS-inv>=0?'pos':'neg'}">${fmt(mo*YID_MONTHS-inv)}</b></div>`;
 }
 const TLINES={
   counter:T(['Bütçe kısıtlı. En fazla %{r} diyebiliriz.','Rakip firmalar daha düşük teklif verdi. %{r}.','Bakanlık onayı için %{r} makul görünüyor.'],
@@ -1841,9 +1851,9 @@ function tAgree(){ const t=tenderOf(); if(!t||!t.model) return; const r=t.model=
 function tSign(){
   const t=tenderOf(); if(!t||!t.deal) return;
   if(busy()){ toast(T('İnşaat sürerken yeni sözleşme imzalanamaz','Can\'t sign a new contract while a build is running')); return; }
-  const months=t.months;
-  const p={m2Tot:Math.round(t.total*50),m2Done:0,kind:'tender',id:S.nextId++,type:t.type,apt:t.name,owner:'Devlet',model:t.model,rate:t.deal.rate,total:t.total,months,
-    monthly:t.total/months,mf0:matF(),prog:0,status:'build',spent:0,billed:0,income:0,stalled:false,dec:{},plan:{}};
+  const months=t.months, total=tInv(t,t.model);
+  const p={m2Tot:t.m2Tot||Math.round(t.total*50),m2Done:0,kind:'tender',id:S.nextId++,type:t.type,apt:t.name,owner:'Devlet',model:t.model,rate:t.deal.rate,total,months,
+    monthly:total/months,mf0:matF(),prog:0,status:'build',spent:0,billed:0,income:0,stalled:false,dec:{},plan:{}};
   S.projects.push(p); S.tenders=S.tenders.filter(x=>x.id!==t.id); S.stageId=p.id;
   addLog(T(`${t.name} ihalesi kazanıldı: ${t.model==='hak'?'direkt hakediş':'yap-işlet-devret'}, ${tRateTxt(t.model,t.deal.rate)}. Şantiye kuruluyor.`,`${t.name} tender won: ${t.model==='hak'?'progress payments':'build-operate-transfer'}, ${tRateTxt(t.model,t.deal.rate)}. Setting up the site.`),'good');
   save(); closeNeg(); requestAnimationFrame(()=>$('#stageWrap')?.scrollIntoView({behavior:'smooth',block:'start'}));
@@ -1941,7 +1951,7 @@ function tenderStageHTML(p){
       <dt>${T('Saniyede maliyet','Cost per second')}</dt><dd>${fmt(weekly)}</dd>
       <dt>${T('Kalan maliyet','Cost to finish')}</dt><dd>${fmt(remaining)}</dd>
       <dt>${T('Nakit yeter','Cash lasts')}</dt><dd class="${short?'neg':'pos'}">${runway>=999?T('rahat','plenty'):runway+T(' sn',' s')}</dd></dl>
-      ${p.model==='hak'?`<p class="note">${T(`Devlet her ay yapılan işin bedelini %${nr(p.rate*100)} kâr payıyla öder.`,`The state pays for work done each month plus a ${nr(p.rate*100)}% margin.`)}</p>`:''}
+      ${p.model==='hak'?`<p class="note">${T(`Devlet her hafta yapılan işin bedelini %${nr(p.rate*100)} kâr payıyla öder.`,`The state pays for work done every week plus a ${nr(p.rate*100)}% margin.`)}</p>`:''}
       ${short||p.stalled?`<p class="note warn">${T('Nakit bitince şantiye durur. Reklam izleyip hibe alabilirsin.','When cash runs out the site stops. Watch an ad for a grant.')}</p>`:''}
       ${(short||p.stalled)&&grantOffer(p)>=0.5?`<div class="row"><button class="btn wide" data-a="grant" data-id="${p.id}"><span class="adtag">${T('REKLAM','AD')}</span> ${T('Reklam izle, hibe al','Watch ad, get a grant')} · ${fmt(Math.floor(grantOffer(p)*2)/2)}</button></div>`:''}`
     :`<dl class="kv big"><dt>${T('Aylık gelir','Monthly income')}</dt><dd>${fmt(p.total*p.rate/12)}</dd><dt>${T('Toplanan','Collected')}</dt><dd>${fmt(p.opInc||0)}</dd><dt>${T('Yatırım','Investment')}</dt><dd>${fmt(p.spent)}</dd><dt>${T('Devre kalan','Until transfer')}</dt><dd>${T(`${p.opLeft} ay`,`${p.opLeft} ${p.opLeft===1?'month':'months'}`)}</dd></dl>
@@ -2349,9 +2359,13 @@ function autoPlan(l){
   return ok(o)?o:null;
 }
 const autoLeft=l=>Math.max(0,AUTO_SECS-(l.auto||0));
+/* A government tender takes the same site: while you're at the tender table, or a tender is agreed and waiting
+   for your signature, the manager doesn't sign housing over it. */
+const tenderHold=()=>!!TN||(S.tenders||[]).some(t=>t.deal);
 function autoDeal(){
   const l=S.listings[0]; if(!l||busy()||!autoOn()) return;
   if(N&&N.lid===l.id) return;   /* you're at the table: the manager waits */
+  if(tenderHold()) return;
   l.auto=(l.auto||0)+1; if(l.auto<AUTO_SECS) return;
   const o=l.deal&&S.cash>=l.deal.c?l.deal.o:autoPlan(l);
   if(o==null){ S.listings=S.listings.filter(x=>x.id!==l.id); return; }
@@ -2372,6 +2386,7 @@ function autoHTML(l){
   if(!autoOn()) return `<div class="auto off"><span>${T('Emlak müdürü kapalı: anlaşmaları yalnızca sen imzalarsın.','Estate manager is off: only you sign deals.')}</span><button data-a="auto" data-c="on">${T('Aç','Turn on')}</button></div>`;
   let t;
   if(!l) t=T('Emlak müdürü açık: sen pazarlık etmezsen sıradaki parseli o imzalar.','Estate manager is on: plots you don\'t haggle over get signed for you.');
+  else if(tenderHold()) t=T('Emlak müdürü bekliyor: devlet ihalesi masada, şantiyeyi ona ayırdı.','Your estate manager is waiting: a government tender is on the table, so the site is kept for it.');
   else{ const o=l.deal&&S.cash>=l.deal.c?l.deal.o:autoPlan(l), left=autoLeft(l);
     t=o==null?T(`Emlak müdürü bu parseli kârlı bulmuyor, ${left} sn sonra pas geçecek.`,`Your estate manager sees no profit in this plot and will pass in ${left}s.`)
       :T(`Pazarlık etmezsen emlak müdürü ${left} sn sonra ${o} daireye imzalar.`,`If you don't haggle, your estate manager signs for ${o} ${o===1?'unit':'units'} in ${left}s.`); }
@@ -2398,6 +2413,7 @@ function work(p,m2){
   p.prog=Math.min(p.months,p.m2Done/p.m2Tot*p.months); if(m2Left(p)<1e-6) p.prog=p.months;
   if(p.stalled){p.stalled=false; addLog(T(`${aptOf(p)} şantiyesinde iş yeniden başladı.`,`Work is back on at ${aptOf(p)}.`));}
   followPlan(p);
+  if(p.kind==='tender'&&p.model==='hak') tenderBill(p);   // progress payments land every week, so the site pays for itself
   if(p.prog>=p.months-1e-9&&p.kind==='tender'){ tenderDone(p); return true; }
   if(p.prog>=p.months-1e-9){
     p.prog=p.months; p.status='decide'; p.acc=0; p.rentN=0; emit('complete');
