@@ -73,8 +73,9 @@ Testler: `npm install && npx playwright install chromium && npm test`.
 - Araştırma merkezi (uzay teknolojileri) mega projelerle açılır: saniyede 1 AP, mega aşama sürerken ×3 (`RES_RATE`, `RES_MEGA`).
   8 teknoloji istenen sırayla, her alınan sonrakini ×1,8 pahalılaştırır (`RES_C0`=600). Etkiler ılımlı (%5–20), `megaMul` üzerinden;
   sekizinden sonra "Derin uzay" seviyeleri +%2 gelir. Kayıt: `S.res` (`rp`, `got`).
-- Seviye eşiği `20·L²·1,07^(L−1)` (bot: sv. 10 ≈ 45 dk, 20 ≈ 3 sa, 25 ≈ 5 sa). Konut şantiyesi en az `MIN_BUILD=30` sn sürer;
-  fazla ekip hızı ihalelerde işe yarar. Eski kayıtlar bir kez yarı seviyeye çevrildi (`lvMig2`).
+- Seviye eşiği `20·L²·1,07^(L−1)` (bot: sv. 10 ≈ 45 dk, 20 ≈ 3 sa, 25/mega ≈ 6 sa). Konut şantiyesi en az `MIN_BUILD=30` sn sürer;
+  ihale ve mega proje boyutu da seviyenin kullanabileceği hızla (`lvRate`, `useM2`) sınırlı, fazla ekip hızı birikmez.
+  Teslim edilen ihale ~1/40 seviye deneyim verir (`TENDER_XP`). Eski kayıtlar bir kez yarı seviyeye çevrildi (`lvMig2`).
 - Marka puanı başına: inşaat hızı +%4, gelir +%2, başlangıç sermayesi +%10, teslim deneyimi +%3 (v2.6'da %10/%5/%25, deneyim yok).
 - İtibar kazancı 100'e kalan mesafeyle orantılı (`addIti`); kayıplar tam düşer.
 

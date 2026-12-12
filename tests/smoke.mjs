@@ -342,11 +342,13 @@ for (const lang of ['tr', 'en']) {
     const note = /en yüksek hızında/.test(document.getElementById('crews').textContent);
     while (S.projects.some(x => x.id === id && x.status === 'build') && secs < 500) { step(); secs++; }
     let grows = true; for (let L = 1; L < 60; L++) if (lvlNeed(L + 1) <= lvlNeed(L)) grows = false;
+    S.lv = TENDER_LV; S.tenders = []; refillTenders();
+    const tenderOk = S.tenders.length > 0 && m2ps() > 10 * lvRate() && S.tenders.every(t => t.m2Tot <= lvRate() * 140 + 500);
     P.brand = 10; const xp = brandXp();
-    return { secs, note, grows, xp, l25: lvlNeed(25) };
+    return { secs, note, grows, xp, l25: lvlNeed(25), tenderOk };
   });
-  const ok = r.secs >= 29 && r.note && r.grows && Math.abs(r.xp - 1.3) < 1e-9 && !errors.length;
-  console.log(`[pace] capped build took ${r.secs}s (min 30), capped note=${r.note}, level need grows=${r.grows}, lv25 need=${r.l25}, brand 10 xp=x${r.xp}`);
+  const ok = r.secs >= 29 && r.note && r.grows && r.tenderOk && Math.abs(r.xp - 1.3) < 1e-9 && !errors.length;
+  console.log(`[pace] capped build took ${r.secs}s (min 30), capped note=${r.note}, level need grows=${r.grows}, lv25 need=${r.l25}, brand 10 xp=x${r.xp}, tenders sized by level not raw speed=${r.tenderOk}`);
   if (!ok) { console.error('[pace] build floor / level curve check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }

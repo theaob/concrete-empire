@@ -1037,8 +1037,15 @@ const costPerM2=p=>(p.total||p.monthly*p.months)/(p.m2Tot||1)*matF()/(p.mf0||mat
 /* A housing site never goes up faster than MIN_BUILD seconds, however many crews you have: past that point the
    firm level (which sets how big projects get) is the limit. Spare speed still counts for tenders. */
 const MIN_BUILD=30;
-const siteM2=p=>p&&p.kind!=='tender'&&p.m2Tot?Math.min(m2ps(),p.m2Tot/MIN_BUILD):m2ps();
-const siteCapped=p=>!!p&&p.kind!=='tender'&&p.m2Tot>0&&m2ps()>p.m2Tot/MIN_BUILD;
+/* The most speed the firm can put to work at its level: the biggest housing project it could get, in MIN_BUILD
+   seconds. Tenders and mega projects are sized from this too, so crews bought past it don't snowball the economy
+   (before, tender contracts grew with raw speed: a bot made 217 brand points in 5 h). */
+function lvRate(){ const L=firmLv(), a=Math.floor(E('arch')+1e-9);
+  return Math.max(...Object.values(DISTRICTS).map(D=>(D.fl[1]+lvFloors(L)+a)*Math.min(6,D.upf[1]+lvUpf(L))))*blockCap(L)*100/MIN_BUILD; }
+const useM2=()=>Math.min(m2ps(),lvRate());
+/* Tenders build at the level rate; a contract signed before this cap (sized from raw speed) still ends within 4 min. */
+const siteM2=p=>!p||!p.m2Tot?m2ps():Math.min(m2ps(),p.kind==='tender'?Math.max(lvRate(),p.m2Tot/240):p.m2Tot/MIN_BUILD);
+const siteCapped=p=>!!p&&p.m2Tot>0&&m2ps()>siteM2(p)+1e-9;
 const weeklyCost=p=>costPerM2(p)*siteM2(p);
 const m2Left=p=>Math.max(0,(p.m2Tot||0)-(p.m2Done||0));
 const secsLeft=p=>Math.ceil(m2Left(p)/Math.max(1e-9,siteM2(p)));
@@ -1719,6 +1726,8 @@ function stageHTML(p){
    hak = hakediş: the state pays work done every month plus the agreed margin;
    yid = yap-işlet-devret: you fund the build, run it for YID_MONTHS months collecting revenue, then hand it over. */
 const TENDER_LV=20, YID_MONTHS=180;
+/* A delivered tender is worth about as much experience as a housing project at the same level (~1/40 of a level). */
+const TENDER_XP=0.025;
 const INFRA={
   okul:{name:T('Okul','School'),base:40,mo:[10,14],yid:false,dir:'v',crane:20},
   univ:{name:T('Üniversite kampüsü','University campus'),base:160,mo:[18,26],yid:true,rev:T('kira ve hizmet bedeli','rent and service fees'),dir:'v',crane:250},
@@ -1779,7 +1788,7 @@ function localizeNames(){
 function genTender(){
   const keys=Object.keys(INFRA), t=pick(keys), I=INFRA[t];
   /* Bigger works take longer: a school ~45 s of crew time at today's speed, an airport ~2 min. */
-  const secs=MIN_SECS*Math.pow(I.base/40,0.35)*(0.85+Math.random()*0.3), m2Tot=Math.max(500,Math.round(m2ps()*secs)), cpm=tCostM2();
+  const secs=MIN_SECS*Math.pow(I.base/40,0.35)*(0.85+Math.random()*0.3), m2Tot=Math.max(500,Math.round(useM2()*secs)), cpm=tCostM2();
   const total=Math.round(m2Tot*cpm*100)/100, totY=Math.round(total*YID_K*100)/100;
   const b=(iti()-50)*0.06+E('talk')*0.3;   // reputation and the broker make the commission more generous
   return {id:S.nextId++,type:t,name:tenderName(t),total,totY,m2Tot,months:ri(I.mo),ttl:ri([6,10]),
@@ -1883,7 +1892,7 @@ function tSign(){
 }
 /* completion, monthly payments and operation */
 function tenderDone(p){
-  p.prog=p.months; emit('complete'); S.tDone=(S.tDone||0)+1; const dI=addIti(3+up('pr')); gainXp(Math.round(60*(1+Math.log2(Math.max(1,p.total/INFRA[p.type].base)))));
+  p.prog=p.months; emit('complete'); S.tDone=(S.tDone||0)+1; const dI=addIti(3+up('pr')); gainXp(Math.round(Math.max(60*(1+Math.log2(Math.max(1,p.total/INFRA[p.type].base))),TENDER_XP*lvlNeed(firmLv())*brandXp())));
   if(p.model==='hak'){
     tenderBill(p); p.status='done'; S.rep++; const prof=p.income-p.spent; S.profit+=prof; emit('finalize',{prof});
     if(S.stageId===p.id) S.stageId=null;
@@ -2098,7 +2107,7 @@ const megaBonusTxt=([k,v])=>{ const p=Math.round(Math.abs(v)*100);
     inc:T(`Tüm gelirler +%${p}`,`All income +${p}%`),sale:T(`Daire fiyatları +%${p}`,`Unit prices +${p}%`),spd:T(`İnşaat hızı +%${p}`,`Build speed +${p}%`),
     rent:T(`Kira gelirleri +%${p}`,`Rent income +${p}%`),ten:T(`İhale gelirleri +%${p}`,`Tender income +${p}%`)})[k]; };
 /* What a stage costs: housing's cautious profit per second, times the stage's seconds, times MEGA_K. */
-const megaRate=()=>Math.max(0.01,housingM2()*m2ps());
+const megaRate=()=>Math.max(0.01,housingM2()*useM2());
 function megaOffer(){ const m=megaS(); if(m.cost==null&&!m.on&&megaOpen()) m.cost=Math.round(MEGA_K*megaRate()*megaDef(m.n).wk*megaMul('mcost')*100)/100; return m; }
 function megaFund(ev){
   if(!megaOpen()) return; const m=megaOffer(); if(m.on||m.cost==null) return;
@@ -2306,7 +2315,7 @@ function render(){
       <em>${T(`${n} adet · her biri ${fmtM2(each)} m²/sn${n?` · toplam ${fmtM2(each*n)}`:''}`,`${n} owned · ${fmtM2(each)} m²/s each${n?` · total ${fmtM2(each*n)}`:''}`)}</em></div>
       <button class="btn" data-a="crew" data-id="${c.id}" ${S.cash<cost||hidden?'disabled':''}>${fmt(cost)}</button></div>`; }).join('');
   { const sp=S.projects.find(p=>p.status==='build'&&siteCapped(p));
-    if(sp) out['#crews']=`<p class="note" style="grid-column:1/-1;margin:0">${T(`Şantiye en yüksek hızında: bir konut projesi ${MIN_BUILD} saniyeden kısa sürede bitmez. Ekiplerin şu an ${fmtM2(siteM2(sp))} m²/sn çalışabiliyor; fazla hız firma seviyesi yükselip projeler büyüdükçe ve devlet ihalelerinde işe yarar.`,`The site is at full speed: a housing project never takes less than ${MIN_BUILD} seconds. Your crews can use ${fmtM2(siteM2(sp))} m²/s on it right now; the spare speed pays off as your firm level brings bigger projects, and on government tenders.`)}</p>`+out['#crews']; }
+    if(sp) out['#crews']=`<p class="note" style="grid-column:1/-1;margin:0">${T(`Şantiye en yüksek hızında: bir konut projesi ${MIN_BUILD} saniyeden kısa sürede bitmez. Ekiplerin şu an ${fmtM2(siteM2(sp))} m²/sn çalışabiliyor; fazla hız firma seviyesi yükselip projeler büyüdükçe işe yarar.`,`The site is at full speed: a housing project never takes less than ${MIN_BUILD} seconds. Your crews can use ${fmtM2(siteM2(sp))} m²/s on it right now; the spare speed pays off as your firm level brings bigger projects.`)}</p>`+out['#crews']; }
   $('#m2tot').textContent=`${fmtM2(m2ps())} ${T('M²/SN','M²/S')}`;
   const pend=brandPending(), bt=brandTotal(), pc=(k,n)=>T(`+%${Math.round(k*100*n)}`,`+${Math.round(k*100*n)}%`);
   // pending points only count after a refound, so show them (and the bonus they'd give) next to the held values
