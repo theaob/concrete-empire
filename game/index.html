@@ -332,6 +332,7 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 .brand-top>div{display:flex;flex-direction:column}
 .brand-top span{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .brand-top b{font-family:var(--f-stencil);font-size:38px;line-height:1}
+.brand-top b small{font-family:var(--f-mono);font-size:15px;color:var(--ok);display:block;margin-top:4px;letter-spacing:0;white-space:nowrap}
 #listings{grid-template-columns:minmax(0,1fr)}
 #listings .card{max-width:560px}
 #mega .card{max-width:560px} #mega .card+.card{margin-top:14px}
@@ -2307,11 +2308,14 @@ function render(){
   { const sp=S.projects.find(p=>p.status==='build'&&siteCapped(p));
     if(sp) out['#crews']=`<p class="note" style="grid-column:1/-1;margin:0">${T(`Şantiye en yüksek hızında: bir konut projesi ${MIN_BUILD} saniyeden kısa sürede bitmez. Ekiplerin şu an ${fmtM2(siteM2(sp))} m²/sn çalışabiliyor; fazla hız firma seviyesi yükselip projeler büyüdükçe ve devlet ihalelerinde işe yarar.`,`The site is at full speed: a housing project never takes less than ${MIN_BUILD} seconds. Your crews can use ${fmtM2(siteM2(sp))} m²/s on it right now; the spare speed pays off as your firm level brings bigger projects, and on government tenders.`)}</p>`+out['#crews']; }
   $('#m2tot').textContent=`${fmtM2(m2ps())} ${T('M²/SN','M²/S')}`;
-  const pend=brandPending();
-  out['#brand']=`<div class="brand-top"><div><span>${T('Marka puanı','Brand points')}</span><b class="num">${brand()}</b></div><div><span>${T('İnşaat hızı','Build speed')}</span><b class="num">${T(`+%${Math.round(BR_SPD*100*brand())}`,`+${Math.round(BR_SPD*100*brand())}%`)}</b></div><div><span>${T('Tüm gelirler','All income')}</span><b class="num">${T(`+%${Math.round(BR_INC*100*brand())}`,`+${Math.round(BR_INC*100*brand())}%`)}</b></div><div><span>${T('Deneyim','Experience')}</span><b class="num">${T(`+%${Math.round(BR_XP*100*brand())}`,`+${Math.round(BR_XP*100*brand())}%`)}</b></div></div>
+  const pend=brandPending(), bt=brandTotal(), pc=(k,n)=>T(`+%${Math.round(k*100*n)}`,`+${Math.round(k*100*n)}%`);
+  // pending points only count after a refound, so show them (and the bonus they'd give) next to the held values
+  const nxt=k=>pend?`<small title="${T('Yeniden kurunca','After refounding')}">→ ${pc(k,bt)}</small>`:'';
+  out['#brand']=`<div class="brand-top"><div><span>${T('Marka puanı','Brand points')}</span><b class="num">${brand()}${pend?`<small title="${T('Bekleyen','Pending')}">+${pend}</small>`:''}</b></div><div><span>${T('İnşaat hızı','Build speed')}</span><b class="num">${pc(BR_SPD,brand())}${nxt(BR_SPD)}</b></div><div><span>${T('Tüm gelirler','All income')}</span><b class="num">${pc(BR_INC,brand())}${nxt(BR_INC)}</b></div><div><span>${T('Deneyim','Experience')}</span><b class="num">${pc(BR_XP,brand())}${nxt(BR_XP)}</b></div></div>
     <p>${T(`Tüm oyunlarda kazandığın para marka değerine dönüşür. Şirketi yeniden kurduğunda her şey baştan başlar, ama marka puanların kalıcıdır: her puan inşaat hızını %${BR_SPD*100}, satış, kira ve ihale gelirlerini %${BR_INC*100}, başlangıç sermayesini %${BR_CASH*100}, teslimlerden gelen firma deneyimini %${BR_XP*100} artırır.`,`Money earned across all your runs turns into brand value. Refounding the firm resets everything, but brand points stay: each point adds ${BR_SPD*100}% build speed, ${BR_INC*100}% to sales, rent and tender income, ${BR_CASH*100}% starting capital, and ${BR_XP*100}% firm experience from handovers.`)}</p>
     <dl class="kv"><dt>${T('Bu şirketin kazancı','This firm earned')}</dt><dd>${fmt(S.runEarned||0)}</dd><dt>${T('Tüm zamanların kazancı','All-time earnings')}</dt><dd>${fmt(P.all||0)}</dd><dt>${T('Tüm zamanların inşaatı','All-time built')}</dt><dd>${fmtM2(P.m2All||0)} m²</dd>
-      <dt>${T('Sonraki marka puanı için','To next brand point')}</dt><dd>${fmt(BRAND_BASE*Math.pow(brandTotal()+1,3)-(P.all||0))}</dd></dl>
+      <dt>${T(`${bt+1}. marka puanına kalan`,`Left to brand point #${bt+1}`)}</dt><dd>${fmt(BRAND_BASE*Math.pow(bt+1,3)-(P.all||0))}</dd></dl>
+    ${pend?`<p class="note">${T(`Kazandığın ${pend} marka puanı bekliyor. Şirketi yeniden kurduğunda eklenir ve bonusları o zaman başlar.`,`You've earned ${pend} brand ${pend===1?'point':'points'} that ${pend===1?'is':'are'} waiting. ${pend===1?'It is':'They are'} added when you refound the firm, and the bonuses start then.`)}</p>`:''}
     <div class="row">${S.confirmReb?`<button class="btn" data-a="rebuild2">${T('Eminim, yeniden kur','Sure, refound')}${pend?T(` · +${pend} marka`,` · +${pend} brand`):''}</button><button class="link" data-a="rebuildx">${T('Vazgeç','Cancel')}</button>`
       :`<button class="btn${pend?'':' ghost'}" data-a="rebuild">${T('Şirketi yeniden kur','Refound the firm')}${pend?T(` · +${pend} marka puanı`,` · +${pend} brand ${pend===1?'point':'points'}`):''}</button>`}</div>
     ${pend?'':`<p class="note">${T('Şu an yeniden kurarsan marka puanı kazanmazsın.',"Refound now and you won't earn any brand points.")}</p>`}`;
