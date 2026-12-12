@@ -921,9 +921,11 @@ const rf=([a,b])=>Math.round((a+Math.random()*(b-a))*2)/2;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-/* Money is kept in millions. Turkish: ₺350 bin / ₺1,4 mn / ₺1,40 mr / ₺12,3 tn. English: $350K / $1.4M / $1.40B / $12.3T.
+/* Money is kept in millions. Turkish: ₺350 bin / ₺1,4 mn / ₺1,40 mr / ₺12,3 tn / ₺123 katr / ₺1,23 kent … ₺1,23 des / ₺1,23 aa. English: $350K / $1.4M / $1.40B / $12.3T.
    From billions up we keep three significant digits (1,23 / 12,3 / 123) so the HUD values stay the same width as money grows. */
-const BIG_TR=[' mr',' tn',' katr'], BIG_EN=['B','T','Qa'];
+/* Named tiers up to desilyon/decillion (10^33), then idle-style letter tiers aa, ab … zz (10^36 onwards), so e-notation would only show past ~10^2000. */
+const BIG_TR=[' mr',' tn',' katr',' kent',' seks',' sept',' okt',' non',' des'], BIG_EN=['B','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];
+for(let a=0;a<26;a++)for(let b=0;b<26;b++){const t=String.fromCharCode(97+a,97+b);BIG_TR.push(' '+t);BIG_EN.push(t);}
 function fmt(m){const s=m<0?'−':'';m=Math.abs(m);const en=LANG==='en',cur=en?'$':'₺',c=x=>en?x:x.replace('.',',');
   if(m>=999.5){ let i=0,v=m/1000; while(v>=999.5&&i<BIG_EN.length-1){v/=1000;i++;}
     if(v>=999.5) return s+cur+c(v.toExponential(1).replace('e+','e'))+(en?BIG_EN[i]:BIG_TR[i]);
