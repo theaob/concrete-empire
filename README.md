@@ -66,6 +66,13 @@ Testler: `npm install && npx playwright install chromium && npm test`.
 **Denge**
 - Proje büyüklüğü firma seviyesine bağlı (`blockCap`, `lvFloors`, `lvUpf`): seviye 1–3 tek blok az katlı,
   4'te ikinci blok, ~2000 daireli 10 bloklu siteler ve devlet ihaleleri 20. seviyede (`TENDER_LV=20`).
+- Mega projeler: firma seviyesi 25 ve 3 teslim edilmiş ihaleyle açılır (`MEGA_LV`, `MEGA_T`). Sekiz projelik zincir
+  (hastane → uzay üssü, sonra II, III... kademeler), her biri 3–6 aşama. Aşama peşin ödenir, fiyatı teklif anında sabitlenir
+  (`MEGA_K`×konut kârı×aşama süresi). Konut şantiyesinden ayrı şeritte ilerler; ilki ~15 dk, her biri ×1,35 (en çok 3 sa).
+  Bitince yatırımın ×1,5'i döner ve kalıcı bonus kalır (`megaMul`: tüm gelir, fiyat, hız, kira, ihale). Kayıt: `S.mega`, `S.tDone`.
+- Araştırma merkezi (uzay teknolojileri) mega projelerle açılır: saniyede 1 AP, mega aşama sürerken ×3 (`RES_RATE`, `RES_MEGA`).
+  8 teknoloji istenen sırayla, her alınan sonrakini ×1,8 pahalılaştırır (`RES_C0`=600). Etkiler ılımlı (%5–20), `megaMul` üzerinden;
+  sekizinden sonra "Derin uzay" seviyeleri +%2 gelir. Kayıt: `S.res` (`rp`, `got`).
 - Seviye eşiği `20·L²·1,07^(L−1)` (bot: sv. 10 ≈ 45 dk, 20 ≈ 3 sa, 25 ≈ 5 sa). Konut şantiyesi en az `MIN_BUILD=30` sn sürer;
   fazla ekip hızı ihalelerde işe yarar. Eski kayıtlar bir kez yarı seviyeye çevrildi (`lvMig2`).
 - Marka puanı başına: inşaat hızı +%4, gelir +%2, başlangıç sermayesi +%10, teslim deneyimi +%3 (v2.6'da %10/%5/%25, deneyim yok).
