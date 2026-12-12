@@ -1022,18 +1022,33 @@ const crewCost=c=>Math.round(c.c0*Math.pow(CREW_G,crewN(c.id))*100)/100;
 const BKEY='kk-tycoon-brand-v1';
 let P={brand:0,all:0,m2All:0,resets:0};
 const brand=()=>P.brand||0;
-const BR_SPD=0.10, BR_INC=0.05, BR_CASH=0.25;   // per brand point: build speed, all income, starting cash
+/* Per brand point: build speed, all income, starting cash, firm experience. Kept small on purpose: a refound
+   should make the next run quicker, not trivial (v2.6 had 10%/5%/25% and no XP, and 12 points halved a run). */
+const BR_SPD=0.04, BR_INC=0.02, BR_CASH=0.10, BR_XP=0.03;
+const brandXp=()=>1+BR_XP*brand();
 /* Finished mega projects stack on top: 'inc' on every income, 'spd' on build speed (see megaMul). */
 const brandMul=()=>(1+BR_INC*brand())*megaMul('inc');
 const brandSpd=()=>(1+BR_SPD*brand())*megaMul('spd');
 const saleMul=()=>brandMul()*megaMul('sale');
 const tenMul=()=>brandMul()*megaMul('ten');
 const m2ps=()=>CREWS.reduce((a,c)=>a+crewN(c.id)*c.m2,0)/(1-E('crew'))*brandSpd();
-const tapM2=()=>(3+m2ps()*(0.08+0.04*up('rush')))*boostMul('speed');
+const tapM2=p=>(3+siteM2(p)*(0.08+0.04*up('rush')))*boostMul('speed');
 const costPerM2=p=>(p.total||p.monthly*p.months)/(p.m2Tot||1)*matF()/(p.mf0||matF());
-const weeklyCost=p=>costPerM2(p)*m2ps();
+/* A housing site never goes up faster than MIN_BUILD seconds, however many crews you have: past that point the
+   firm level (which sets how big projects get) is the limit. Spare speed still counts for tenders. */
+const MIN_BUILD=30;
+/* The most speed the firm can put to work at its level: the biggest housing project it could get, in MIN_BUILD
+   seconds. Tenders and mega projects are sized from this too, so crews bought past it don't snowball the economy
+   (before, tender contracts grew with raw speed: a bot made 217 brand points in 5 h). */
+function lvRate(){ const L=firmLv(), a=Math.floor(E('arch')+1e-9);
+  return Math.max(...Object.values(DISTRICTS).map(D=>(D.fl[1]+lvFloors(L)+a)*Math.min(6,D.upf[1]+lvUpf(L))))*blockCap(L)*100/MIN_BUILD; }
+const useM2=()=>Math.min(m2ps(),lvRate());
+/* Tenders build at the level rate; a contract signed before this cap (sized from raw speed) still ends within 4 min. */
+const siteM2=p=>!p||!p.m2Tot?m2ps():Math.min(m2ps(),p.kind==='tender'?Math.max(lvRate(),p.m2Tot/240):p.m2Tot/MIN_BUILD);
+const siteCapped=p=>!!p&&p.m2Tot>0&&m2ps()>siteM2(p)+1e-9;
+const weeklyCost=p=>costPerM2(p)*siteM2(p);
 const m2Left=p=>Math.max(0,(p.m2Tot||0)-(p.m2Done||0));
-const secsLeft=p=>Math.ceil(m2Left(p)/Math.max(1e-9,m2ps()));
+const secsLeft=p=>Math.ceil(m2Left(p)/Math.max(1e-9,siteM2(p)));
 /* Live rent income per second: exactly what tick() pays out from rented flats each second. */
 /* Shown at the bottom of Settings. The APK build rewrites this line with its own version name. */
 const APP_VERSION='2.6';
@@ -1105,7 +1120,9 @@ function pickDistrict(){
   return 'out';
 }
 /* Company level: every delivered flat is experience. Higher levels bring bigger parcels — endlessly. */
-const lvlNeed=L=>Math.round(12*Math.pow(L,2));
+/* Experience to the next level grows faster than project size (~L²), so each level takes a little longer than the
+   last: in a bot run level 10 comes at ~45 min, 20 at ~3 h, 25 at ~5 h of play (v2.6: 33 min, 61 min, 77 min). */
+const lvlNeed=L=>Math.round(20*L*L*Math.pow(1.07,L-1));
 const firmLv=()=>S.lv||1;
 const lvFloors=L=>Math.floor((L-1)*1.65);
 const lvUpf=L=>Math.floor((L-1)/2);
@@ -1691,8 +1708,8 @@ function stageHTML(p){
     </header>
     <div class="bar thick" role="progressbar" aria-valuenow="${pct}" aria-valuemax="100"><div style="width:${pct}%"></div></div>
     <div class="stage-body">
-      <div class="stage-pic${building?' tap':''}"${building?` data-a="rush" data-id="${p.id}" role="button" tabindex="0" aria-label="${T(`İnşaatı hızlandır: dokunuş başına ${fmtM2(tapM2())} m²`,`Speed up: ${fmtM2(tapM2())} m² per tap`)}"`:''}><div class="pic" data-own="${p.id}"></div>${windowNote(p)}
-        ${building?`<p class="tap-hint">${T(`Şantiyeye dokun · dokunuş başına +${fmtM2(tapM2())} m², ${fmt(tapM2()*costPerM2(p))}`,`Tap the site · +${fmtM2(tapM2())} m² per tap, ${fmt(tapM2()*costPerM2(p))}`)}</p>`:''}
+      <div class="stage-pic${building?' tap':''}"${building?` data-a="rush" data-id="${p.id}" role="button" tabindex="0" aria-label="${T(`İnşaatı hızlandır: dokunuş başına ${fmtM2(tapM2(p))} m²`,`Speed up: ${fmtM2(tapM2(p))} m² per tap`)}"`:''}><div class="pic" data-own="${p.id}"></div>${windowNote(p)}
+        ${building?`<p class="tap-hint">${T(`Şantiyeye dokun · dokunuş başına +${fmtM2(tapM2(p))} m², ${fmt(tapM2(p)*costPerM2(p))}`,`Tap the site · +${fmtM2(tapM2(p))} m² per tap, ${fmt(tapM2(p)*costPerM2(p))}`)}</p>`:''}
         ${building?'':`<div class="legend"><span><i style="background:var(--hiviz)"></i>${T('Senin','Yours')}</span><span><i style="background:var(--rust)"></i>${T('Ev sahibi','Owner')}</span><span><i style="background:linear-gradient(var(--hiviz) 50%,var(--ink) 50%)"></i>${T('Satıldı','Sold')}</span>${p.rentN?`<span><i style="background:radial-gradient(circle at 50% 30%,var(--panel) 30%,var(--hiviz) 34%)"></i>${T('Kirada','Rented')}</span>`:''}</div>`}</div>
       <div class="stage-info">
         ${decision}
@@ -1709,6 +1726,8 @@ function stageHTML(p){
    hak = hakediş: the state pays work done every month plus the agreed margin;
    yid = yap-işlet-devret: you fund the build, run it for YID_MONTHS months collecting revenue, then hand it over. */
 const TENDER_LV=20, YID_MONTHS=180;
+/* A delivered tender is worth about as much experience as a housing project at the same level (~1/40 of a level). */
+const TENDER_XP=0.025;
 const INFRA={
   okul:{name:T('Okul','School'),base:40,mo:[10,14],yid:false,dir:'v',crane:20},
   univ:{name:T('Üniversite kampüsü','University campus'),base:160,mo:[18,26],yid:true,rev:T('kira ve hizmet bedeli','rent and service fees'),dir:'v',crane:250},
@@ -1769,7 +1788,7 @@ function localizeNames(){
 function genTender(){
   const keys=Object.keys(INFRA), t=pick(keys), I=INFRA[t];
   /* Bigger works take longer: a school ~45 s of crew time at today's speed, an airport ~2 min. */
-  const secs=MIN_SECS*Math.pow(I.base/40,0.35)*(0.85+Math.random()*0.3), m2Tot=Math.max(500,Math.round(m2ps()*secs)), cpm=tCostM2();
+  const secs=MIN_SECS*Math.pow(I.base/40,0.35)*(0.85+Math.random()*0.3), m2Tot=Math.max(500,Math.round(useM2()*secs)), cpm=tCostM2();
   const total=Math.round(m2Tot*cpm*100)/100, totY=Math.round(total*YID_K*100)/100;
   const b=(iti()-50)*0.06+E('talk')*0.3;   // reputation and the broker make the commission more generous
   return {id:S.nextId++,type:t,name:tenderName(t),total,totY,m2Tot,months:ri(I.mo),ttl:ri([6,10]),
@@ -1873,7 +1892,7 @@ function tSign(){
 }
 /* completion, monthly payments and operation */
 function tenderDone(p){
-  p.prog=p.months; emit('complete'); S.tDone=(S.tDone||0)+1; const dI=addIti(3+up('pr')); gainXp(Math.round(60*(1+Math.log2(Math.max(1,p.total/INFRA[p.type].base)))));
+  p.prog=p.months; emit('complete'); S.tDone=(S.tDone||0)+1; const dI=addIti(3+up('pr')); gainXp(Math.round(Math.max(60*(1+Math.log2(Math.max(1,p.total/INFRA[p.type].base))),TENDER_XP*lvlNeed(firmLv())*brandXp())));
   if(p.model==='hak'){
     tenderBill(p); p.status='done'; S.rep++; const prof=p.income-p.spent; S.profit+=prof; emit('finalize',{prof});
     if(S.stageId===p.id) S.stageId=null;
@@ -1976,7 +1995,7 @@ function tenderStageHTML(p){
     <div class="bar thick" role="progressbar" aria-valuenow="${pct}" aria-valuemax="100"><div style="width:${pct}%"></div></div>
     <div class="stage-body">
       <div class="stage-pic${building?' tap':''}"${building?` data-a="rush" data-id="${p.id}" role="button" tabindex="0" aria-label="${T('İnşaatı hızlandır','Speed up construction')}"`:''}>${infraSvg(p,f)}
-        ${building?`<p class="tap-hint">${T(`Şantiyeye dokun · dokunuş başına +${fmtM2(tapM2())} m², ${fmt(tapM2()*costPerM2(p))}`,`Tap the site · +${fmtM2(tapM2())} m² per tap, ${fmt(tapM2()*costPerM2(p))}`)}</p>`:''}</div>
+        ${building?`<p class="tap-hint">${T(`Şantiyeye dokun · dokunuş başına +${fmtM2(tapM2(p))} m², ${fmt(tapM2(p)*costPerM2(p))}`,`Tap the site · +${fmtM2(tapM2(p))} m² per tap, ${fmt(tapM2(p)*costPerM2(p))}`)}</p>`:''}</div>
       <div class="stage-info"><ol class="phases">${T_PHASES.map((x,i)=>`<li class="${i<ph||!building?'done':i===ph?'now':''}">${x[1]}</li>`).join('')}</ol>${info}</div>
     </div></article>`;
 }
@@ -2088,7 +2107,7 @@ const megaBonusTxt=([k,v])=>{ const p=Math.round(Math.abs(v)*100);
     inc:T(`Tüm gelirler +%${p}`,`All income +${p}%`),sale:T(`Daire fiyatları +%${p}`,`Unit prices +${p}%`),spd:T(`İnşaat hızı +%${p}`,`Build speed +${p}%`),
     rent:T(`Kira gelirleri +%${p}`,`Rent income +${p}%`),ten:T(`İhale gelirleri +%${p}`,`Tender income +${p}%`)})[k]; };
 /* What a stage costs: housing's cautious profit per second, times the stage's seconds, times MEGA_K. */
-const megaRate=()=>Math.max(0.01,housingM2()*m2ps());
+const megaRate=()=>Math.max(0.01,housingM2()*useM2());
 function megaOffer(){ const m=megaS(); if(m.cost==null&&!m.on&&megaOpen()) m.cost=Math.round(MEGA_K*megaRate()*megaDef(m.n).wk*megaMul('mcost')*100)/100; return m; }
 function megaFund(ev){
   if(!megaOpen()) return; const m=megaOffer(); if(m.on||m.cost==null) return;
@@ -2218,7 +2237,7 @@ function render(){
     ${rentRate()>0?`<div class="stat" title="${T('Kiradaki dairelerin şu anki toplam geliri (1 sn = 1 hafta).','Current total income from rented units (1 s = 1 week).')}"><b>${T('Kira','Rent')}${boostMul('rent')>1?' ×2':''}</b><span class="up">${fmt(rentRate())} <small>/${T('sn','s')}</small></span></div>`:''}
     <div class="stat"><b>${T('Net değer','Net worth')}</b><span>${fmt(nw)}</span></div>
     <div class="stat" title="${T(`Teslim edilen her daire firmaya deneyim kazandırır. Sonraki seviyeye ${lvlNeed(firmLv())-Math.floor(S.xp||0)} daire kaldı.`,`Every unit handed over earns the firm XP. ${lvlNeed(firmLv())-Math.floor(S.xp||0)} more units to the next level.`)}"><b>${T('Firma','Firm')}</b><span>${T('Sv.','Lv.')} ${firmLv()} <small class="xp">${T(`%${Math.floor((S.xp||0)/lvlNeed(firmLv())*100)}`,`${Math.floor((S.xp||0)/lvlNeed(firmLv())*100)}%`)}</small></span></div>
-    ${brand()?`<div class="stat" title="${T(`Her marka puanı inşaat hızını %${BR_SPD*100}, tüm gelirleri %${BR_INC*100} artırır.`,`Each brand point adds ${BR_SPD*100}% build speed and ${BR_INC*100}% to all income.`)}"><b>${T('Marka','Brand')}</b><span>${brand()}</span></div>`:''}
+    ${brand()?`<div class="stat" title="${T(`Her marka puanı inşaat hızını %${BR_SPD*100}, tüm gelirleri %${BR_INC*100}, firma deneyimini %${BR_XP*100} artırır.`,`Each brand point adds ${BR_SPD*100}% build speed, ${BR_INC*100}% to all income and ${BR_XP*100}% firm experience.`)}"><b>${T('Marka','Brand')}</b><span>${brand()}</span></div>`:''}
     <div class="stat" title="${LANG==='en'?`Owners ask ${itiPts()>=0?DEC(String(itiPts()))+' pts less':DEC(String(-itiPts()))+' pts more'} when haggling${itiPat()>0?', patience +'+itiPat():itiPat()<0?', patience '+itiPat():''}. Sale prices ${((itiMul()-1)*100>=0?'+':'−')}${Math.abs(Math.round((itiMul()-1)*100))}%.`:`Pazarlıkta ev sahipleri ${itiPts()>=0?DEC(String(itiPts()))+' puan daha az':DEC(String(-itiPts()))+' puan daha fazla'} ister${itiPat()>0?', sabırları +'+itiPat():itiPat()<0?', sabırları '+itiPat():''}. Satış fiyatları ${((itiMul()-1)*100>=0?'+':'−')}%${Math.abs(Math.round((itiMul()-1)*100))}.`}"><b>${T('İtibar','Reputation')}</b><span class="${iti()>=50?'up':'down'}">${Math.floor(iti())}</span></div>
     ${matStat(T('Çimento','Cement'),'c','ch')}${matStat(T('Demir','Rebar'),'s','sh')}
     ${S.debt>0.05?`<div class="stat"><b>${T('Borç','Debt')}</b><span class="down">${fmt(S.debt)}</span></div>`:''}`;
@@ -2295,12 +2314,14 @@ function render(){
     return `<div class="crew${hidden?' veil':''}"><div class="crew-n"><b>${hidden?'???':c.name}</b><span>${hidden?T('Biraz daha sermaye gerekiyor.','Needs a bit more capital.'):c.what}</span>
       <em>${T(`${n} adet · her biri ${fmtM2(each)} m²/sn${n?` · toplam ${fmtM2(each*n)}`:''}`,`${n} owned · ${fmtM2(each)} m²/s each${n?` · total ${fmtM2(each*n)}`:''}`)}</em></div>
       <button class="btn" data-a="crew" data-id="${c.id}" ${S.cash<cost||hidden?'disabled':''}>${fmt(cost)}</button></div>`; }).join('');
+  { const sp=S.projects.find(p=>p.status==='build'&&siteCapped(p));
+    if(sp) out['#crews']=`<p class="note" style="grid-column:1/-1;margin:0">${T(`Şantiye en yüksek hızında: bir konut projesi ${MIN_BUILD} saniyeden kısa sürede bitmez. Ekiplerin şu an ${fmtM2(siteM2(sp))} m²/sn çalışabiliyor; fazla hız firma seviyesi yükselip projeler büyüdükçe işe yarar.`,`The site is at full speed: a housing project never takes less than ${MIN_BUILD} seconds. Your crews can use ${fmtM2(siteM2(sp))} m²/s on it right now; the spare speed pays off as your firm level brings bigger projects.`)}</p>`+out['#crews']; }
   $('#m2tot').textContent=`${fmtM2(m2ps())} ${T('M²/SN','M²/S')}`;
   const pend=brandPending(), bt=brandTotal(), pc=(k,n)=>T(`+%${Math.round(k*100*n)}`,`+${Math.round(k*100*n)}%`);
   // pending points only count after a refound, so show them (and the bonus they'd give) next to the held values
   const nxt=k=>pend?`<small title="${T('Yeniden kurunca','After refounding')}">→ ${pc(k,bt)}</small>`:'';
-  out['#brand']=`<div class="brand-top"><div><span>${T('Marka puanı','Brand points')}</span><b class="num">${brand()}${pend?`<small title="${T('Bekleyen','Pending')}">+${pend}</small>`:''}</b></div><div><span>${T('İnşaat hızı','Build speed')}</span><b class="num">${pc(BR_SPD,brand())}${nxt(BR_SPD)}</b></div><div><span>${T('Tüm gelirler','All income')}</span><b class="num">${pc(BR_INC,brand())}${nxt(BR_INC)}</b></div></div>
-    <p>${T(`Tüm oyunlarda kazandığın para marka değerine dönüşür. Şirketi yeniden kurduğunda her şey baştan başlar, ama marka puanların kalıcıdır: her puan inşaat hızını %${BR_SPD*100}, satış, kira ve ihale gelirlerini %${BR_INC*100}, başlangıç sermayesini %${BR_CASH*100} artırır.`,`Money earned across all your runs turns into brand value. Refounding the firm resets everything, but brand points stay: each point adds ${BR_SPD*100}% build speed, ${BR_INC*100}% to sales, rent and tender income, and ${BR_CASH*100}% starting capital.`)}</p>
+  out['#brand']=`<div class="brand-top"><div><span>${T('Marka puanı','Brand points')}</span><b class="num">${brand()}${pend?`<small title="${T('Bekleyen','Pending')}">+${pend}</small>`:''}</b></div><div><span>${T('İnşaat hızı','Build speed')}</span><b class="num">${pc(BR_SPD,brand())}${nxt(BR_SPD)}</b></div><div><span>${T('Tüm gelirler','All income')}</span><b class="num">${pc(BR_INC,brand())}${nxt(BR_INC)}</b></div><div><span>${T('Deneyim','Experience')}</span><b class="num">${pc(BR_XP,brand())}${nxt(BR_XP)}</b></div></div>
+    <p>${T(`Tüm oyunlarda kazandığın para marka değerine dönüşür. Şirketi yeniden kurduğunda her şey baştan başlar, ama marka puanların kalıcıdır: her puan inşaat hızını %${BR_SPD*100}, satış, kira ve ihale gelirlerini %${BR_INC*100}, başlangıç sermayesini %${BR_CASH*100}, teslimlerden gelen firma deneyimini %${BR_XP*100} artırır.`,`Money earned across all your runs turns into brand value. Refounding the firm resets everything, but brand points stay: each point adds ${BR_SPD*100}% build speed, ${BR_INC*100}% to sales, rent and tender income, ${BR_CASH*100}% starting capital, and ${BR_XP*100}% firm experience from handovers.`)}</p>
     <dl class="kv"><dt>${T('Bu şirketin kazancı','This firm earned')}</dt><dd>${fmt(S.runEarned||0)}</dd><dt>${T('Tüm zamanların kazancı','All-time earnings')}</dt><dd>${fmt(P.all||0)}</dd><dt>${T('Tüm zamanların inşaatı','All-time built')}</dt><dd>${fmtM2(P.m2All||0)} m²</dd>
       <dt>${T(`${bt+1}. marka puanına kalan`,`Left to brand point #${bt+1}`)}</dt><dd>${fmt(BRAND_BASE*Math.pow(bt+1,3)-(P.all||0))}</dd></dl>
     ${pend?`<p class="note">${T(`Kazandığın ${pend} marka puanı bekliyor. Şirketi yeniden kurduğunda eklenir ve bonusları o zaman başlar.`,`You've earned ${pend} brand ${pend===1?'point':'points'} that ${pend===1?'is':'are'} waiting. ${pend===1?'It is':'They are'} added when you refound the firm, and the bonuses start then.`)}</p>`:''}
@@ -2552,7 +2573,7 @@ function presellN(p,n){
 }
 function autoPresell(p){
   if(!autoOn()||p.kind==='tender'||p.sold>=p.dev) return;
-  const need=Math.min(m2ps()*boostMul('speed'),m2Left(p))*costPerM2(p)-S.cash; if(need<=0) return;
+  const need=Math.min(siteM2(p)*boostMul('speed'),m2Left(p))*costPerM2(p)-S.cash; if(need<=0) return;
   const n=Math.min(p.dev-p.sold,Math.ceil(need/(priceOf(p)*presellK())-1e-9)), amt=presellN(p,n);
   if(amt) addLog(T(`Emlak müdürü ${aptOf(p)} şantiyesi durmasın diye maketten ${n} daire sattı: ${fmt(amt)}.`,`Your estate manager sold ${n} ${n===1?'unit':'units'} off-plan to keep ${aptOf(p)} going: ${fmt(amt)}.`),'good');
 }
@@ -2591,7 +2612,7 @@ function work(p,m2){
   if(p.prog>=p.months-1e-9&&p.kind==='tender'){ tenderDone(p); return true; }
   if(p.prog>=p.months-1e-9){
     p.prog=p.months; p.status='decide'; p.acc=0; p.rentN=0; emit('complete');
-    const g=addIti(2+QUAL[p.q||'std'].pts+(p.qs||0)+up('pr')); gainXp(Math.round(p.fl*p.upf*(1+Math.log2(p.blocks||1))));
+    const g=addIti(2+QUAL[p.q||'std'].pts+(p.qs||0)+up('pr')); gainXp(Math.round(p.fl*p.upf*(1+Math.log2(p.blocks||1))*brandXp()));
     addLog(T(`${aptOf(p)} için anahtar teslimi yapıldı. ${p.o} daire ev sahibine. ${itiTxt(g)}.`,`${aptOf(p)} handed over. ${p.o} ${p.o===1?'unit':'units'} to the owner. ${itiTxt(g)}.`),g>=0?'good':'badt');
     applyOutcome(p,policy());
   }
@@ -2700,7 +2721,7 @@ function inspect(p){
 function rush(id,ev){
   const p=S.projects.find(x=>x.id===id); if(!p||p.status!=='build') return;
   let txt, bad=false;
-  const m=tapM2(), r=p.pend?'pend':work(p,m);
+  const m=tapM2(p), r=p.pend?'pend':work(p,m);
   if(r==='pend'){ txt=T('Önce karar ver','Decide first'); bad=true; }
   else if(r){ txt=`+${fmtM2(m)} m²`; emit('state'); }
   else { txt=T('Nakit yok','No cash'); bad=true; }
@@ -2725,7 +2746,7 @@ function step(){
       /* Running on rent alone means some ticks have cash and some don't: only call it stalled after
          3 dry ticks in a row, so the site doesn't flicker between working and stopped. */
       autoPresell(p);
-      if(work(p,m2ps()*boostMul('speed'))===false){ p.dry=(p.dry||0)+1; if(p.dry>=3&&!p.stalled){ p.stalled=true; emit('stall'); addLog(T(`${aptOf(p)} taksiti için nakit yok. Şantiye durdu.`,`No cash for the ${aptOf(p)} instalment. Site stopped.`),'badt'); } }
+      if(work(p,siteM2(p)*boostMul('speed'))===false){ p.dry=(p.dry||0)+1; if(p.dry>=3&&!p.stalled){ p.stalled=true; emit('stall'); addLog(T(`${aptOf(p)} taksiti için nakit yok. Şantiye durdu.`,`No cash for the ${aptOf(p)} instalment. Site stopped.`),'badt'); } }
       else p.dry=0;
     } else if(p.status==='sell'||p.status==='rent'){
       if(p.rentN>0){ const r=rentOf(p)/WEEKS*boostMul('rent'); earn(r); p.income+=r; p.rentInc=(p.rentInc||0)+r; if(p.booked) S.profit+=r; }
