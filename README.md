@@ -74,7 +74,7 @@ Testler: `npm install && npx playwright install chromium && npm test`.
   Bitince yatırım geri döner, üstüne %50 kâr (`MEGA_PAY`, `brandMul` yok) ve kalıcı bonus kalır (`megaMul`). Kayıt: `S.mega`, `S.tDone`.
 - Kamu etkisi (`S.pub`) itibardan ayrı ölçülür: teslim edilen her ihale +10, mega proje +100 (II+ kademe +50), gezegen +150
   (ötegezegen +75). Mega projeler panelinde gösterilir; şimdilik başka bir etkisi yok.
-- Araştırma merkezi (uzay teknolojileri) zincirin son mega projesi Uluslararası Uzay Araştırmaları Merkezi bitince açılır
+- Araştırma merkezi (uzay teknolojileri) zincirin son mega projesi Uluslararası Uzay Araştırmaları Merkezi bitince açılır, Geliştirmeler sekmesinde
   (uzay çağıyla aynı anda; önceden alınan teknolojilerin bonusu kalır): saniyede 1 AP, mega/terraform aşaması sürerken ×3 (`RES_RATE`, `RES_MEGA`).
   8 teknoloji istenen sırayla, her alınan sonrakini ×1,8 pahalılaştırır (`RES_C0`=600). Etkiler ılımlı (%5–20), `megaMul` üzerinden;
   sekizinden sonra "Derin uzay" seviyeleri +%2 gelir. Kayıt: `S.res` (`rp`, `got`).
