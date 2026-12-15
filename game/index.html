@@ -347,7 +347,7 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 .auto span{flex:1;min-width:0}
 .auto button{font:inherit;font-size:13px;min-height:36px;padding:5px 12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;cursor:pointer;white-space:nowrap}
 .auto.off button{border-color:var(--ink);background:var(--hiviz);color:var(--on-hiviz);font-weight:600}
-.away>div{display:flex;flex-direction:column;gap:2px}
+.away>div{display:flex;flex-direction:column;gap:2px} .away.fine{border-left-color:var(--bad);margin-top:8px} .away.fine strong{color:var(--bad)} .away.fine>.row{flex-direction:row;gap:8px;flex-wrap:wrap}
 .away b{font-family:var(--f-display);font-weight:800;font-size:19px;text-transform:uppercase;letter-spacing:.03em}
 .away span{font-size:14px;color:var(--muted)} .away strong{color:var(--ok);font-size:16px}
 #away:empty{display:none}
@@ -1871,9 +1871,27 @@ function bribeCheck(p){
   if(!p.bribe||p.bribe.done) return; p.bribe.done=true;
   if(Math.random()>=p.bribe.risk) return;
   const fine=p.bribe.paid*BRIBE_FINE+Math.max(0,p.bribe.gain||0), dI=addIti(-10);
-  S.cash-=fine; if(S.cash<0){ S.debt=(S.debt||0)-S.cash; S.cash=0; }
   p.fined=fine;
-  addLog(T(`${p.apt}: rüşvet soruşturması! Komisyon üyeleri ifade verdi. ${fmt(fine)} ceza ödendi. ${itiTxt(dI)}.`,`${p.apt}: bribery investigation! The commission members talked. Fined ${fmt(fine)}. ${itiTxt(dI)}.`),'badt');
+  /* The fine isn't taken at once: it waits FINE_SECS of play (offline time doesn't count) so the player can watch
+     a rewarded ad and have it dropped. Reputation is lost either way: the investigation is already in the news.
+     A second fine while one is pending is added to it. */
+  if(S.fine){ S.fine.amt+=fine; S.fine.left=FINE_SECS; S.fine.apt=p.apt; } else S.fine={apt:p.apt,amt:fine,left:FINE_SECS};
+  addLog(T(`${p.apt}: rüşvet soruşturması! Komisyon üyeleri ifade verdi. ${fmt(fine)} ceza kesildi. ${itiTxt(dI)}.`,`${p.apt}: bribery investigation! The commission members talked. Fined ${fmt(fine)}. ${itiTxt(dI)}.`),'badt');
+}
+const FINE_SECS=60;
+function payFine(){
+  const f=S.fine; if(!f) return; S.fine=null;
+  S.cash-=f.amt; if(S.cash<0){ S.debt=(S.debt||0)-S.cash; S.cash=0; }
+  addLog(T(`Rüşvet cezası ödendi: ${fmt(f.amt)}.`,`Bribery fine paid: ${fmt(f.amt)}.`),'badt');
+}
+function waiveFine(){
+  const f=S.fine; if(!f) return; S.fine=null;
+  addLog(T(`Avukatların itirazı kabul edildi: ${fmt(f.amt)} ceza düştü.`,`Your lawyers' appeal won: the ${fmt(f.amt)} fine is dropped.`),'good');
+}
+function fineHTML(){
+  const f=S.fine; if(!f) return '';
+  return `<div class="away fine"><div><b>${T('Rüşvet cezası','Bribery fine')}</b><span>${T(`${esc(f.apt)} soruşturması: `,`${esc(f.apt)} investigation: `)}<strong class="num">${fmt(f.amt)}</strong> ${T(`ceza. ${f.left} sn içinde itiraz etmezsen kasadan çekilir.`,`fine. Appeal within ${f.left} s or it comes out of your cash.`)}</span></div>
+    <div class="row"><button class="btn" data-a="finead"><span class="adtag">${T('REKLAM','AD')}</span> ${T('Reklam izle, cezayı düşür','Watch ad, drop the fine')}</button><button class="btn ghost" data-a="finepay">${T('Cezayı öde','Pay the fine')}</button></div></div>`;
 }
 /* Government grant at the tender table: a rewarded ad pays the cash the contract needs to get going, scaled like the
    site grant (grantSecs() of work at this tender's build rate). BOT needs the whole investment; progress payments
@@ -1933,7 +1951,7 @@ function renderTender(){
       <div class="row"><button class="btn" data-a="tbid">${T('Teklif ver','Bid')}</button><button class="btn ghost" data-a="tagree">${T(`%${nr(off*100)} kabul`,`Accept ${nr(off*100)}%`)}</button><button class="link" data-a="tmodel" data-c="">${T('Modeli değiştir','Change model')}</button></div>
       ${t.bribe?`<p class="note">${T(`Zarf verildi (${fmt(t.bribe.paid)}): komisyonun sınırı +${nr(BRIBE_UP*100)} puan. Teslimde soruşturma riski %${Math.round(bribeRisk()*100)}.`,`Envelope given (${fmt(t.bribe.paid)}): the commission's limit is up ${nr(BRIBE_UP*100)} points. Investigation risk at delivery: ${Math.round(bribeRisk()*100)}%.`)}</p>`
         :`<div class="bribe"><button class="btn ghost" data-a="tbribe" ${S.cash<bc?'disabled':''}>${T('Zarf ver (rüşvet)','Slip an envelope (bribe)')} · ${fmt(bc)}</button>
-        <p class="note warn">${T(`Kabul ederlerse sınır +${nr(BRIBE_UP*100)} puan, sabır +1. %${Math.round(BRIBE_NO*100)} ihtimalle reddedip tutanak tutarlar: ihale gider, itibar −8. Teslimde %${Math.round(bribeRisk()*100)} soruşturma riski: zarfın ${BRIBE_FINE} katı + rüşvetle gelen ek kâr ceza, itibar −10.`,`If they take it, the limit rises ${nr(BRIBE_UP*100)} points and patience +1. ${Math.round(BRIBE_NO*100)}% chance they refuse and file a report: the tender is lost, reputation −8. At delivery, ${Math.round(bribeRisk()*100)}% investigation risk: fined ${BRIBE_FINE}× the envelope plus the extra profit it bought, reputation −10.`)}</p></div>`}
+        <p class="note warn">${T(`Kabul ederlerse sınır +${nr(BRIBE_UP*100)} puan, sabır +1. %${Math.round(BRIBE_NO*100)} ihtimalle reddedip tutanak tutarlar: ihale gider, itibar −8. Teslimde %${Math.round(bribeRisk()*100)} soruşturma riski: zarfın ${BRIBE_FINE} katı + rüşvetle gelen ek kâr ceza (reklam izleyerek düşürebilirsin), itibar −10.`,`If they take it, the limit rises ${nr(BRIBE_UP*100)} points and patience +1. ${Math.round(BRIBE_NO*100)}% chance they refuse and file a report: the tender is lost, reputation −8. At delivery, ${Math.round(bribeRisk()*100)}% investigation risk: fined ${BRIBE_FINE}× the envelope plus the extra profit it bought (an ad can drop the fine), reputation −10.`)}</p></div>`}
       ${tGrantHTML(t,m)}`;
   } else {
     const r=t.deal.rate;
@@ -2624,6 +2642,7 @@ function render(){
   out['#away']=S.away?`<div class="away"><div><b>${T('Sen yokken','While you were away')}</b><span>${S.away.done!=null
       ?T(`Firma ${fmtDur(S.away.secs)} çalıştı.${S.away.done?` Şantiye yarı hızda ilerledi, ${NUM(S.away.done)} bina teslim edildi.`:''} Satış ve kira geliri:`,`The firm worked for ${fmtDur(S.away.secs)}.${S.away.done?` The site ran at half speed and handed over ${NUM(S.away.done)} ${S.away.done===1?'building':'buildings'}.`:''} Sales and rent income:`)
       :T(`${fmtDur(S.away.secs)} boyunca kiracılar ödedi:`,`Tenants paid over ${fmtDur(S.away.secs)}:`)} <strong class="num">${fmt(S.away.amt)}</strong>${S.away.capH?T(` (kapalıyken en fazla ${S.away.capH} saat kazanılır; Gece bekçisi geliştirmesi uzatır)`,` (at most ${S.away.capH} ${S.away.capH===1?'hour':'hours'} earned while away; the Night watchman upgrade extends it)`):S.away.capped?T(' (en fazla 7 günlük kira birikir)',' (rent piles up for 7 days max)'):''}</span></div><button class="btn" data-a="awayok">${T('Kasaya aldım','Bank it')}</button></div>`:'';
+  out['#away']+=fineHTML();
   out['#tenders']=tendersHTML(); $('#tWrap').classList.toggle('late',firmLv()<TENDER_LV); document.body.classList.toggle('vet',firmLv()>=3); $('#tCount').textContent=firmLv()>=TENDER_LV&&(S.tenders||[]).length?(S.tenders.length+T(' İHALE',S.tenders.length===1?' TENDER':' TENDERS')):'';
 
   $('#iWrap').hidden=firmLv()<TENDER_LV; out['#inst']=instHTML(); $('#iCount').textContent=S.inst?`${S.inst.got.length}/${INST.length}`:'';
@@ -3143,7 +3162,7 @@ function step(){
   emit('state');
   if(!SIM) PGS.check();
 }
-function tick(){ step(); save(); render(); }
+function tick(){ step(); if(S.fine&&--S.fine.left<=0) payFine(); save(); render(); }
 function moveMaterials(){
   const m=S.mat||(S.mat={c:C0,s:S0,ch:[C0],sh:[S0]});
   m.c=clamp(m.c*(1+(Math.random()-0.46)*0.05),C0*.6,C0*2.5);
@@ -3292,6 +3311,8 @@ document.addEventListener('click',e=>{
       S=null; newGame(); save(); OPEN.clear(); NEWS.length=0; renderTicker(); setTab('game'); render(); break;
     case 'prow': { const k=+id; OPEN.has(k)?OPEN.delete(k):OPEN.add(k); render(); break; }
     case 'awayok': S.away=null; save(); render(); break;
+    case 'finepay': payFine(); save(); render(); break;
+    case 'finead': Ads.showRewarded('fine').then(ok=>{ if(ok) waiveFine(); else popAt(null,Ads.failMsg(T('Reklam bitmedi, ceza duruyor','Ad not finished, the fine stands')),true); save(); render(); }); break;
     case 'lang': { const c=b.dataset.c; if(c===LANG) break; try{ localStorage.setItem(LKEY,c); }catch(e){} save(); location.reload(); break; }
     /* Grants and boosts are only given after a rewarded ad has been watched to the end. */
     case 'grant': Ads.showRewarded('grant').then(ok=>{ if(ok) takeGrant(+id); else popAt(null,Ads.failMsg(T('Reklam bitmedi, hibe verilmedi','Ad not finished, no grant')),true); }); break;
