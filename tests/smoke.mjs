@@ -272,9 +272,11 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[tender] government tender check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
-// Mega projects: locked until firm level MEGA_LV with MEGA_T tenders delivered, a stage is paid up front and runs on its
-// own lane while the housing site keeps building, the finished project pays back more than it took and leaves a
-// permanent bonus, and an old save past the mega level (no tender count) opens them straight away.
+// Mega projects: locked until firm level MEGA_LV (40) with MEGA_T tenders delivered, a stage is priced from real income
+// and paid up front and runs on its own lane while the housing site keeps building, the finished project pays back
+// more than it took, adds public impact and leaves a permanent bonus; one stage per project can start on a rewarded
+// ad (stake unchanged); the research centre stays shut until the last mega project; an old save that had already
+// started the chain below level 40 keeps it, with its old trivial price offered again.
 {
   const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'en-US' });
   await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
@@ -283,32 +285,41 @@ for (const lang of ['tr', 'en']) {
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(url);
   await page.waitForTimeout(300);
-  const r = await page.evaluate(() => {
+  const r = await page.evaluate(async () => {
     clearInterval(window.__kkTimer); S.auto = true; S.cash = 1e9; S.crew = { kalfa: 50, usta: 40, kalip: 30, pompa: 20 };
     S.lv = MEGA_LV; S.tDone = MEGA_T - 1; render();
     const locked = !document.getElementById('mWrap').hidden && !document.querySelector('[data-a="mfund"]') && /Unlocks at Firm level/.test(document.getElementById('mega').textContent);
-    S.tDone = MEGA_T; render();
+    S.lv = MEGA_LV - 1; S.tDone = MEGA_T; render();
+    const lv40 = !megaOpen() && /Unlocks at Firm level 40/.test(document.getElementById('mega').textContent);
+    S.lv = MEGA_LV; S.incR = 5000; render();
     const btn = document.querySelector('[data-a="mfund"]'), cash0 = S.cash, cost = S.mega.cost, d = megaDef(0);
+    const priced = Math.abs(cost - MEGA_K * 5000 * d.wk) < 1 && cost > MEGA_K * megaRate() * d.wk;
     btn.click();
     const paid = Math.abs(cash0 - S.cash - cost) < 1e-6 && S.mega.on;
+    const pub0 = S.pub, prof0 = S.profit; let stake = 0;
     let parallel = false;
     for (let st = 0; st < d.n; st++) {
       if (!S.mega.on) { S.cash += S.mega.cost; megaFund(null); }
+      stake = S.mega.paid;
       for (let i = 0; i < d.wk + 2 && S.mega.n === 0; i++) { step(); if (busy() && S.mega.on) parallel = true; }
     }
+    const pubOk = S.pub - pub0 === PUB_M;
     const p0 = estSale('sub', 'std') / megaMul('sale'), income0 = brandMul() / megaMul('inc');
     const finished = S.mega.n === 1, bonus = megaMul('inc') > 1.09 && brandMul() > income0;
     render();
     const chip = /City hospital/.test(document.getElementById('mega').textContent);
-    // research centre: points flow faster during a stage, a technology costs points and applies its bonus
-    const rp0 = S.res.rp; step(); const idle = S.res.rp - rp0;
-    S.cash += S.mega.cost; megaFund(null); const rp1 = S.res.rp; step(); const busyRate = S.res.rp - rp1;
-    S.res.rp = resCost(); const sp0 = m2ps(); render();
-    document.querySelector('[data-a="research"][data-id="robot"]').click();
-    const research = busyRate === RES_MEGA * idle && S.res.got.includes('robot') && S.res.rp < 1 && Math.abs(m2ps() / sp0 - 1.1) < 1e-6 && !!document.querySelector('#mega .techs li.own');
-    // an old save at level 30 without tDone/mega
-    const old = JSON.parse(JSON.stringify(S)); delete old.tDone; delete old.mega; old.lv = 30;
-    return { old: JSON.stringify(old), locked, paid, parallel, finished, bonus, chip, research, log: S.log.slice(0, 3).map(x => x.t || x).join(' | ') };
+    // research centre: shut until the last mega project
+    const rp0 = (S.res && S.res.rp) || 0; step();
+    const research = !resOpen() && ((S.res && S.res.rp) || 0) === rp0 && !document.querySelector('[data-a="research"]') && /opens once the International Space Research Centre/.test(document.getElementById('mega').textContent);
+    // ad start: the next project's first stage starts without cash, once
+    Ads.showRewarded = () => Promise.resolve(true); render();
+    const cashA = S.cash, adBtn = document.querySelector('[data-a="madstart"]'); adBtn.click(); await new Promise(r => setTimeout(r, 50));
+    const adStart = S.mega.on && S.mega.ad && S.mega.paid === 0 && S.cash === cashA;
+    for (let i = 0; i < megaDef(1).wk + 2 && S.mega.on; i++) step();
+    render(); const adOnce = !S.mega.on && S.mega.st === 1 && !document.querySelector('[data-a="madstart"]') && !!document.querySelector('[data-a="mfund"]');
+    // an old save at level 30 that had started the chain (gate was level 25), with a stage offered at the old price
+    const old = JSON.parse(JSON.stringify(S)); delete old.tDone; delete old.pub; old.lv = 30; old.mega = { n: 1, st: 0, wk: 0, on: false, cost: 3, paid: 0 };
+    return { old: JSON.stringify(old), lv40, priced, locked, paid, parallel, finished, bonus, chip, research, pubOk, adStart, adOnce, log: S.log.slice(0, 3).map(x => x.t || x).join(' | ') };
   });
   // load the old save in a fresh page, so nothing from the first page can write over it
   const ctx2 = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'en-US' });
@@ -316,10 +327,11 @@ for (const lang of ['tr', 'en']) {
   const page2 = await ctx2.newPage();
   page2.on('pageerror', e => errors.push(String(e)));
   await page2.goto(url); await page2.waitForTimeout(300);
-  const old = await page2.evaluate(() => ({ open: megaOpen(), btn: !!document.querySelector('[data-a="mfund"]'), lv: S.lv, tDone: S.tDone, mega: JSON.stringify(S.mega) }));
-  if (!old.open || !old.btn) console.error('[mega] old save: ' + JSON.stringify(old));
-  const ok = r.locked && r.paid && r.parallel && r.finished && r.bonus && r.chip && r.research && old.open && old.btn && !errors.length;
-  console.log(`[mega] locked without tenders=${r.locked}, stage paid up front=${r.paid}, ran beside housing=${r.parallel}, finished=${r.finished}, bonus applied=${r.bonus}, shown as done=${r.chip}, research centre=${r.research}, old save opens=${old.open && old.btn}`);
+  const old = await page2.evaluate(() => ({ open: megaOpen(), btn: !!document.querySelector('[data-a="mfund"]'), repriced: S.mega.cost > 3, pub: S.pub, lv: S.lv, tDone: S.tDone, mega: JSON.stringify(S.mega) }));
+  const oldOk = old.open && old.btn && old.repriced && old.pub >= 100;
+  if (!oldOk) console.error('[mega] old save: ' + JSON.stringify(old));
+  const ok = r.lv40 && r.priced && r.locked && r.paid && r.parallel && r.finished && r.bonus && r.chip && r.research && r.pubOk && r.adStart && r.adOnce && oldOk && !errors.length;
+  console.log(`[mega] locked below lv 40=${r.lv40}, locked without tenders=${r.locked}, priced from income=${r.priced}, stage paid up front=${r.paid}, ran beside housing=${r.parallel}, finished=${r.finished}, bonus applied=${r.bonus}, public impact=${r.pubOk}, shown as done=${r.chip}, research shut=${r.research}, ad start=${r.adStart}, ad once per project=${r.adOnce}, old save keeps chain + repriced=${oldOk}`);
   if (!ok) { console.error('[mega] mega project check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx2.close();
   await ctx.close();
@@ -352,7 +364,7 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[pace] build floor / level curve check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
-// Space era: locked until the spaceport (8th mega project) is done; then the fleet mines ore every second, a terraform
+// Space era: locked until the International Space Research Centre (8th mega project) is done; then the fleet mines ore every second, a terraform
 // phase needs both cash and ore, the finished planet returns the stake plus TF_PAY and adds its bonus, the research
 // centre speeds up during a phase, and a save from before the space era opens it without errors.
 {
@@ -366,9 +378,13 @@ for (const lang of ['tr', 'en']) {
   const r = await page.evaluate(() => {
     clearInterval(window.__kkTimer); S.auto = true; S.cash = 1e9; S.lv = 40; S.tDone = MEGA_T;
     S.mega = { n: MEGA.length - 1, st: 0, wk: 0, on: false, cost: null, paid: 0 }; render();
-    const locked = !spaceOpen() && !document.getElementById('sWrap').hidden && /Opens once the spaceport/.test(document.getElementById('space').textContent);
+    const locked = !spaceOpen() && !document.getElementById('sWrap').hidden && /Opens once the International Space Research Centre/.test(document.getElementById('space').textContent);
     S.mega.n = MEGA.length; render();
     const open = spaceOpen() && !!document.querySelector('[data-a="sfund"]') && !!document.querySelector('[data-a="ship"]');
+    // research centre opens with the space era: a technology costs points and applies its bonus
+    S.res = { rp: 0, got: [] }; S.res.rp = resCost(); const sp0 = m2ps(); render();
+    document.querySelector('[data-a="research"][data-id="robot"]').click();
+    const research = resOpen() && S.res.got.includes('robot') && S.res.rp < 1 && Math.abs(m2ps() / sp0 - 1.1) < 1e-6 && !!document.querySelector('#mega .techs li.own');
     const o0 = S.space.ore; step(); const mined = S.space.ore - o0 > 0;
     S.space.ore = 0; render(); const noOre = document.querySelector('[data-a="sfund"]').disabled; spaceFund(null); const heldByOre = !S.space.on;
     const ships0 = S.space.ships, cash0 = S.cash, sc = shipCost(); document.querySelector('[data-a="ship"]').click();
@@ -383,7 +399,7 @@ for (const lang of ['tr', 'en']) {
     render();
     const chip = /The Moon/.test(document.getElementById('space').textContent);
     const old = JSON.parse(JSON.stringify(S)); delete old.space; delete old.incR; delete old.incA;
-    return { old: JSON.stringify(old), locked, open, mined, noOre, heldByOre, ship, faster, done, chip };
+    return { old: JSON.stringify(old), locked, open, research, mined, noOre, heldByOre, ship, faster, done, chip };
   });
   const ctx2 = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
   await ctx2.addInitScript(o => { localStorage.setItem('kk-tycoon-lang-v1', 'tr'); localStorage.setItem('kk-tycoon-v1', o); }, r.old);
@@ -391,8 +407,8 @@ for (const lang of ['tr', 'en']) {
   page2.on('pageerror', e => errors.push(String(e)));
   await page2.goto(url); await page2.waitForTimeout(1500);
   const old = await page2.evaluate(() => spaceOpen() && !!S.space && /Terraform|terraform/.test(document.getElementById('space').textContent));
-  const ok = r.locked && r.open && r.mined && r.noOre && r.heldByOre && r.ship && r.faster && r.done && r.chip && old && !errors.length;
-  console.log(`[space] locked before spaceport=${r.locked}, opens=${r.open}, fleet mines=${r.mined}, phase waits for ore=${r.noOre && r.heldByOre}, ship bought=${r.ship}, research faster=${r.faster}, planet done + bonus=${r.done}, shown as done=${r.chip}, old save=${old}`);
+  const ok = r.locked && r.open && r.research && r.mined && r.noOre && r.heldByOre && r.ship && r.faster && r.done && r.chip && old && !errors.length;
+  console.log(`[space] locked before last mega=${r.locked}, opens=${r.open}, research centre=${r.research}, fleet mines=${r.mined}, phase waits for ore=${r.noOre && r.heldByOre}, ship bought=${r.ship}, research faster=${r.faster}, planet done + bonus=${r.done}, shown as done=${r.chip}, old save=${old}`);
   if (!ok) { console.error('[space] space era check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx2.close();
   await ctx.close();

@@ -941,7 +941,7 @@ const dateStr=m=>MONTHS[m%12]+' '+(2027+Math.floor(m/12));
 let S=null, N=null;
 
 function newGame(){
-  S={crew:{kalfa:6,usta:4},runEarned:0,m2Run:0,month:0,cash:15*(1+BR_CASH*brand()),market:1,mHist:[1],listings:[],projects:[],up:{talk:0,arch:0,crew:0,supp:0,sales:0,scout:0,site:0},rep:0,iti:50,lv:1,xp:0,lvMig2:1,mat:{c:4200,s:27500,ch:[4200],sh:[27500]},profit:0,log:[],nextId:1,rank:0,tDone:0};
+  S={crew:{kalfa:6,usta:4},runEarned:0,m2Run:0,month:0,cash:15*(1+BR_CASH*brand()),market:1,mHist:[1],listings:[],projects:[],up:{talk:0,arch:0,crew:0,supp:0,sales:0,scout:0,site:0},rep:0,iti:50,lv:1,xp:0,lvMig2:1,mat:{c:4200,s:27500,ch:[4200],sh:[27500]},profit:0,log:[],nextId:1,rank:0,tDone:0,pub:0};
   refill(true);
   addLog(T('₺15 mn, bir baret ve ev sahibi numaralarıyla dolu bir telefon. Bir parsel seç.',`${fmt(15)}, a hard hat and a phone full of landowners' numbers. Pick a plot.`));
 }
@@ -1900,7 +1900,7 @@ function tSign(){
 }
 /* completion, monthly payments and operation */
 function tenderDone(p){
-  p.prog=p.months; emit('complete'); S.tDone=(S.tDone||0)+1; const dI=addIti(3+up('pr')); gainXp(Math.round(Math.max(60*(1+Math.log2(Math.max(1,p.total/INFRA[p.type].base))),TENDER_XP*lvlNeed(firmLv())*brandXp())));
+  p.prog=p.months; emit('complete'); S.tDone=(S.tDone||0)+1; addPub(PUB_T); const dI=addIti(3+up('pr')); gainXp(Math.round(Math.max(60*(1+Math.log2(Math.max(1,p.total/INFRA[p.type].base))),TENDER_XP*lvlNeed(firmLv())*brandXp())));
   if(p.model==='hak'){
     tenderBill(p); p.status='done'; S.rep++; const prof=p.income-p.spent; S.profit+=prof; emit('finalize',{prof});
     if(S.stageId===p.id) S.stageId=null;
@@ -2031,10 +2031,14 @@ function tendersHTML(){
    A long goal next to the everyday loop: firm level MEGA_LV and MEGA_T delivered tenders open a chain of giant works.
    Each runs on its own lane (housing and tenders keep going), in stages: pay a stage up front, then it takes its
    weeks (1 s = 1 week, Speed ×2 ad applies, half speed while away like the rest of the firm). A stage's price is fixed
-   when it is offered: MEGA_K times what housing earns in the stage's time. The finished project pays back MEGA_PAY
-   times what was put in and leaves a permanent bonus for this company. The first takes ~15 minutes, each next ×1,35
-   longer (capped at 3 h); after the eighth the chain starts again at a higher tier with half bonuses. */
-const MEGA_LV=25, MEGA_T=3, MEGA_K=1.2, MEGA_PAY=1.5;
+   when it is offered: MEGA_K of what the firm really earns (incRate, the ~10 min income average) over the stage's
+   time, so it is a real bill at every stage of the game (housing's own rate is ~50× below real income by then).
+   Once per project one stage can instead be started by watching a rewarded ad (a grant: it adds nothing to the
+   stake). The finished project returns the stake plus MEGA_PAY−1 of it as profit (no brandMul: income bonuses stack
+   to ×2–3 by now) and leaves a permanent bonus for this company. The first takes ~15 minutes, each next ×1,35
+   longer (capped at 3 h); after the eighth the chain starts again at a higher tier with half bonuses.
+   The eighth, the International Space Research Centre, opens the research centre and the space era. */
+const MEGA_LV=40, MEGA_T=3, MEGA_K=0.5, MEGA_PAY=1.5;
 const MEGA=[
   {k:'hastane',name:T('Şehir hastanesi','City hospital'),b:['inc',.10],st:T(['Temel ve sismik izolatörler','Ana bloklar','Tıbbi donanım ve açılış'],['Foundations & seismic isolators','Main blocks','Medical equipment & opening'])},
   {k:'stad',name:T('Olimpiyat stadyumu','Olympic stadium'),b:['sale',.15],st:T(['Hafriyat ve temel','Tribünler','Çatı ve açılış töreni'],['Excavation & foundations','Stands','Roof & opening ceremony'])},
@@ -2043,7 +2047,7 @@ const MEGA=[
   {k:'ada',name:T('Yapay ada','Artificial island'),b:['ten',.25],st:T(['Dalgakıran','Deniz dolgusu','Zemin iyileştirme','Ada altyapısı','Liman ve yerleşim'],['Breakwater','Sea reclamation','Ground improvement','Island utilities','Harbour & first districts'])},
   {k:'kanal',name:T('Kanal','Ship canal'),b:['inc',.15],st:T(['İstimlak','Kazı','Şev ve rıhtımlar','Köprüler','Su verme'],['Land purchase','Excavation','Banks & quays','Bridges','Flooding the canal'])},
   {k:'akilli',name:T('Akıllı şehir','Smart city'),b:['spd',.30],st:T(['Master plan','Ana altyapı','Konut adaları','İş merkezi','Sensör ağı','İlk sakinler'],['Master plan','Trunk utilities','Housing blocks','Business district','Sensor network','First residents'])},
-  {k:'uzay',name:T('Uzay üssü','Spaceport'),b:['inc',.25],st:T(['Fırlatma rampası','Montaj binası','Yakıt tesisleri','Kontrol merkezi','Pist ve hangarlar','İlk fırlatma'],['Launch pad','Assembly building','Fuel farm','Mission control','Runway & hangars','First launch'])}
+  {k:'uzay',name:T('Uluslararası Uzay Araştırmaları Merkezi','International Space Research Centre'),b:['inc',.25],st:T(['Fırlatma rampası','Laboratuvar kampüsü','Gözlemevi ve anten tarlası','Görev kontrol merkezi','Uluslararası ortak modülleri','İlk fırlatma'],['Launch pad','Laboratory campus','Observatory & antenna field','Mission control','International partner modules','First launch'])}
 ];
 const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
 function megaDef(i){
@@ -2051,8 +2055,22 @@ function megaDef(i){
   const secs=Math.min(10800,900*Math.pow(1.35,i));
   return {i,k:B.k,name:cyc?`${B.name} ${ROMAN[cyc+1]||cyc+1}`:B.name,st:B.st,n,wk:Math.round(secs/n*megaMul('mwk')),b:[B.b[0],cyc?B.b[1]/2:B.b[1]]};
 }
-const megaOpen=()=>firmLv()>=MEGA_LV&&(S.tDone||0)>=MEGA_T;
-const megaS=()=>S.mega||(S.mega={n:0,st:0,wk:0,on:false,cost:null,paid:0});
+const megaOpen=()=>(firmLv()>=MEGA_LV&&(S.tDone||0)>=MEGA_T)||megaStarted();
+/* Saves from before the level-40 gate keep a chain they had already started. */
+const megaStarted=()=>!!(S&&S.mega&&(S.mega.n>0||S.mega.paid>0||S.mega.on));
+const megaS=()=>S.mega||(S.mega={n:0,st:0,wk:0,on:false,cost:null,paid:0,ad:false,v:2});
+/* ===== Public impact (kamu etkisi) =====
+   Measured on its own, apart from reputation: what the firm has done for the public. Delivered government tenders,
+   finished mega projects and terraformed planets add to it (S.pub); it is shown on the mega projects panel. */
+const PUB_T=10, PUB_M=100, PUB_P=150;
+const megaPub=i=>i<MEGA.length?PUB_M:PUB_M/2;
+const planetPub=i=>i<PLANETS.length?PUB_P:PUB_P/2;
+const pub=()=>(S&&S.pub)||0;
+function addPub(n){ S.pub=pub()+n; return n; }
+const pubTxt=n=>T(`Kamu etkisi +${NUM(n)}`,`Public impact +${NUM(n)}`);
+/* Saves from before public impact: count what is already built. */
+function pubMigrate(){ if(S.pub!=null) return; let v=(S.tDone||0)*PUB_T; const mn=(S.mega&&S.mega.n)||0, pn=(S.space&&S.space.n)||0;
+  for(let i=0;i<mn;i++) v+=megaPub(i); for(let i=0;i<pn;i++) v+=planetPub(i); S.pub=v; }
 /* Permanent bonuses from finished projects, cached per finished count (priceOf runs for every sale). */
 let MM={n:-1};
 function megaMul(k){
@@ -2064,7 +2082,8 @@ function megaMul(k){
   return MM[k]||1;
 }
 /* ===== Research centre: space technologies =====
-   Opens with the mega projects. Research points (RP) come in every week: RES_RATE, ×RES_MEGA while a mega stage is
+   Opens with the last mega project of the chain, the International Space Research Centre (same gate as the space
+   era). Technologies bought before that gate keep their bonuses. Research points (RP) come in every week: RES_RATE, ×RES_MEGA while a mega stage is
    being built (the centre works with the project's engineers), half speed while away like everything else. Points
    buy technologies in any order; each one bought makes the next RES_G times dearer. Effects are kept small on
    purpose (5–20 %): they add to the mega bonuses through megaMul. After the eight, "deep space" levels repeat
@@ -2086,9 +2105,10 @@ const resCost=()=>Math.round(RES_C0*Math.pow(RES_G,resS().got.length));
 const resRate=()=>RES_RATE*((S.mega&&S.mega.on)||(S.space&&S.space.on)?RES_MEGA:1);
 /* the next deep-space level, once all eight are known */
 const resNextDeep=()=>'deep'+(resS().got.filter(x=>x.startsWith('deep')).length+1);
-function resStep(){ if(megaOpen()) resS().rp+=resRate(); }
+const resOpen=()=>spaceOpen();
+function resStep(){ if(resOpen()) resS().rp+=resRate(); }
 function research(id,ev){
-  const r=resS(); if(!megaOpen()||r.got.includes(id)) return;
+  const r=resS(); if(!resOpen()||r.got.includes(id)) return;
   if(!RES.some(x=>x.id===id)&&(id!==resNextDeep()||r.got.length<RES.length)) return;
   const c=resCost(); if(r.rp+1e-9<c){ popAt(ev,T('Araştırma puanı yetmiyor','Not enough research points'),true); return; }
   r.rp-=c; r.got.push(id); const d=resDef(id);
@@ -2097,6 +2117,7 @@ function research(id,ev){
 }
 function resHTML(){
   if(!megaOpen()) return '';
+  if(!resOpen()){ const mn=(S.mega&&S.mega.n)||0; return `<div class="locked"><b>${T('Araştırma merkezi: Uluslararası Uzay Araştırmaları Merkezi tamamlanınca açılır','Research centre: opens once the International Space Research Centre is complete')}</b><span>${T(`Uzay teknolojileri, zincirin son mega projesinden sonra araştırılır. Mega proje ${Math.min(mn,MEGA.length)}/${MEGA.length}.`,`Space technologies are researched after the last mega project of the chain. Mega project ${Math.min(mn,MEGA.length)}/${MEGA.length}.`)}</span></div>`; }
   const r=resS(), c=resCost(), left=Math.max(0,Math.ceil((c-r.rp)/resRate()));
   const list=[...RES.map(x=>x.id),...(r.got.length>=RES.length?[resNextDeep()]:[])];
   const deepN=r.got.filter(x=>x.startsWith('deep')).length;
@@ -2115,9 +2136,10 @@ const megaBonusTxt=([k,v])=>{ const p=Math.round(Math.abs(v)*100);
   return ({ore:T(`Madencilik +%${p}`,`Mining +${p}%`),tf:T(`Terraform süresi −%${p}`,`Terraform time −${p}%`),cost:T(`İnşaat maliyeti −%${p}`,`Build cost −${p}%`),mwk:T(`Mega aşama süresi −%${p}`,`Mega stage time −${p}%`),mcost:T(`Mega aşama fiyatı −%${p}`,`Mega stage price −${p}%`),off:T(`Kapalıyken çalışma hızı +%${p}`,`Speed while away +${p}%`),
     inc:T(`Tüm gelirler +%${p}`,`All income +${p}%`),sale:T(`Daire fiyatları +%${p}`,`Unit prices +${p}%`),spd:T(`İnşaat hızı +%${p}`,`Build speed +${p}%`),
     rent:T(`Kira gelirleri +%${p}`,`Rent income +${p}%`),ten:T(`İhale gelirleri +%${p}`,`Tender income +${p}%`)})[k]; };
-/* What a stage costs: housing's cautious profit per second, times the stage's seconds, times MEGA_K. */
+/* Housing's cautious profit per second: the floor under incRate (and what mega stages used to be priced from). */
 const megaRate=()=>Math.max(0.01,housingM2()*useM2());
-function megaOffer(){ const m=megaS(); if(m.cost==null&&!m.on&&megaOpen()) m.cost=Math.round(MEGA_K*megaRate()*megaDef(m.n).wk*megaMul('mcost')*100)/100; return m; }
+/* What a stage costs: MEGA_K of the firm's real income over the stage's seconds. */
+function megaOffer(){ const m=megaS(); if(m.cost==null&&!m.on&&megaOpen()) m.cost=Math.round(MEGA_K*incRate()*megaDef(m.n).wk*megaMul('mcost')*100)/100; return m; }
 function megaFund(ev){
   if(!megaOpen()) return; const m=megaOffer(); if(m.on||m.cost==null) return;
   if(S.cash+1e-9<m.cost){ popAt(ev,T('Nakit yetmiyor','Not enough cash'),true); return; }
@@ -2125,14 +2147,25 @@ function megaFund(ev){
   addLog(T(`${d.name}: "${d.st[m.st]}" aşaması başladı.`,`${d.name}: the "${d.st[m.st]}" stage has started.`),'good');
   save(); render();
 }
+/* A stage paid for by a rewarded ad: once per project, and the grant isn't part of the stake that comes back. */
+const megaAdOk=()=>{ const m=S.mega; return !!(m&&!m.on&&!m.ad&&m.cost!=null&&megaOpen()); };
+function megaAdStart(){
+  if(!megaAdOk()) return; const m=S.mega, d=megaDef(m.n);
+  m.on=true; m.wk=0; m.cost=null; m.ad=true;
+  addLog(T(`${d.name}: "${d.st[m.st]}" aşaması reklam hibesiyle başladı.`,`${d.name}: the "${d.st[m.st]}" stage has started on an ad grant.`),'good');
+  save(); render();
+}
 function megaStep(){
   const m=S.mega; if(!m||!m.on) return;
   const d=megaDef(m.n); m.wk+=boostMul('speed'); if(m.wk<d.wk) return;
   m.on=false; m.wk=0; m.st++;
   if(m.st<d.n){ addLog(T(`${d.name}: "${d.st[m.st-1]}" tamamlandı. Sıradaki aşama: ${d.st[m.st]}.`,`${d.name}: "${d.st[m.st-1]}" done. Next stage: ${d.st[m.st]}.`),'good'); megaOffer(); return; }
-  const pay=m.paid*MEGA_PAY*brandMul(); earn(pay); S.profit+=pay-m.paid; const dI=addIti(5); gainXp(Math.round(lvlNeed(firmLv())*1.5)); S.rep++;
-  S.mega={n:m.n+1,st:0,wk:0,on:false,cost:null,paid:0};
-  addLog(T(`${d.name} açıldı! ${fmt(pay)} kasaya girdi. Kalıcı bonus: ${megaBonusTxt(d.b)}. ${itiTxt(dI)}.`,`${d.name} is open! ${fmt(pay)} paid in. Permanent bonus: ${megaBonusTxt(d.b)}. ${itiTxt(dI)}.`),'good');
+  /* the stake comes back as cash, only the profit counts as earnings (brand points, income average) */
+  const pay=m.paid*MEGA_PAY; S.cash+=m.paid; earn(pay-m.paid); S.profit+=pay-m.paid; const dI=addIti(5); gainXp(Math.round(lvlNeed(firmLv())*1.5)); S.rep++;
+  const pI=addPub(megaPub(m.n));
+  S.mega={n:m.n+1,st:0,wk:0,on:false,cost:null,paid:0,ad:false,v:2};
+  addLog(T(`${d.name} açıldı! ${fmt(pay)} kasaya girdi. Kalıcı bonus: ${megaBonusTxt(d.b)}. ${itiTxt(dI)} · ${pubTxt(pI)}.`,`${d.name} is open! ${fmt(pay)} paid in. Permanent bonus: ${megaBonusTxt(d.b)}. ${itiTxt(dI)} · ${pubTxt(pI)}.`),'good');
+  if(m.n+1===MEGA.length) addLog(T('Araştırma merkezi ve uzay çağı açıldı!','The research centre and the space era are open!'),'good');
   megaOffer();
 }
 function megaShape(k){
@@ -2160,16 +2193,19 @@ function megaSvg(d,f,live){
   if(!done&&live) for(let k=0;k<3;k++) s.push(worker(60+k*50,g,22,4+k*.9,-k));
   return `<svg class="bsvg${live?' live':''} infra" viewBox="0 0 ${W} ${H}" width="${W*2.6}" height="${H*2.6}" aria-hidden="true">${s.join('')}</svg>`;
 }
+/* Public impact under the locked panel: it grows with every tender, so the player sees it before mega projects open. */
+const pubLine=()=>`<span>${T(`Kamu etkisi: ${NUM(pub())} (her teslim edilen ihale +${PUB_T}, her mega proje +${PUB_M})`,`Public impact: ${NUM(pub())} (+${PUB_T} per tender delivered, +${PUB_M} per mega project)`)}</span>`;
 function megaHTML(){
   if(firmLv()<TENDER_LV) return '';
   const L=firmLv(), td=S.tDone||0;
-  if(!megaOpen()) return `<div class="locked"><b>${T(`Firma seviyesi ${MEGA_LV} ve ${MEGA_T} devlet ihalesiyle açılır`,`Unlocks at Firm level ${MEGA_LV} with ${MEGA_T} government tenders delivered`)}</b><span>${T(`Şehir hastanesi, olimpiyat stadyumu, hızlı tren, bin metrelik kule, yapay ada, kanal, akıllı şehir ve uzay üssü. Aşama aşama yapılır, her biri kalıcı bonus bırakır. Şu an seviye ${L}/${MEGA_LV}, teslim edilen ihale ${Math.min(td,MEGA_T)}/${MEGA_T}.`,`City hospital, Olympic stadium, high-speed rail, a kilometre-high tower, an artificial island, a canal, a smart city and a spaceport. Built stage by stage, each leaves a permanent bonus. You're Lv. ${L}/${MEGA_LV}, tenders delivered ${Math.min(td,MEGA_T)}/${MEGA_T}.`)}</span></div>`;
+  if(!megaOpen()) return `<div class="locked"><b>${T(`Firma seviyesi ${MEGA_LV} ve ${MEGA_T} devlet ihalesiyle açılır`,`Unlocks at Firm level ${MEGA_LV} with ${MEGA_T} government tenders delivered`)}</b><span>${T(`Şehir hastanesi, olimpiyat stadyumu, hızlı tren, bin metrelik kule, yapay ada, kanal, akıllı şehir ve Uluslararası Uzay Araştırmaları Merkezi. Aşama aşama yapılır, her biri kalıcı bonus bırakır. Şu an seviye ${L}/${MEGA_LV}, teslim edilen ihale ${Math.min(td,MEGA_T)}/${MEGA_T}.`,`City hospital, Olympic stadium, high-speed rail, a kilometre-high tower, an artificial island, a canal, a smart city and the International Space Research Centre. Built stage by stage, each leaves a permanent bonus. You're Lv. ${L}/${MEGA_LV}, tenders delivered ${Math.min(td,MEGA_T)}/${MEGA_T}.`)}</span>${pubLine()}</div>`;
   const m=megaOffer(), d=megaDef(m.n), f=Math.min(1,(m.st+(m.on?m.wk/d.wk:0))/d.n), pct=Math.floor(f*100);
   const left=Math.ceil((d.wk-m.wk)/boostMul('speed')), short=!m.on&&S.cash<m.cost;
   const doneL=Array.from({length:m.n},(_,i)=>megaDef(i));
   const act=m.on?`<div class="bar thick" role="progressbar" aria-valuenow="${Math.floor(m.wk/d.wk*100)}" aria-valuemax="100"><div style="width:${(m.wk/d.wk*100).toFixed(1)}%"></div></div>
       <p class="note">${T(`"${d.st[m.st]}" sürüyor · ~${fmtDur(left)} kaldı.`,`"${d.st[m.st]}" in progress · ~${fmtDur(left)} left.`)} ${boostMul('speed')>1?T('Hız ×2 açık.','Speed ×2 is on.'):T('Hız ×2 reklamı bunu da hızlandırır.','The Speed ×2 ad speeds this up too.')}</p>`
     :`<div class="row"><button class="btn wide" data-a="mfund" ${short?'disabled':''}>${T(`${m.st+1}. aşamayı başlat`,`Start stage ${m.st+1}`)} · ${fmt(m.cost)}</button></div>
+      ${megaAdOk()?`<div class="row"><button class="btn ghostb wide" data-a="madstart"><span class="adtag">${T('REKLAM','AD')}</span> ${T('Reklam izle, aşamayı ücretsiz başlat','Watch ad, start this stage free')}</button></div><p class="note">${T('Her mega projede bir kez. Reklamla başlayan aşama hibedir, bitişte geri dönen yatırıma eklenmez.','Once per mega project. A stage started by an ad is a grant and isn\'t added to the stake paid back at the end.')}</p>`:m.ad?`<p class="note">${T('Bu projenin reklam hakkı kullanıldı; sıradaki projede yenilenir.','This project\'s ad start is used; the next project gets a new one.')}</p>`:''}
       ${short?`<div class="bar" aria-hidden="true"><div style="width:${Math.min(100,S.cash/m.cost*100).toFixed(1)}%"></div></div><p class="note">${T(`Nakit yetmiyor: ${fmt(m.cost-S.cash)} eksik. Fiyat sabit, beklerken artmaz.`,`Not enough cash: ${fmt(m.cost-S.cash)} short. The price is fixed and won't rise while you save.`)}</p>`:''}`;
   return `<article class="card mega"><div class="meta"><span>${T(`Mega proje ${m.n+1}`,`Mega project ${m.n+1}`)}</span><span>${T(`Aşama ${Math.min(m.st+1,d.n)}/${d.n}`,`Stage ${Math.min(m.st+1,d.n)}/${d.n}`)}</span><span>${T(`%${pct}`,`${pct}%`)}</span></div>
     <h3>${esc(d.name)}</h3>
@@ -2178,18 +2214,19 @@ function megaHTML(){
     <dl class="kv"><dt>${T('Aşama','Stage')}</dt><dd style="font-family:var(--f-body)">${esc(d.st[Math.min(m.st,d.n-1)])}</dd><dt>${T('Aşama süresi','Stage time')}</dt><dd>~${fmtDur(d.wk)}</dd>
       <dt>${T('Yatırılan','Invested')}</dt><dd>${fmt(m.paid)}</dd>
       <dt>${T('Bitince','On completion')}</dt><dd>${T(`yatırımın ×${DEC(String(MEGA_PAY))}'i geri`,`×${MEGA_PAY} of the investment back`)}</dd>
-      <dt>${T('Kalıcı bonus','Permanent bonus')}</dt><dd class="pos">${megaBonusTxt(d.b)}</dd></dl>
+      <dt>${T('Kalıcı bonus','Permanent bonus')}</dt><dd class="pos">${megaBonusTxt(d.b)}</dd>
+      <dt>${T('Kamu etkisi','Public impact')}</dt><dd>${NUM(pub())} · ${T(`bitince +${NUM(megaPub(m.n))}`,`+${NUM(megaPub(m.n))} on completion`)}</dd></dl>
     ${act}
     ${doneL.length?`<div class="row mdone">${doneL.map(x=>`<span class="chip sell" title="${esc(megaBonusTxt(x.b))}">✓ ${esc(x.name)} · ${megaBonusTxt(x.b)}</span>`).join('')}</div>`:''}
   </article>`;
 }
 
-/* ===== Space era (after the first spaceport) =====
-   Finishing the spaceport (the eighth mega project) opens space: terraform planets one at a time and mine asteroids.
+/* ===== Space era (after the International Space Research Centre) =====
+   Finishing the International Space Research Centre (the eighth mega project) opens space: terraform planets one at a time and mine asteroids.
    A planet is a long project on its own lane, in phases. Each phase is paid up front in cash and in ore from the
    asteroid fleet, then takes its weeks (Speed ×2 ad applies, half speed while away). Cash prices follow what the firm
    really earns (incRate: a ~10 min average of all income, never below housing's cautious rate), because by the
-   spaceport rent and tenders bring in ~50× more than megaRate() and a housing-priced phase would cost nothing.
+   last mega project rent and tenders bring in ~50× more than megaRate() and a housing-priced phase would cost nothing.
    A phase costs TF_K of the income earned over its own time; the terraformed planet pays back TF_PAY times the cash
    put in (a ~10 % edge, like saving up) and leaves a permanent bonus through megaMul, plus TF_XP of a level. The Moon takes ~1 h, each next planet ×TF_G longer (capped at TF_MAX); after the six named
    worlds, exoplanets follow with half bonuses.
@@ -2200,9 +2237,9 @@ function megaHTML(){
    the economy. */
 const TF_K=0.4, TF_PAY=1.25, TF_S0=3600, TF_G=1.3, TF_MAX=28800, ORE_K=4, ORE_G=0.6, TF_XP=0.5;
 const SHIP_T=1, SHIP_C=30, SHIP_G=1.45, AST_SECS=1200, INC_AVG=600;
-/* Income per second, averaged over ~INC_AVG s; tracked from the mega level on so it is warm by the spaceport. */
+/* Income per second, averaged over ~INC_AVG s; tracked from the tender level on so it is warm when mega stages are priced. */
 const incRate=()=>Math.max(megaRate(),(S&&S.incR)||0);
-function incStep(){ if(!megaOpen()) return; const a=P.all||0; if(S.incA!=null) S.incR=(S.incR||megaRate())+((a-S.incA)-(S.incR||megaRate()))/INC_AVG; S.incA=a; }
+function incStep(){ if(firmLv()<TENDER_LV&&!megaOpen()) return; const a=P.all||0; if(S.incA!=null) S.incR=(S.incR||megaRate())+((a-S.incA)-(S.incR||megaRate()))/INC_AVG; S.incA=a; }
 const PLANETS=[
   {k:'ay',name:T('Ay','The Moon'),c:['#8d8f93','#c9ccd1'],b:['ore',.25],st:T(['Kutup buzu madeni','Regolit tuğla fabrikası','Basınçlı kubbeler','Güneş tarlaları','İlk Ay kenti'],['Polar ice mine','Regolith brick works','Pressurised domes','Solar farms','First lunar town'])},
   {k:'mars',name:T('Mars','Mars'),c:['#b4532a','#4f8f6a'],b:['inc',.08],st:T(['Yörünge aynaları','Kutup buzlarını eritme','Manyetik kalkan','Liken ve yosun','Nehir yatakları','Kızıl şehirler'],['Orbital mirrors','Melting the polar caps','Magnetic shield','Lichen & moss','River beds','Red cities'])},
@@ -2262,7 +2299,7 @@ function spaceStep(){
   if(s.st<d.n){ addLog(T(`${d.name}: "${d.st[s.st-1]}" tamamlandı. Sıradaki: ${d.st[s.st]}.`,`${d.name}: "${d.st[s.st-1]}" done. Next: ${d.st[s.st]}.`),'good'); spaceOffer(); return; }
   /* the stake comes back as cash, only the profit counts as earnings (brand points, income average) */
   /* no brandMul here: by now income bonuses stack to ×2–3 and would turn a 25 % return into 200 % */
-  const pay=s.paid*TF_PAY; S.cash+=s.paid; earn(pay-s.paid); S.profit+=pay-s.paid; const dI=addIti(5); gainXp(Math.round(lvlNeed(firmLv())*TF_XP*brandXp())); S.rep++;
+  const pay=s.paid*TF_PAY; S.cash+=s.paid; earn(pay-s.paid); S.profit+=pay-s.paid; const dI=addIti(5); gainXp(Math.round(lvlNeed(firmLv())*TF_XP*brandXp())); S.rep++; addPub(planetPub(s.n));
   Object.assign(s,{n:s.n+1,st:0,wk:0,on:false,cost:null,ore0:null,paid:0});
   addLog(T(`${d.name} yaşanabilir hale geldi! ${fmt(pay)} kasaya girdi. Kalıcı bonus: ${megaBonusTxt(d.b)}. ${itiTxt(dI)}.`,`${d.name} is habitable! ${fmt(pay)} paid in. Permanent bonus: ${megaBonusTxt(d.b)}. ${itiTxt(dI)}.`),'good');
   spaceOffer();
@@ -2295,7 +2332,7 @@ function beltSvg(s){
 function spaceHTML(){
   if(!megaOpen()) return '';
   const mn=(S.mega&&S.mega.n)||0;
-  if(!spaceOpen()) return `<div class="locked"><b>${T('Uzay üssü tamamlanınca açılır','Opens once the spaceport is complete')}</b><span>${T(`Ay, Mars, Venüs, Europa, Titan ve Proxima b: gezegen gezegen terraform et, asteroit kuşağında madencilik yap. Mega proje ${Math.min(mn,MEGA.length)}/${MEGA.length}.`,`The Moon, Mars, Venus, Europa, Titan and Proxima b: terraform them one by one and mine the asteroid belt. Mega project ${Math.min(mn,MEGA.length)}/${MEGA.length}.`)}</span></div>`;
+  if(!spaceOpen()) return `<div class="locked"><b>${T('Uluslararası Uzay Araştırmaları Merkezi tamamlanınca açılır','Opens once the International Space Research Centre is complete')}</b><span>${T(`Ay, Mars, Venüs, Europa, Titan ve Proxima b: gezegen gezegen terraform et, asteroit kuşağında madencilik yap. Mega proje ${Math.min(mn,MEGA.length)}/${MEGA.length}.`,`The Moon, Mars, Venus, Europa, Titan and Proxima b: terraform them one by one and mine the asteroid belt. Mega project ${Math.min(mn,MEGA.length)}/${MEGA.length}.`)}</span></div>`;
   const s=spaceOffer(), d=planetDef(s.n), f=Math.min(1,(s.st+(s.on?s.wk/d.wk:0))/d.n), pct=Math.floor(f*100);
   const left=Math.ceil((d.wk-s.wk)/boostMul('speed')), cashShort=!s.on&&S.cash<s.cost, oreShort=!s.on&&s.ore<s.ore0, rate=oreRate()*boostMul('speed');
   const doneL=Array.from({length:s.n},(_,i)=>planetDef(i));
@@ -3086,6 +3123,7 @@ document.addEventListener('click',e=>{
     case 'tagree': tAgree(); break;
     case 'tsign': tSign(); break;
     case 'mfund': megaFund(e); break;
+    case 'madstart': if(!megaAdOk()) break; Ads.showRewarded('mega').then(ok=>{ if(ok) megaAdStart(); else popAt(null,Ads.failMsg(T('Reklam bitmedi, aşama başlamadı','Ad not finished, the stage did not start')),true); }); break;
     case 'research': research(id,e); break;
     case 'sfund': spaceFund(e); break;
     case 'ship': buyShip(e); break;
@@ -3147,6 +3185,9 @@ function start(data){
   /* Saves from before mega projects never counted delivered tenders: count the ones still operating, and let firms
      already past the mega level in so nobody has to redo tenders they already built. */
   if(S.tDone==null) S.tDone=firmLv()>=MEGA_LV?MEGA_T:S.projects.filter(p=>p.kind==='tender'&&p.status==='operate').length;
+  /* Mega stages offered before they were priced from real income kept a trivial fixed price: offer it again. */
+  if(S.mega&&!S.mega.v){ if(!S.mega.on) S.mega.cost=null; S.mega.v=2; }
+  pubMigrate();
   UPG.forEach(u=>{ if(S.up[u.id]==null) S.up[u.id]=0; });
   if(!S.mat) S.mat={c:C0,s:S0,ch:[C0],sh:[S0]};
   localizeNames();
