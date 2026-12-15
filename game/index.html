@@ -473,6 +473,9 @@ td:first-child{font-family:var(--f-body)}
 .zleg span{display:inline-flex;align-items:center;gap:5px} .zleg b{color:var(--ink);font-family:var(--f-mono);font-weight:500}
 .zleg i{width:10px;height:6px;border-radius:2px;background:var(--ok)} .zleg i.ask{width:3px;height:12px;background:var(--ink)} .zleg i.last{width:3px;height:12px;background:var(--hiviz);box-shadow:0 0 0 1px var(--ink)}
 .ctl .cashv{font-size:12px;color:var(--muted);margin:0}
+/* tender table: what you know about the commission's limit (sure zone, then the band it lies in) */
+.zone.tz{background:color-mix(in srgb,var(--bad) 40%,transparent)} .zone .mb{position:absolute;top:0;bottom:0;background:var(--hiviz)}
+.zleg i.mb{background:var(--hiviz)} .bribe{display:flex;flex-direction:column;gap:4px} .bribe .note{margin:0}
 .qopt em{font-style:normal;font-family:var(--f-mono);font-size:12px;flex-basis:100%}
 .btn.ghost.risk{border-color:var(--bad);color:var(--bad)}
 .negs .row .link{margin-left:auto}
@@ -1825,8 +1828,67 @@ function genTender(){
   const total=Math.round(m2Tot*cpm*100)/100, totY=Math.round(total*YID_K*100)/100;
   const b=(iti()-50)*0.06+E('talk')*0.3;   // reputation and the broker make the commission more generous
   return {id:S.nextId++,type:t,name:tenderName(t),total,totY,m2Tot,months:ri(I.mo),ttl:ri([6,10]),
-    maxHak:clamp(rf([13,21])+b,8,35)/100,maxYid:clamp(rf([20,30])+b,12,45)/100,
+    maxHak:clamp(rf(T_MAX.hak)+b,8,35)/100,maxYid:clamp(rf(T_MAX.yid)+b,12,45)/100,rng:tRng0(b),
     offHak:.08,offYid:.15,pat:5,patMax:5,chat:[],model:null,deal:null};
+}
+/* What the commission will go up to is hidden, but not a blind guess: it is drawn from a known band (T_MAX, shifted by
+   reputation and the broker), and every answer narrows it. A counter-offer proves the limit is at least that much;
+   a refused bid proves it is below the bid. t.rng[m]=[lo,hi] is what the player knows; the true limit is always inside. */
+const T_MAX={hak:[13,21],yid:[20,30]}, T_LIM={hak:[8,35],yid:[12,45]};
+const tRng0=b=>Object.fromEntries(['hak','yid'].map(m=>[m,T_MAX[m].map(x=>clamp(x+b,...T_LIM[m])/100)]));
+function tRng(t,m){
+  if(!t.rng) t.rng=tRng0((iti()-50)*0.06+E('talk')*0.3);   // saves from before the hint
+  const max=m==='hak'?t.maxHak:t.maxYid, r=t.rng[m];
+  r[0]=Math.min(r[0],max); r[1]=Math.max(r[1],max); return r;
+}
+/* Bribe (an envelope under the table). Once per tender, before the deal: costs BRIBE_K of the contract value up front
+   (same base for both models, so the price doesn't depend on which one you haggle). The commission may refuse
+   (BRIBE_NO): the tender is gone and reputation drops. If they take it, their limit rises by BRIBE_UP and patience
+   comes back by one. At delivery there's an investigation roll (BRIBE_RISK, +5 points for every earlier bribe this run,
+   up to 50%): caught means a fine of BRIBE_FINE× the envelope plus the extra profit the bribe bought, and reputation −10.
+   Expected value is about break-even on cash and costs reputation on average, so it's a gamble, not a free upgrade. */
+const BRIBE_K=0.02, BRIBE_UP=0.06, BRIBE_NO=0.15, BRIBE_RISK=0.25, BRIBE_FINE=2;
+const bribeCost=t=>Math.round(t.total*BRIBE_K*100)/100;
+const bribeRisk=()=>Math.min(0.5,BRIBE_RISK+0.05*(S.bribes||0));
+function tBribe(){
+  const t=tenderOf(); if(!t||!t.model||t.deal||t.bribe) return;
+  const c=bribeCost(t); if(S.cash<c){ toast(T('Zarf için kasada yeterli nakit yok','Not enough cash for the envelope')); return; }
+  t.chat.push({w:'you',t:T('Masanın altından bir zarf uzatıyorsun.','You slide an envelope under the table.')});
+  if(Math.random()<BRIBE_NO){
+    const dI=addIti(-8);
+    t.chat.push({w:'them',t:pick(TLINES.refuse)});
+    addLog(T(`${t.name}: komisyon rüşveti reddetti ve tutanak tuttu. İhale başka firmaya verildi. ${itiTxt(dI)}.`,`${t.name}: the commission refused the bribe and filed a report. The tender went to another firm. ${itiTxt(dI)}.`),'badt');
+    S.tenders=S.tenders.filter(x=>x.id!==t.id); save(); closeNeg(); render(); return;
+  }
+  S.cash-=c; S.bribes=(S.bribes||0)+1; t.bribe={paid:c};
+  t.maxHak+=BRIBE_UP; t.maxYid+=BRIBE_UP; for(const m of ['hak','yid']){ const r=tRng(t,m); r[0]+=BRIBE_UP; r[1]+=BRIBE_UP; }
+  t.pat=Math.min(t.patMax,t.pat+1); TN.bid=null;
+  t.chat.push({w:'them',t:pick(TLINES.bribed)});
+  save(); renderTender();
+}
+/* Investigation at delivery for a contract that was bought with a bribe. */
+function bribeCheck(p){
+  if(!p.bribe||p.bribe.done) return; p.bribe.done=true;
+  if(Math.random()>=p.bribe.risk) return;
+  const fine=p.bribe.paid*BRIBE_FINE+Math.max(0,p.bribe.gain||0), dI=addIti(-10);
+  S.cash-=fine; if(S.cash<0){ S.debt=(S.debt||0)-S.cash; S.cash=0; }
+  p.fined=fine;
+  addLog(T(`${p.apt}: rüşvet soruşturması! Komisyon üyeleri ifade verdi. ${fmt(fine)} ceza ödendi. ${itiTxt(dI)}.`,`${p.apt}: bribery investigation! The commission members talked. Fined ${fmt(fine)}. ${itiTxt(dI)}.`),'badt');
+}
+/* Government grant at the tender table: a rewarded ad pays the cash the contract needs to get going, scaled like the
+   site grant (grantSecs() of work at this tender's build rate). BOT needs the whole investment; progress payments
+   only need the first stretch of work (TG_HAK of the contract) before weekly payments carry the site. */
+const TG_HAK=0.15;
+const tNeed=(t,m)=>m==='yid'?tInv(t,m):tInv(t,m)*TG_HAK;
+function tGrantOffer(t,m){
+  if(!t||!m) return 0;
+  const rate=Math.max(lvRate(),(t.m2Tot||1)/240), cap=tInv(t,m)/(t.m2Tot||1)*rate*grantSecs();
+  return Math.floor(Math.max(0,Math.min(tNeed(t,m)-S.cash,cap))*2)/2;
+}
+function takeTGrant(){
+  const t=tenderOf(); if(!t||!t.model) return; const amt=tGrantOffer(t,t.model); if(amt<0.5) return;
+  earn(amt); addLog(T(`Devlet teşviki: ${t.name} için ${fmt(amt)} hibe kasaya girdi. Geri ödemesi yok.`,`Government grant: ${fmt(amt)} for ${t.name} added to cash. Nothing to repay.`),'good');
+  save(); renderTender(); render();
 }
 function refillTenders(){
   if(firmLv()<TENDER_LV) return;
@@ -1855,21 +1917,31 @@ function renderTender(){
         :`<p class="note">${T('Okullar sadece hakediş modeliyle yapılır.','Schools are built on progress payments only.')}</p>`}
     </div>`;
   } else if(step===2){
-    const off=m==='hak'?t.offHak:t.offYid, lo=m==='hak'?5:8, hi=m==='hak'?35:45;
+    const off=m==='hak'?t.offHak:t.offYid, lo=m==='hak'?5:8, hi=(m==='hak'?35:45)+(t.bribe?BRIBE_UP*100:0);
     if(TN.bid==null) TN.bid=Math.round(Math.min(hi,off*100+6));
+    const [kLo,kHi]=tRng(t,m), pct=v=>(clamp((v*100-lo)/(hi-lo),0,1)*100).toFixed(2), bc=bribeCost(t);
     const r=TN.bid/100, prof=tProfit(t,m,r);
     body=`<div class="askbox"><div><span>${T('Komisyonun teklifi','Commission offer')}</span><b class="num">${T(`%${nr(off*100)}`,`${nr(off*100)}%`)}</b><em>${m==='hak'?T('kâr oranı, hakediş','profit margin, progress pay'):T('yıllık getiri, yap-işlet-devret','yearly return, BOT')}</em></div>
         <div class="mood" title="${T('Sabrı biterse ihale başka firmaya gider','Run out their patience and the tender goes elsewhere')}"><span>${T('Sabır','Patience')}</span>${Array.from({length:t.patMax},(_,i)=>`<i class="${i<t.pat?'on':''}"></i>`).join('')}</div></div>
       <div class="chat" id="chat" aria-live="polite">${t.chat.map(c=>`<div class="say ${c.w}"><small>${c.w==='you'?T('Sen','You'):T('İhale komisyonu','Tender commission')}</small>${esc(c.t)}</div>`).join('')}</div>
       <div class="ctl"><label for="tB"><span>${T('Senin teklifin','Your bid')}</span><b class="num" id="tbLbl">${tRateTxt(m,r)}</b></label>
-        <input type="range" id="tB" min="${lo}" max="${hi}" step="0.5" value="${TN.bid}"></div>
+        <input type="range" id="tB" min="${lo}" max="${hi}" step="0.5" value="${TN.bid}">
+        <div class="zone tz" aria-hidden="true"><i class="ok" style="width:${pct(kLo)}%"></i><i class="mb" style="left:${pct(kLo)}%;width:${(pct(kHi)-pct(kLo)).toFixed(2)}%"></i><i class="t ask" style="left:${pct(off)}%"></i></div>
+        <p class="zleg"><span><i></i>${T('Kesin kabul:','Sure yes:')} <b>${T(`%${nr(kLo*100)}`,`${nr(kLo*100)}%`)}</b></span><span><i class="mb"></i>${T('Komisyonun sınırı','Commission limit')} <b>${kHi-kLo<0.0051?T(`≈ %${nr(kLo*100)}`,`≈ ${nr(kLo*100)}%`):T(`%${nr(kLo*100)}–${nr(kHi*100)}`,`${nr(kLo*100)}–${nr(kHi*100)}%`)}</b></span></p>
+        <p class="cashv">${T('Her karşı teklif sınırın en az o kadar olduğunu, her ret sınırın teklifinin altında kaldığını gösterir.','Every counter-offer shows the limit is at least that much; every refusal shows it is below your bid.')}</p></div>
       <div class="proj" id="tProj">${tProjHTML(t,m,r)}</div>
-      <div class="row"><button class="btn" data-a="tbid">${T('Teklif ver','Bid')}</button><button class="btn ghost" data-a="tagree">${T(`%${nr(off*100)} kabul`,`Accept ${nr(off*100)}%`)}</button><button class="link" data-a="tmodel" data-c="">${T('Modeli değiştir','Change model')}</button></div>`;
+      <div class="row"><button class="btn" data-a="tbid">${T('Teklif ver','Bid')}</button><button class="btn ghost" data-a="tagree">${T(`%${nr(off*100)} kabul`,`Accept ${nr(off*100)}%`)}</button><button class="link" data-a="tmodel" data-c="">${T('Modeli değiştir','Change model')}</button></div>
+      ${t.bribe?`<p class="note">${T(`Zarf verildi (${fmt(t.bribe.paid)}): komisyonun sınırı +${nr(BRIBE_UP*100)} puan. Teslimde soruşturma riski %${Math.round(bribeRisk()*100)}.`,`Envelope given (${fmt(t.bribe.paid)}): the commission's limit is up ${nr(BRIBE_UP*100)} points. Investigation risk at delivery: ${Math.round(bribeRisk()*100)}%.`)}</p>`
+        :`<div class="bribe"><button class="btn ghost" data-a="tbribe" ${S.cash<bc?'disabled':''}>${T('Zarf ver (rüşvet)','Slip an envelope (bribe)')} · ${fmt(bc)}</button>
+        <p class="note warn">${T(`Kabul ederlerse sınır +${nr(BRIBE_UP*100)} puan, sabır +1. %${Math.round(BRIBE_NO*100)} ihtimalle reddedip tutanak tutarlar: ihale gider, itibar −8. Teslimde %${Math.round(bribeRisk()*100)} soruşturma riski: zarfın ${BRIBE_FINE} katı + rüşvetle gelen ek kâr ceza, itibar −10.`,`If they take it, the limit rises ${nr(BRIBE_UP*100)} points and patience +1. ${Math.round(BRIBE_NO*100)}% chance they refuse and file a report: the tender is lost, reputation −8. At delivery, ${Math.round(bribeRisk()*100)}% investigation risk: fined ${BRIBE_FINE}× the envelope plus the extra profit it bought, reputation −10.`)}</p></div>`}
+      ${tGrantHTML(t,m)}`;
   } else {
     const r=t.deal.rate;
     body=`<div class="askbox agreed"><div><span>${T('Anlaşılan','Agreed')}</span><b class="num">${T(`%${nr(r*100)}`,`${nr(r*100)}%`)}</b><em>${m==='hak'?T('kâr oranı, direkt hakediş','profit margin, progress payments'):T(`yıllık getiri, ${YID_MONTHS} ay işletme`,`yearly return, ${YID_MONTHS} months operation`)}</em></div></div>
       <div class="proj">${tProjHTML(t,m,r)}</div>
-      <div class="row"><button class="btn" data-a="tsign">${T('Sözleşmeyi imzala','Sign the contract')}</button><span class="row-note">${T(`İnşaat ${t.months} ay sürer.`,`Build takes ${t.months} months.`)}</span></div>`;
+      <div class="row"><button class="btn" data-a="tsign">${T('Sözleşmeyi imzala','Sign the contract')}</button><span class="row-note">${T(`İnşaat ${t.months} ay sürer.`,`Build takes ${t.months} months.`)}</span></div>
+      ${t.bribe?`<p class="note warn">${T(`Bu sözleşme rüşvetle alındı. Teslimde %${Math.round(bribeRisk()*100)} soruşturma riski var.`,`This contract was bought with a bribe. ${Math.round(bribeRisk()*100)}% investigation risk at delivery.`)}</p>`:''}
+      ${tGrantHTML(t,m)}`;
   }
   el.innerHTML=`<div class="sheet negs tsheet">
     <header><div><div class="meta"><span>${T('Devlet ihalesi','Government tender')}</span><span>${I.name}</span><span>${T(`${t.ttl} ay kaldı`,`${t.ttl} ${t.ttl===1?'month':'months'} left`)}</span></div>
@@ -1881,6 +1953,11 @@ function renderTender(){
       <div class="neg-r">${body}</div>
     </div></div>`;
   const ch=$('#chat'); if(ch) ch.scrollTop=ch.scrollHeight;
+}
+function tGrantHTML(t,m){
+  const g=tGrantOffer(t,m); if(g<0.5) return '';
+  return `<div class="row"><button class="btn wide" data-a="tgrant"><span class="adtag">${T('REKLAM','AD')}</span> ${T('Reklam izle, devlet teşviki al','Watch ad, get a government grant')} · ${fmt(g)}</button></div>
+    <p class="cashv">${m==='yid'?T(`Yap-işlet-devret yatırımı (${fmt(tInv(t,m))}) kasandan çıkar.`,`The BOT investment (${fmt(tInv(t,m))}) comes out of your cash.`):T(`İlk hakediş gelene kadar işi kasandan döndürürsün.`,`You carry the work from your cash until the first payments arrive.`)}</p>`;
 }
 function tProjHTML(t,m,r){
   if(m==='hak') return `<div><span>${T('Sözleşme bedeli','Contract value')}</span><b class="num">${fmt(t.total)}</b></div><div><span>${T('Hakediş','Payments')}</span><b class="num">${T('her hafta','weekly')}</b></div>
@@ -1895,7 +1972,9 @@ const TLINES={
     ['The budget is tight. {r}% at most.','Rivals bid lower. {r}%.','{r}% looks fine for ministry approval.']),
   insult:T(['Bu teklif masada kalmaz.','Kamu kaynağını israf edemeyiz.'],['That bid won\'t stay on the table.','We can\'t waste public money.']),
   accept:T(['Teklifiniz uygun bulundu. Sözleşme hazırlanıyor.','Komisyon oybirliğiyle kabul etti.'],['Your bid is accepted. Drafting the contract.','The commission agreed unanimously.']),
-  leave:T(['İhale başka bir firmaya verildi.'],['The tender went to another firm.'])
+  leave:T(['İhale başka bir firmaya verildi.'],['The tender went to another firm.']),
+  refuse:T(['Bu ne cüret! Tutanak tutuluyor, ihaleden menedildiniz.','Komisyonda dürüst biri vardı. Zarf savcılığa gidiyor.'],['How dare you! This goes in the report; you are out of the tender.','There was an honest member on the commission. The envelope goes to the prosecutor.']),
+  bribed:T(['Zarf sessizce cebe girdi. "Bütçeyi bir daha gözden geçirelim."','Komisyon başkanı gülümsedi: "Esneklik payımız varmış."'],['The envelope disappears into a pocket. "Let\'s look at the budget again."','The chair smiles: "Turns out we have some room after all."'])
 };
 function tBid(){
   const t=tenderOf(); if(!t||!t.model) return;
@@ -1903,9 +1982,9 @@ function tBid(){
   t.chat.push({w:'you',t:T(`${tRateTxt(m,r)} istiyoruz.`,`We want ${tRateTxt(m,r)}.`)});
   if(r<=max+1e-9){ t.chat.push({w:'them',t:pick(TLINES.accept)}); t.deal={rate:r}; }
   else{
-    const gap=(r-max)*100;
+    const gap=(r-max)*100, kr=tRng(t,m); kr[1]=Math.max(max,Math.min(kr[1],r-0.005));
     if(gap>8){ t.pat-=2; t.chat.push({w:'them',t:pick(TLINES.insult)}); }
-    else{ t.pat-=1; t[k]=Math.min(max,Math.round((t[k]+(max-t[k])*0.45)*200)/200); if(t.pat>0) t.chat.push({w:'them',t:pick(TLINES.counter).replace('{r}',nr(t[k]*100))}); }
+    else{ t.pat-=1; t[k]=Math.min(max,Math.round((t[k]+(max-t[k])*0.45)*200)/200); kr[0]=Math.max(kr[0],t[k]); if(t.pat>0) t.chat.push({w:'them',t:pick(TLINES.counter).replace('{r}',nr(t[k]*100))}); }
     if(t.pat<=0){ t.chat.push({w:'them',t:TLINES.leave[0]}); addLog(T(`${t.name} ihalesi başka bir firmaya verildi.`,`${t.name} tender went to another firm.`),'badt');
       S.tenders=S.tenders.filter(x=>x.id!==t.id); save(); closeNeg(); return; }
   }
@@ -1919,13 +1998,14 @@ function tSign(){
   const months=t.months, total=tInv(t,t.model);
   const p={m2Tot:t.m2Tot||Math.round(t.total*50),m2Done:0,kind:'tender',id:S.nextId++,type:t.type,apt:t.name,owner:'Devlet',model:t.model,rate:t.deal.rate,total,months,
     monthly:total/months,mf0:matF(),prog:0,status:'build',spent:0,billed:0,income:0,stalled:false,dec:{},plan:{}};
+  if(t.bribe){ const r=t.deal.rate, base=Math.max(0,r-BRIBE_UP); p.bribe={paid:t.bribe.paid,risk:bribeRisk(),gain:Math.max(0,tProfit(t,t.model,r)-Math.max(0,tProfit(t,t.model,base)))}; }
   S.projects.push(p); S.tenders=S.tenders.filter(x=>x.id!==t.id); S.stageId=p.id;
   addLog(T(`${t.name} ihalesi kazanıldı: ${t.model==='hak'?'direkt hakediş':'yap-işlet-devret'}, ${tRateTxt(t.model,t.deal.rate)}. Şantiye kuruluyor.`,`${t.name} tender won: ${t.model==='hak'?'progress payments':'build-operate-transfer'}, ${tRateTxt(t.model,t.deal.rate)}. Setting up the site.`),'good');
   save(); closeNeg(); requestAnimationFrame(()=>$('#stageWrap')?.scrollIntoView({behavior:'smooth',block:'start'}));
 }
 /* completion, monthly payments and operation */
 function tenderDone(p){
-  p.prog=p.months; emit('complete'); S.tDone=(S.tDone||0)+1; addPub(PUB_T);
+  p.prog=p.months; emit('complete'); S.tDone=(S.tDone||0)+1; addPub(PUB_T); bribeCheck(p);
   if(p.type==='univ'&&(S.uniDone=(S.uniDone||0)+1)===1) addLog(T('İlk üniversiten teslim edildi: artık bir inşaat teknolojileri araştırma enstitüsü kurabilirsin.','Your first university is delivered: you can now found a construction technologies research institute.'),'good'); const dI=addIti(3+up('pr')); gainXp(Math.round(Math.max(60*(1+Math.log2(Math.max(1,p.total/INFRA[p.type].base))),TENDER_XP*lvlNeed(firmLv())*brandXp())));
   if(p.model==='hak'){
     tenderBill(p); p.status='done'; S.rep++; const prof=p.income-p.spent; S.profit+=prof; emit('finalize',{prof});
@@ -3227,6 +3307,8 @@ document.addEventListener('click',e=>{
     case 'tbid': tBid(); break;
     case 'tagree': tAgree(); break;
     case 'tsign': tSign(); break;
+    case 'tbribe': tBribe(); break;
+    case 'tgrant': Ads.showRewarded('tgrant').then(ok=>{ if(ok) takeTGrant(); else popAt(null,Ads.failMsg(T('Reklam bitmedi, hibe verilmedi','Ad not finished, no grant')),true); }); break;
     case 'mfund': megaFund(e); break;
     case 'madstart': if(!megaAdOk()) break; Ads.showRewarded('mega').then(ok=>{ if(ok) megaAdStart(); else popAt(null,Ads.failMsg(T('Reklam bitmedi, aşama başlamadı','Ad not finished, the stage did not start')),true); }); break;
     case 'ifound': instFound(e); break;
