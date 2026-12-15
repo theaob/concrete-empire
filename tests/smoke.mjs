@@ -298,6 +298,13 @@ for (const lang of ['tr', 'en']) {
     const p = S.projects.find(x => x.kind === 'tender');
     Math.random = rnd; p.bribe.risk = 1; for (let i = 0; i < 2000 && p.status === 'build'; i++) step();
     const fined = p.fined > p.bribe.paid * BRIBE_FINE && iti() < iti0;
+    // the fine waits for an appeal: an ad drops it, otherwise it is taken after FINE_SECS of play
+    render(); const cF = S.cash, banner = !!document.querySelector('#away .fine [data-a="finead"]') && S.fine && S.fine.amt === p.fined;
+    const placed = []; window.AndroidAds = { showRewarded: (pl, id) => { placed.push(pl); setTimeout(() => window.__adCb[id](true), 0); } };
+    document.querySelector('[data-a="finead"]').click(); await new Promise(res => setTimeout(res, 50)); delete window.AndroidAds;
+    const waived = !S.fine && S.cash === cF && placed[0] === 'fine';
+    S.fine = { apt: 'x', amt: 10, left: FINE_SECS }; const cP = S.cash; for (let i = 0; i < FINE_SECS; i++) tick();
+    const autoPaid = !S.fine && S.cash < cP;
     S.projects = S.projects.filter(x => x !== p); S.stageId = null;
     // refused bribe
     S.tenders = []; refillTenders(); const t2 = S.tenders[0]; openTender(t2.id); document.querySelector('[data-a="tmodel"][data-c="hak"]').click();
@@ -308,10 +315,10 @@ for (const lang of ['tr', 'en']) {
     S.tenders = [t3]; S.cash = 0; openTender(t3.id); document.querySelector('[data-a="tmodel"][data-c="yid"]').click();
     const btn = !!document.querySelector('[data-a="tgrant"]'), offer = tGrantOffer(t3, 'yid'); takeTGrant();
     const grant = offer > 0 && Math.abs(S.cash - offer) < 1e-6 && S.cash <= tInv(t3, 'yid') + 1e-6;
-    return { inBand, zone, narrowed, taken, fined, refused, btn, grant };
+    return { inBand, zone, narrowed, taken, fined, banner, waived, autoPaid, refused, btn, grant };
   });
   const ok = Object.values(r).every(Boolean) && !errors.length;
-  console.log(`[bribe] limit in shown band=${r.inBand}, band drawn=${r.zone}, refusal narrows=${r.narrowed}, bribe raises limit=${r.taken}, caught at delivery fined=${r.fined}, refused bribe loses tender=${r.refused}, tender grant button=${r.btn}, grant paid=${r.grant}`);
+  console.log(`[bribe] limit in shown band=${r.inBand}, band drawn=${r.zone}, refusal narrows=${r.narrowed}, bribe raises limit=${r.taken}, caught at delivery fined=${r.fined}, fine banner=${r.banner}, ad drops fine=${r.waived}, unpaid fine taken=${r.autoPaid}, refused bribe loses tender=${r.refused}, tender grant button=${r.btn}, grant paid=${r.grant}`);
   if (!ok) { console.error('[bribe] tender bribe/hint/grant check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
