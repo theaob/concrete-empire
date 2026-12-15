@@ -407,16 +407,20 @@ for (const lang of ['tr', 'en']) {
     const founded = !!S.inst && Math.abs(c0 - S.cash - fc) < 1e-6;
     const c1 = S.cash, rc = instResCost(), need = instSecs();
     document.querySelector('[data-a="istart"][data-id="scc"]').click();
-    const started = S.inst.cur === 'scc' && Math.abs(c1 - S.cash - rc) < 1e-6 && !!document.querySelector('[data-a="istart"][data-id="bim"][disabled]');
+    const started = S.inst.cur === 'scc' && Math.abs(c1 - S.cash - rc) < 1e-6 && !!document.querySelector('[data-a="istart"][data-id="prefab"][disabled]');
+    // technologies wait for their firm level: bim (lv 24) has no button at lv 20 and can't be started
+    const gated = !document.querySelector('[data-a="istart"][data-id="bim"]') && /Sv 24/.test(document.getElementById('inst').textContent);
     for (let i = 0; i < need + 2 && S.inst.cur; i++) step();
     render();
+    instStart('bim', null); const gatedStart = !S.inst.cur;
+    S.lv = 24; render(); const gateOpen = !!document.querySelector('[data-a="istart"][data-id="bim"]:not([disabled])'); S.lv = TENDER_LV; render();
     const done = S.inst.got.includes('scc') && !S.inst.cur && instSecs() > need;
     const btn = document.querySelector('[data-a="buy"][data-id="i_beton"]'), others = document.querySelectorAll('[data-a="buy"][data-id^="i_"]').length;
     const k0 = unitCost('sub'); btn.click(); const k1 = unitCost('sub');
     const applied = up('i_beton') === 1 && Math.abs(k1 / k0 - 0.98) < 1e-9;
     const old = JSON.parse(JSON.stringify(S)); delete old.uniDone; delete old.inst;
     old.projects.push({ ...okul, type: 'univ', id: 9003, status: 'operate', prog: 10, opLeft: 100, opInc: 0 });
-    return { locked, hidden0, stillLocked, founded, started, done, shown: !!btn && others === 1, applied, old: JSON.stringify(old) };
+    return { locked, hidden0, stillLocked, founded, started, done, gate: gated && gatedStart && gateOpen, shown: !!btn && others === 1, applied, old: JSON.stringify(old) };
   });
   const ctx2 = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
   await ctx2.addInitScript(o => { localStorage.setItem('kk-tycoon-lang-v1', 'tr'); localStorage.setItem('kk-tycoon-v1', o); }, r.old);
@@ -424,8 +428,8 @@ for (const lang of ['tr', 'en']) {
   page2.on('pageerror', e => errors.push(String(e)));
   await page2.goto(url); await page2.waitForTimeout(300);
   const old = await page2.evaluate(() => instOpen() && !!document.querySelector('[data-a="ifound"]'));
-  const ok = r.locked && r.hidden0 && r.stillLocked && r.founded && r.started && r.done && r.shown && r.applied && old && !errors.length;
-  console.log(`[inst] locked before university=${r.locked && r.stillLocked}, tech upgrades hidden=${r.hidden0}, founded=${r.founded}, research paid + one at a time=${r.started}, finished=${r.done}, unlocked upgrade shown=${r.shown}, applied=${r.applied}, old save=${old}`);
+  const ok = r.locked && r.hidden0 && r.stillLocked && r.founded && r.started && r.done && r.gate && r.shown && r.applied && old && !errors.length;
+  console.log(`[inst] locked before university=${r.locked && r.stillLocked}, tech upgrades hidden=${r.hidden0}, founded=${r.founded}, research paid + one at a time=${r.started}, finished=${r.done}, level gate=${r.gate}, unlocked upgrade shown=${r.shown}, applied=${r.applied}, old save=${old}`);
   if (!ok) { console.error('[inst] research institute check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx2.close();
   await ctx.close();

@@ -1170,6 +1170,7 @@ const BIG_FLAVOR=T(['Eski fabrika arazisi','Kentsel dönüşüm adası, altı es
 function gainXp(n){
   S.xp=(S.xp||0)+n;
   while(S.xp>=lvlNeed(firmLv())){ S.xp-=lvlNeed(firmLv()); S.lv=firmLv()+1;
+    if(S.inst){ const nx=INST.find(x=>x.lv===S.lv&&!S.inst.got.includes(x.id)); if(nx) addLog(T(`Enstitüde yeni araştırma açıldı: ${nx.name}.`,`New research at the institute: ${nx.name}.`),'good'); }
     if(S.lv===TENDER_LV){ addLog(T('Devlet ihaleleri açıldı! Okul, köprü, baraj, havalimanı gibi kamu projelerine teklif verebilirsin.','Government tenders unlocked! Bid on public projects: schools, bridges, dams, airports.'),'good'); refillTenders(); }
     const L=S.lv, D=DISTRICTS.sub; addLog(T(`Firma seviyesi ${L}! Artık daha büyük projeler geliyor: ${D.fl[0]+lvFloors(L)}–${D.fl[1]+lvFloors(L)} kat, kat başına ${Math.min(6,D.upf[0]+lvUpf(L))}–${Math.min(6,D.upf[1]+lvUpf(L))} daire${blockCap(L)>1?`, en fazla ${blockCap(L)} blok`:''}.`,`Firm level ${L}! Bigger projects incoming: ${D.fl[0]+lvFloors(L)}–${D.fl[1]+lvFloors(L)} floors, ${Math.min(6,D.upf[0]+lvUpf(L))}–${Math.min(6,D.upf[1]+lvUpf(L))} units per floor${blockCap(L)>1?`, up to ${blockCap(L)} blocks`:''}.`),'good'); }
 }
@@ -2155,23 +2156,27 @@ function tendersHTML(){
    Delivering the first university campus tender lets the firm found an institute next to it (a one-off price:
    INST_FOUND seconds of housing's cautious profit). The institute researches one technology at a time, in any order;
    each takes its weeks (1 s = 1 week, Speed ×2 ad applies, half speed while away) and costs INST_K of housing's
-   profit over that time, fixed when it starts. Each next one takes INST_G times longer (~3 min up to ~19 min, about
-   1 h 10 min for all eight). A finished technology unlocks a new upgrade in the upgrades tab ("Construction
+   profit over that time, fixed when it starts. Each next one takes INST_G times longer (~10 min up to ~48 min, about
+   3 h 20 min for all eight), and each waits for its firm level (lv 20–37, see instLvOk). A finished technology unlocks a new upgrade in the upgrades tab ("Construction
    technologies"), bought with cash like the others. Those upgrades start priced at INST_UPC seconds of housing profit
    (fixed when unlocked, so they don't all max out at once late game), grow ×2.6 per level and have low ceilings
    (5–25 %) because PR #23 slowed progression down: they add to the mega/research bonuses through megaMul. */
-const INST_FOUND=300, INST_S0=180, INST_G=1.3, INST_K=0.5, INST_UPC=30;
+const INST_FOUND=300, INST_S0=600, INST_G=1.25, INST_K=0.5, INST_UPC=30;
 const INST=[
-  {id:'scc',name:T('Kendiliğinden yerleşen beton','Self-compacting concrete'),what:T('Vibratörsüz dökülen, daha az fire veren beton.','Concrete that flows into place without vibrators and wastes less.'),up:'i_beton'},
-  {id:'prefab',name:T('Prefabrik modüller','Prefabricated modules'),what:T('Banyolar ve cepheler fabrikada hazırlanır, şantiyede takılır.','Bathrooms and façades are made in a factory and bolted on site.'),up:'i_prefab'},
-  {id:'bim',name:T('BIM ve dijital ikiz','BIM & digital twin'),what:T('Devlet işleri modelde kusursuz planlanır.','Public works are planned flawlessly in the model first.'),up:'i_bim'},
-  {id:'pasif',name:T('Pasif ev yalıtımı','Passive-house insulation'),what:T('Isınma faturası düşer, kiracılar daha çok öder.','Heating bills drop and tenants pay more.'),up:'i_yal'},
-  {id:'akilli',name:T('Akıllı ev sistemleri','Smart home systems'),what:T('Kilitten kombiye her şey telefondan.','Everything from locks to heating on the phone.'),up:'i_akilli'},
-  {id:'sismik',name:T('Deprem izolatörleri','Seismic isolators'),what:T('Sertifikalı güvenlik, maketten alan alıcıya güven verir.','Certified safety reassures off-plan buyers.'),up:'i_deprem'},
-  {id:'drone',name:T('Drone ile şantiye takibi','Drone site monitoring'),what:T('Sen yokken de şantiye gözetim altında.','The site stays watched while you are away.'),up:'i_drone'},
-  {id:'baski',name:T('3B beton baskı','3D concrete printing'),what:T('Duvarlar katman katman basılır.','Walls are printed layer by layer.'),up:'i_3d'}
+  {id:'scc',lv:20,name:T('Kendiliğinden yerleşen beton','Self-compacting concrete'),what:T('Vibratörsüz dökülen, daha az fire veren beton.','Concrete that flows into place without vibrators and wastes less.'),up:'i_beton'},
+  {id:'prefab',lv:20,name:T('Prefabrik modüller','Prefabricated modules'),what:T('Banyolar ve cepheler fabrikada hazırlanır, şantiyede takılır.','Bathrooms and façades are made in a factory and bolted on site.'),up:'i_prefab'},
+  {id:'bim',lv:24,name:T('BIM ve dijital ikiz','BIM & digital twin'),what:T('Devlet işleri modelde kusursuz planlanır.','Public works are planned flawlessly in the model first.'),up:'i_bim'},
+  {id:'pasif',lv:26,name:T('Pasif ev yalıtımı','Passive-house insulation'),what:T('Isınma faturası düşer, kiracılar daha çok öder.','Heating bills drop and tenants pay more.'),up:'i_yal'},
+  {id:'akilli',lv:28,name:T('Akıllı ev sistemleri','Smart home systems'),what:T('Kilitten kombiye her şey telefondan.','Everything from locks to heating on the phone.'),up:'i_akilli'},
+  {id:'sismik',lv:31,name:T('Deprem izolatörleri','Seismic isolators'),what:T('Sertifikalı güvenlik, maketten alan alıcıya güven verir.','Certified safety reassures off-plan buyers.'),up:'i_deprem'},
+  {id:'drone',lv:34,name:T('Drone ile şantiye takibi','Drone site monitoring'),what:T('Sen yokken de şantiye gözetim altında.','The site stays watched while you are away.'),up:'i_drone'},
+  {id:'baski',lv:37,name:T('3B beton baskı','3D concrete printing'),what:T('Duvarlar katman katman basılır.','Walls are printed layer by layer.'),up:'i_3d'}
 ];
 const instOpen=()=>(S.uniDone||0)>=1;
+/* Each technology also waits for its firm level (INST[].lv), so the institute keeps giving something new from the
+   first university (~lv 20) to mega projects (lv 40) instead of finishing in an hour. Already researched ones stay. */
+const instLvOk=x=>firmLv()>=(x.lv||0);
+const instNextLv=()=>Math.min(...INST.filter(x=>!(S.inst&&S.inst.got.includes(x.id))&&!instLvOk(x)).map(x=>x.lv));
 const instS=()=>S.inst||null;
 const instHas=id=>!!(S&&S.inst&&S.inst.got&&S.inst.got.includes(id));
 const instSecs=()=>Math.round(INST_S0*Math.pow(INST_G,(S.inst?S.inst.got.length:0)));
@@ -2190,7 +2195,7 @@ function instFound(ev){
   save(); render();
 }
 function instStart(id,ev){
-  const s=instS(); if(!s||s.cur||s.got.includes(id)||!INST.some(x=>x.id===id)) return;
+  const s=instS(); const x=INST.find(y=>y.id===id); if(!s||s.cur||s.got.includes(id)||!x||!instLvOk(x)) return;
   const c=instResCost(); if(S.cash+1e-9<c){ popAt(ev,T('Nakit yetmiyor','Not enough cash'),true); return; }
   S.cash-=c; s.cur=id; s.wk=0; s.need=instSecs();
   addLog(T(`Enstitü: "${INST.find(x=>x.id===id).name}" araştırması başladı.`,`Institute: "${INST.find(x=>x.id===id).name}" research has started.`),'good');
@@ -2221,11 +2226,12 @@ function instHTML(){
     <h3>${name}</h3>
     ${cur?`<div class="bar thick" role="progressbar" aria-valuenow="${Math.floor(s.wk/s.need*100)}" aria-valuemax="100"><div style="width:${(s.wk/s.need*100).toFixed(1)}%"></div></div>
       <p class="note">${T(`"${esc(cur.name)}" araştırılıyor · ~${fmtDur(left)} kaldı.`,`Researching "${esc(cur.name)}" · ~${fmtDur(left)} left.`)} ${boostMul('speed')>1?T('Hız ×2 açık.','Speed ×2 is on.'):T('Hız ×2 reklamı bunu da hızlandırır.','The Speed ×2 ad speeds this up too.')}</p>`
+      :s.got.length<INST.length&&!INST.some(x=>!s.got.includes(x.id)&&instLvOk(x))?`<p class="note">${T(`Sıradaki teknoloji firma seviyesi ${instNextLv()}'de açılır.`,`The next technology opens at firm level ${instNextLv()}.`)}</p>`
       :s.got.length<INST.length?`<p class="note">${T(`Sıradaki araştırma ~${fmtDur(secs)} sürer ve ${fmt(c)} tutar (başlarken ödenir). Her biri bir sonrakini uzatır; sırayı sen seç.`,`The next research takes ~${fmtDur(secs)} and costs ${fmt(c)} (paid when it starts). Each one makes the next longer; pick the order.`)}</p>`
       :`<p class="note">${T('Tüm teknolojiler araştırıldı. Geliştirmelerini Geliştirmeler sekmesinden alabilirsin.','Every technology is researched. Buy their upgrades in the upgrades tab.')}</p>`}
     <ul class="techs">${INST.map(x=>{ const own=s.got.includes(x.id), now=s.cur===x.id, u=UPG.find(y=>y.id===x.up);
       return `<li class="${own?'own':''}"><div><b>${esc(x.name)}</b><span>${esc(x.what)}</span><em class="${own?'pos':''}">${T('Açar','Unlocks')}: ${esc(u.name)} · ${esc(u.what)}</em></div>
-        ${own?`<span class="chip sell">✓</span>`:now?`<span class="chip">${T('Sürüyor','Running')}</span>`:`<button class="btn" data-a="istart" data-id="${x.id}" ${s.cur||S.cash<c?'disabled':''}>${T('Araştır','Research')}</button>`}</li>`; }).join('')}</ul>
+        ${own?`<span class="chip sell">✓</span>`:now?`<span class="chip">${T('Sürüyor','Running')}</span>`:!instLvOk(x)?`<span class="chip" title="${T('Firma seviyesi','Firm level')}">${T('Sv','Lv')} ${x.lv}</span>`:`<button class="btn" data-a="istart" data-id="${x.id}" ${s.cur||S.cash<c?'disabled':''}>${T('Araştır','Research')}</button>`}</li>`; }).join('')}</ul>
   </article>`;
 }
 
