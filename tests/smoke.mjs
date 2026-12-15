@@ -272,6 +272,49 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[tender] government tender check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// Tender bribe, limit hint and grant: the commission's limit lies inside the band shown and a refused bid narrows it,
+// a taken bribe raises the limit and costs cash, a refused one loses the tender and reputation, a caught bribe is fined
+// at delivery, and a rewarded ad pays a grant toward a BOT investment the firm can't afford.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(async () => {
+    clearInterval(window.__kkTimer); S.cash = 1e6; S.auto = false; S.crew = { kalfa: 50, usta: 40, kalip: 30, pompa: 20 };
+    for (let i = 0; i < 300 && busy(); i++) step();
+    S.lv = TENDER_LV; S.listings = []; S.tenders = []; refillTenders();
+    const t = S.tenders[0]; openTender(t.id); document.querySelector('[data-a="tmodel"][data-c="hak"]').click();
+    const [lo0, hi0] = tRng(t, 'hak'), inBand = lo0 <= t.maxHak && t.maxHak <= hi0, zone = !!document.querySelector('.zone.tz .mb');
+    TN.bid = Math.min(35, Math.ceil(t.maxHak * 100) + 1); tBid();
+    const narrowed = tRng(t, 'hak')[1] < hi0 && tRng(t, 'hak')[1] >= t.maxHak;
+    const rnd = Math.random, max0 = t.maxHak, cash0 = S.cash, iti0 = iti();
+    Math.random = () => 0.99; document.querySelector('[data-a="tbribe"]').click();
+    const taken = Math.abs(t.maxHak - max0 - BRIBE_UP) < 1e-9 && Math.abs(cash0 - S.cash - bribeCost(t)) < 1e-6 && S.bribes === 1;
+    t.deal = { rate: t.maxHak }; renderTender(); document.querySelector('[data-a="tsign"]').click();
+    const p = S.projects.find(x => x.kind === 'tender');
+    Math.random = rnd; p.bribe.risk = 1; for (let i = 0; i < 2000 && p.status === 'build'; i++) step();
+    const fined = p.fined > p.bribe.paid * BRIBE_FINE && iti() < iti0;
+    S.projects = S.projects.filter(x => x !== p); S.stageId = null;
+    // refused bribe
+    S.tenders = []; refillTenders(); const t2 = S.tenders[0]; openTender(t2.id); document.querySelector('[data-a="tmodel"][data-c="hak"]').click();
+    const i1 = iti(); Math.random = () => 0; document.querySelector('[data-a="tbribe"]').click(); Math.random = rnd;
+    const refused = !S.tenders.some(x => x.id === t2.id) && iti() < i1 && !TN;
+    // grant toward a BOT investment
+    S.tenders = []; let t3; for (let i = 0; i < 50 && !t3; i++) { const g = genTender(); if (INFRA[g.type].yid) t3 = g; }
+    S.tenders = [t3]; S.cash = 0; openTender(t3.id); document.querySelector('[data-a="tmodel"][data-c="yid"]').click();
+    const btn = !!document.querySelector('[data-a="tgrant"]'), offer = tGrantOffer(t3, 'yid'); takeTGrant();
+    const grant = offer > 0 && Math.abs(S.cash - offer) < 1e-6 && S.cash <= tInv(t3, 'yid') + 1e-6;
+    return { inBand, zone, narrowed, taken, fined, refused, btn, grant };
+  });
+  const ok = Object.values(r).every(Boolean) && !errors.length;
+  console.log(`[bribe] limit in shown band=${r.inBand}, band drawn=${r.zone}, refusal narrows=${r.narrowed}, bribe raises limit=${r.taken}, caught at delivery fined=${r.fined}, refused bribe loses tender=${r.refused}, tender grant button=${r.btn}, grant paid=${r.grant}`);
+  if (!ok) { console.error('[bribe] tender bribe/hint/grant check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 // Mega projects: locked until firm level MEGA_LV with MEGA_T tenders delivered, a stage is paid up front and runs on its
 // own lane while the housing site keeps building, the finished project pays back more than it took and leaves a
 // permanent bonus, and an old save past the mega level (no tender count) opens them straight away.
