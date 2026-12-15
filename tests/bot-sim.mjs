@@ -42,7 +42,7 @@ const out = await page.evaluate(async (hours) => {
       }
       if (typeof megaOpen === 'function' && megaOpen()) {
         mark('mega open', t); const m = megaOffer(); if (!m.on && m.cost != null && S.cash >= m.cost) megaFund(null);
-        if (S.mega.n >= 1) mark('1st mega done', t); if (S.mega.n >= 8) mark('spaceport done', t);
+        if (S.mega.n >= 1) mark('1st mega done', t); if (S.mega.n >= 8) mark('last mega (space research centre) done', t);
         const r = resS(); const ids = [...RES.map(x => x.id), resNextDeep()];
         const id = ids.find(x => !r.got.includes(x) && (RES.some(y => y.id === x) || r.got.length >= RES.length)); if (id && r.rp >= resCost()) research(id, null);
       }
