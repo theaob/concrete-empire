@@ -33,6 +33,13 @@ const out = await page.evaluate(async (hours) => {
       if (!busy() && firmLv() >= TENDER_LV && (S.tenders || []).length && (alt++ % 2 === 0)) {
         const tn = S.tenders[0]; openTender(tn.id); tn.model = 'hak'; tn.deal = { rate: tn.maxHak }; tSign(); TN = null;
       }
+      if (typeof instOpen === 'function' && instOpen()) {
+        mark('1st university', t);
+        if (!S.inst && instFoundCost() <= S.cash * 0.5) instFound(null);
+        if (S.inst) { mark('institute founded', t); const nx = INST.find(x => !S.inst.got.includes(x.id));
+          if (nx && !S.inst.cur && instResCost() <= S.cash * 0.5) instStart(nx.id, null);
+          if (S.inst.got.length >= INST.length) mark('institute all researched', t); }
+      }
       if (typeof megaOpen === 'function' && megaOpen()) {
         mark('mega open', t); const m = megaOffer(); if (!m.on && m.cost != null && S.cash >= m.cost) megaFund(null);
         if (S.mega.n >= 1) mark('1st mega done', t); if (S.mega.n >= 8) mark('spaceport done', t);

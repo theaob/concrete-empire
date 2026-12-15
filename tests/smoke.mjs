@@ -324,6 +324,50 @@ for (const lang of ['tr', 'en']) {
   await ctx2.close();
   await ctx.close();
 }
+// Research institute: hidden behind the first university tender, founded for cash, researches one technology at a
+// time, and each finished one adds a buyable upgrade (Construction technologies) that really applies; locked ones stay hidden.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.cash = 1e9; S.lv = TENDER_LV; S.uniDone = 0; render();
+    const locked = !document.getElementById('iWrap').hidden && !document.querySelector('[data-a="ifound"]') && /üniversite/.test(document.getElementById('inst').textContent);
+    const hidden0 = !document.querySelector('[data-a="buy"][data-id^="i_"]') && !/İnşaat teknolojileri/.test(document.getElementById('upgrades').textContent);
+    const okul = { kind: 'tender', type: 'okul', model: 'hak', months: 10, prog: 0, total: 1, spent: 0, billed: 0, income: 0, rate: .1, apt: 'X', id: 9001 };
+    tenderDone(okul); render(); const stillLocked = !document.querySelector('[data-a="ifound"]');
+    tenderDone({ ...okul, type: 'univ', id: 9002 }); render();
+    const fb = document.querySelector('[data-a="ifound"]'), c0 = S.cash, fc = instFoundCost(); fb.click();
+    const founded = !!S.inst && Math.abs(c0 - S.cash - fc) < 1e-6;
+    const c1 = S.cash, rc = instResCost(), need = instSecs();
+    document.querySelector('[data-a="istart"][data-id="scc"]').click();
+    const started = S.inst.cur === 'scc' && Math.abs(c1 - S.cash - rc) < 1e-6 && !!document.querySelector('[data-a="istart"][data-id="bim"][disabled]');
+    for (let i = 0; i < need + 2 && S.inst.cur; i++) step();
+    render();
+    const done = S.inst.got.includes('scc') && !S.inst.cur && instSecs() > need;
+    const btn = document.querySelector('[data-a="buy"][data-id="i_beton"]'), others = document.querySelectorAll('[data-a="buy"][data-id^="i_"]').length;
+    const k0 = unitCost('sub'); btn.click(); const k1 = unitCost('sub');
+    const applied = up('i_beton') === 1 && Math.abs(k1 / k0 - 0.98) < 1e-9;
+    const old = JSON.parse(JSON.stringify(S)); delete old.uniDone; delete old.inst;
+    old.projects.push({ ...okul, type: 'univ', id: 9003, status: 'operate', prog: 10, opLeft: 100, opInc: 0 });
+    return { locked, hidden0, stillLocked, founded, started, done, shown: !!btn && others === 1, applied, old: JSON.stringify(old) };
+  });
+  const ctx2 = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
+  await ctx2.addInitScript(o => { localStorage.setItem('kk-tycoon-lang-v1', 'tr'); localStorage.setItem('kk-tycoon-v1', o); }, r.old);
+  const page2 = await ctx2.newPage();
+  page2.on('pageerror', e => errors.push(String(e)));
+  await page2.goto(url); await page2.waitForTimeout(300);
+  const old = await page2.evaluate(() => instOpen() && !!document.querySelector('[data-a="ifound"]'));
+  const ok = r.locked && r.hidden0 && r.stillLocked && r.founded && r.started && r.done && r.shown && r.applied && old && !errors.length;
+  console.log(`[inst] locked before university=${r.locked && r.stillLocked}, tech upgrades hidden=${r.hidden0}, founded=${r.founded}, research paid + one at a time=${r.started}, finished=${r.done}, unlocked upgrade shown=${r.shown}, applied=${r.applied}, old save=${old}`);
+  if (!ok) { console.error('[inst] research institute check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx2.close();
+  await ctx.close();
+}
 // Pace: a housing site can't finish faster than MIN_BUILD seconds however many crews you own, the crews panel says so,
 // each level needs more experience than the last, and brand points add experience on handover.
 {

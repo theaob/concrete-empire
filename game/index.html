@@ -608,6 +608,10 @@ input[type=range]{width:100%;accent-color:var(--rust);height:28px}
       <h2><span data-en="Government tenders">Devlet ihaleleri</span> <span class="num" id="tCount"></span></h2>
       <div class="grid" id="tenders"></div>
     </section>
+    <section id="iWrap" hidden>
+      <h2><span data-en="Research institute">Araştırma enstitüsü</span> <span class="num" id="iCount"></span></h2>
+      <div id="inst"></div>
+    </section>
     <section id="mWrap" hidden>
       <h2><span data-en="Mega projects">Mega projeler</span> <span class="num" id="mCount"></span></h2>
       <div id="mega"></div>
@@ -903,19 +907,31 @@ const UPG=[
   {id:'rentm',house:2,cat:'sale',name:T('Kira yönetim şirketi','Letting agency'),c0:4,g:2.9,what:T('Kira gelirleri artar.','Rent income goes up.'),eff:L=>dim(L,.06,.6),show:v=>T(`+${pc(v)} kira`,`+${pc(v)} rent`)},
   {id:'pr',cat:'fin',name:T('Halkla ilişkiler','Public relations'),c0:5,g:3.0,what:T('Her anahtar tesliminde ek itibar.','Extra Reputation on every handover.'),eff:L=>L,show:v=>T(`teslimde +${v} itibar`,`+${v} Reputation on handover`)},
   {id:'watch',cat:'fin',max:OFF_H.length-1,name:T('Gece bekçisi','Night watchman'),c0:4,g:2.9,what:T('Oyun kapalıyken firma daha uzun süre çalışır ve kazanır.','The firm keeps working and earning for longer while the game is closed.'),eff:L=>OFF_H[Math.min(L,OFF_H.length-1)],show:v=>T(`kapalıyken ${v} saat`,`${v} ${v===1?'hour':'hours'} away`)}
+  /* Construction technologies: locked until the institute researches them (u.inst), priced from when they unlock (instC0),
+     effects through megaMul (mk, sg = sign) except i_prefab (taps) and i_deprem (off-plan price). */
+  ,{id:'i_beton',cat:'tech',inst:'scc',mk:'cost',sg:-1,name:T('Akıllı beton santrali','Smart batching plant'),get c0(){return instC0(this.id);},g:2.6,what:T('İnşaat maliyeti düşer.','Build cost goes down.'),eff:L=>dim(L,.02,.10),show:v=>T(`−${pc(v)} maliyet`,`−${pc(v)} cost`)},
+  {id:'i_prefab',cat:'tech',inst:'prefab',name:T('Prefabrik fabrikası','Prefab factory'),get c0(){return instC0(this.id);},g:2.6,what:T('Şantiyeye her dokunuş daha çok m² yaptırır.','Every tap on the site builds more m².'),eff:L=>dim(L,.03,.15),show:v=>T(`dokunuş +m²/sn'nin ${pc(v)}'i`,`tap +${pc(v)} of m²/s`)},
+  {id:'i_bim',cat:'tech',inst:'bim',mk:'ten',sg:1,name:T('Dijital ikiz ofisi','Digital twin office'),get c0(){return instC0(this.id);},g:2.6,what:T('Devlet ihalelerinden daha çok kazanılır.','Government tenders pay more.'),eff:L=>dim(L,.03,.15),show:v=>T(`+${pc(v)} ihale geliri`,`+${pc(v)} tender income`)},
+  {id:'i_yal',cat:'tech',inst:'pasif',mk:'rent',sg:1,name:T('Enerji verimliliği birimi','Energy efficiency unit'),get c0(){return instC0(this.id);},g:2.6,what:T('Kira gelirleri artar.','Rent income goes up.'),eff:L=>dim(L,.03,.15),show:v=>T(`+${pc(v)} kira`,`+${pc(v)} rent`)},
+  {id:'i_akilli',cat:'tech',inst:'akilli',mk:'sale',sg:1,name:T('Akıllı ev paketi','Smart home package'),get c0(){return instC0(this.id);},g:2.6,what:T('Tüm dairelerin satış fiyatı artar.','All units sell for more.'),eff:L=>dim(L,.015,.10),show:v=>T(`+${pc(v)} fiyat`,`+${pc(v)} price`)},
+  {id:'i_deprem',cat:'tech',inst:'sismik',name:T('Deprem güvenlik sertifikası','Seismic safety certificate'),get c0(){return instC0(this.id);},g:2.6,what:T('Maketten satış fiyatı piyasa fiyatına yaklaşır.','Off-plan sale price gets closer to market price.'),eff:L=>dim(L,.02,.10),show:v=>T(`maketten +${pc(v)}`,`off-plan +${pc(v)}`)},
+  {id:'i_drone',cat:'tech',inst:'drone',mk:'off',sg:1,name:T('Drone filosu','Drone fleet'),get c0(){return instC0(this.id);},g:2.6,what:T('Oyun kapalıyken firma daha hızlı çalışır.','The firm works faster while the game is closed.'),eff:L=>dim(L,.05,.25),show:v=>T(`kapalıyken +${pc(v)} hız`,`+${pc(v)} speed away`)},
+  {id:'i_3d',cat:'tech',inst:'baski',mk:'inc',sg:1,name:T('3B baskı atölyesi','3D printing workshop'),get c0(){return instC0(this.id);},g:2.6,what:T('Tüm gelirler artar.','All income goes up.'),eff:L=>dim(L,.01,.05),show:v=>T(`+${pc(v)} gelir`,`+${pc(v)} income`)}
 ];
 const upCost=(u,L)=>Math.round(u.c0*Math.pow(u.g,L)*2)/2;
 const E=id=>{ const u=UPG.find(x=>x.id===id); return u.eff(up(id)); };
 const scoutSlots=L=>L>=2?1+Math.floor((L-2)/2):0;
-const UPG_CATS=[['neg',T('Pazarlık','Haggling')],['build',T('İnşaat','Construction')],['sale',T('Satış ve kira','Sales & rent')],['fin',T('Şirket ve finans','Company & finance')]];
+const UPG_CATS=[['neg',T('Pazarlık','Haggling')],['build',T('İnşaat','Construction')],['sale',T('Satış ve kira','Sales & rent')],['fin',T('Şirket ve finans','Company & finance')],['tech',T('İnşaat teknolojileri','Construction technologies')]];
 const up=id=>S.up[id]||0;
-const upMax=u=>u.max!=null&&up(u.id)>=u.max;
+/* an institute upgrade not researched yet counts as maxed: not shown, not buyable, no badge */
+const upLocked=u=>!!u.inst&&!instHas(u.inst);
+const upMax=u=>upLocked(u)||(u.max!=null&&up(u.id)>=u.max);
 /* Once government tenders open, housing is a side line: tenders pay many times more per site-second (bot sim: ~15×
    at lv 20–25) and the crews already run 4–18× faster than any site can use. So the upgrades that only help housing
    haggling, off-plan sales, material swings or raw crew speed leave the list (levels bought keep working, and they
    come back after a refound drops the firm below TENDER_LV). The letting agency stays while rent comes in. */
-const upgOn=u=>!u.house||firmLv()<TENDER_LV||(u.house===2&&rentRate()>0);
-const presellK=()=>0.7+E('presale');
+const upgOn=u=>!upLocked(u)&&(!u.house||firmLv()<TENDER_LV||(u.house===2&&rentRate()>0));
+const presellK=()=>Math.min(0.95,0.7+E('presale')+E('i_deprem'));
 const RANKS=[[0,T('Mahalle müteahhidi','Neighbourhood developer')],[50,T('İlçe müteahhidi','District developer')],[150,T('Şehir müteahhidi','City developer')],[500,T('Silüet kralı','Skyline king')],[1500,T('Holding baronu','Holding baron')]];
 /* Endless: past the last title, every ×3 of net worth adds a new tier. */
 const rankAt=i=>i<RANKS.length?RANKS[i][0]:RANKS[RANKS.length-1][0]*Math.pow(3,i-RANKS.length+1);
@@ -1049,7 +1065,7 @@ const brandSpd=()=>(1+BR_SPD*brand())*megaMul('spd');
 const saleMul=()=>brandMul()*megaMul('sale');
 const tenMul=()=>brandMul()*megaMul('ten');
 const m2ps=()=>CREWS.reduce((a,c)=>a+crewN(c.id)*c.m2,0)/(1-E('crew'))*brandSpd();
-const tapM2=p=>(3+siteM2(p)*(0.08+0.04*up('rush')))*boostMul('speed');
+const tapM2=p=>(3+siteM2(p)*(0.08+0.04*up('rush')+E('i_prefab')))*boostMul('speed');
 const costPerM2=p=>(p.total||p.monthly*p.months)/(p.m2Tot||1)*matF()/(p.mf0||matF());
 /* A housing site never goes up faster than MIN_BUILD seconds, however many crews you have: past that point the
    firm level (which sets how big projects get) is the limit. Spare speed still counts for tenders. */
@@ -1909,7 +1925,8 @@ function tSign(){
 }
 /* completion, monthly payments and operation */
 function tenderDone(p){
-  p.prog=p.months; emit('complete'); S.tDone=(S.tDone||0)+1; const dI=addIti(3+up('pr')); gainXp(Math.round(Math.max(60*(1+Math.log2(Math.max(1,p.total/INFRA[p.type].base))),TENDER_XP*lvlNeed(firmLv())*brandXp())));
+  p.prog=p.months; emit('complete'); S.tDone=(S.tDone||0)+1;
+  if(p.type==='univ'&&(S.uniDone=(S.uniDone||0)+1)===1) addLog(T('İlk üniversiten teslim edildi: artık bir inşaat teknolojileri araştırma enstitüsü kurabilirsin.','Your first university is delivered: you can now found a construction technologies research institute.'),'good'); const dI=addIti(3+up('pr')); gainXp(Math.round(Math.max(60*(1+Math.log2(Math.max(1,p.total/INFRA[p.type].base))),TENDER_XP*lvlNeed(firmLv())*brandXp())));
   if(p.model==='hak'){
     tenderBill(p); p.status='done'; S.rep++; const prof=p.income-p.spent; S.profit+=prof; emit('finalize',{prof});
     if(S.stageId===p.id) S.stageId=null;
@@ -2036,6 +2053,84 @@ function tendersHTML(){
       <div class="row"><button class="btn" data-a="tender" data-id="${t.id}">${t.chat.length?T('Masaya dön','Back to the table'):T('İhaleye gir','Enter tender')}</button></div></article>`; }).join('');
 }
 
+/* ===== Construction Technologies Research Institute (after the first university) =====
+   Delivering the first university campus tender lets the firm found an institute next to it (a one-off price:
+   INST_FOUND seconds of housing's cautious profit). The institute researches one technology at a time, in any order;
+   each takes its weeks (1 s = 1 week, Speed ×2 ad applies, half speed while away) and costs INST_K of housing's
+   profit over that time, fixed when it starts. Each next one takes INST_G times longer (~3 min up to ~19 min, about
+   1 h 10 min for all eight). A finished technology unlocks a new upgrade in the upgrades tab ("Construction
+   technologies"), bought with cash like the others. Those upgrades start priced at INST_UPC seconds of housing profit
+   (fixed when unlocked, so they don't all max out at once late game), grow ×2.6 per level and have low ceilings
+   (5–25 %) because PR #23 slowed progression down: they add to the mega/research bonuses through megaMul. */
+const INST_FOUND=300, INST_S0=180, INST_G=1.3, INST_K=0.5, INST_UPC=30;
+const INST=[
+  {id:'scc',name:T('Kendiliğinden yerleşen beton','Self-compacting concrete'),what:T('Vibratörsüz dökülen, daha az fire veren beton.','Concrete that flows into place without vibrators and wastes less.'),up:'i_beton'},
+  {id:'prefab',name:T('Prefabrik modüller','Prefabricated modules'),what:T('Banyolar ve cepheler fabrikada hazırlanır, şantiyede takılır.','Bathrooms and façades are made in a factory and bolted on site.'),up:'i_prefab'},
+  {id:'bim',name:T('BIM ve dijital ikiz','BIM & digital twin'),what:T('Devlet işleri modelde kusursuz planlanır.','Public works are planned flawlessly in the model first.'),up:'i_bim'},
+  {id:'pasif',name:T('Pasif ev yalıtımı','Passive-house insulation'),what:T('Isınma faturası düşer, kiracılar daha çok öder.','Heating bills drop and tenants pay more.'),up:'i_yal'},
+  {id:'akilli',name:T('Akıllı ev sistemleri','Smart home systems'),what:T('Kilitten kombiye her şey telefondan.','Everything from locks to heating on the phone.'),up:'i_akilli'},
+  {id:'sismik',name:T('Deprem izolatörleri','Seismic isolators'),what:T('Sertifikalı güvenlik, maketten alan alıcıya güven verir.','Certified safety reassures off-plan buyers.'),up:'i_deprem'},
+  {id:'drone',name:T('Drone ile şantiye takibi','Drone site monitoring'),what:T('Sen yokken de şantiye gözetim altında.','The site stays watched while you are away.'),up:'i_drone'},
+  {id:'baski',name:T('3B beton baskı','3D concrete printing'),what:T('Duvarlar katman katman basılır.','Walls are printed layer by layer.'),up:'i_3d'}
+];
+const instOpen=()=>(S.uniDone||0)>=1;
+const instS=()=>S.inst||null;
+const instHas=id=>!!(S&&S.inst&&S.inst.got&&S.inst.got.includes(id));
+const instSecs=()=>Math.round(INST_S0*Math.pow(INST_G,(S.inst?S.inst.got.length:0)));
+const instFoundCost=()=>Math.round(INST_FOUND*megaRate()*100)/100;
+const instResCost=()=>Math.round(INST_K*megaRate()*instSecs()*100)/100;
+/* The new upgrades' multipliers, folded into megaMul(k): k ↦ ±level effect. */
+function instF(k){ if(!S||!S.up||!S.inst) return 1; let f=1;
+  for(const u of UPG) if(u.mk===k&&S.up[u.id]) f*=1+u.sg*u.eff(S.up[u.id]); return f; }
+/* An unlocked upgrade's first price, fixed the moment its research finishes. */
+const instC0=id=>Math.max(1,(S&&S.inst&&S.inst.c0&&S.inst.c0[id])||1e9);
+function instFound(ev){
+  if(!instOpen()||S.inst) return; const c=instFoundCost();
+  if(S.cash+1e-9<c){ popAt(ev,T('Nakit yetmiyor','Not enough cash'),true); return; }
+  S.cash-=c; S.inst={cur:null,wk:0,need:0,got:[],c0:{}};
+  addLog(T('İnşaat Teknolojileri Araştırma Enstitüsü kuruldu. İlk araştırmayı seç.','The Construction Technologies Research Institute is founded. Pick its first research.'),'good');
+  save(); render();
+}
+function instStart(id,ev){
+  const s=instS(); if(!s||s.cur||s.got.includes(id)||!INST.some(x=>x.id===id)) return;
+  const c=instResCost(); if(S.cash+1e-9<c){ popAt(ev,T('Nakit yetmiyor','Not enough cash'),true); return; }
+  S.cash-=c; s.cur=id; s.wk=0; s.need=instSecs();
+  addLog(T(`Enstitü: "${INST.find(x=>x.id===id).name}" araştırması başladı.`,`Institute: "${INST.find(x=>x.id===id).name}" research has started.`),'good');
+  save(); render();
+}
+function instStep(){
+  const s=S.inst; if(!s||!s.cur) return;
+  s.wk+=boostMul('speed'); if(s.wk<s.need) return;
+  const d=INST.find(x=>x.id===s.cur), u=UPG.find(x=>x.id===d.up);
+  s.got.push(s.cur); s.c0[d.up]=Math.max(1,Math.round(INST_UPC*megaRate()*2)/2); s.cur=null; s.wk=0; s.need=0;
+  if(S.up[d.up]==null) S.up[d.up]=0;
+  addLog(T(`Enstitü: ${d.name} tamamlandı. Geliştirmeler sekmesinde yeni: ${u.name}.`,`Institute: ${d.name} complete. New in the upgrades tab: ${u.name}.`),'good');
+}
+function instHTML(){
+  if(firmLv()<TENDER_LV) return '';
+  const name=T('İnşaat Teknolojileri Araştırma Enstitüsü','Construction Technologies Research Institute');
+  if(!instOpen()) return `<div class="locked"><b>${name}</b><span>${T('İlk üniversite kampüsü ihalesini teslim edince kurulabilir. Araştırmalar Geliştirmeler sekmesinde yeni geliştirmeler açar.','Can be founded once you deliver your first university campus tender. Its research unlocks new upgrades in the upgrades tab.')}</span></div>`;
+  const s=instS();
+  if(!s){ const c=instFoundCost(), short=S.cash<c;
+    return `<article class="card res inst"><div class="meta"><span>${T('Üniversite ile ortak','With the university')}</span><span>${T('Yeni','New')}</span></div>
+      <h3>${name}</h3>
+      <p class="note">${T('Teslim ettiğin üniversitenin yanında bir enstitü kur. Beton, prefabrik, BIM, yalıtım gibi teknolojileri araştırır; biten her araştırma Geliştirmeler sekmesine yeni bir geliştirme ekler.','Found an institute next to the university you delivered. It researches concrete, prefab, BIM, insulation and more; every finished research adds a new upgrade to the upgrades tab.')}</p>
+      <div class="row"><button class="btn wide" data-a="ifound" ${short?'disabled':''}>${T('Enstitüyü kur','Found the institute')} · ${fmt(c)}</button></div>
+      ${short?`<div class="bar" aria-hidden="true"><div style="width:${Math.min(100,S.cash/c*100).toFixed(1)}%"></div></div>`:''}
+    </article>`; }
+  const c=instResCost(), secs=instSecs(), cur=s.cur&&INST.find(x=>x.id===s.cur), left=cur?Math.ceil((s.need-s.wk)/boostMul('speed')):0;
+  return `<article class="card res inst"><div class="meta"><span>${T('Araştırma enstitüsü','Research institute')}</span><span>${T('İnşaat teknolojileri','Construction technologies')}</span><span>${s.got.length}/${INST.length}</span></div>
+    <h3>${name}</h3>
+    ${cur?`<div class="bar thick" role="progressbar" aria-valuenow="${Math.floor(s.wk/s.need*100)}" aria-valuemax="100"><div style="width:${(s.wk/s.need*100).toFixed(1)}%"></div></div>
+      <p class="note">${T(`"${esc(cur.name)}" araştırılıyor · ~${fmtDur(left)} kaldı.`,`Researching "${esc(cur.name)}" · ~${fmtDur(left)} left.`)} ${boostMul('speed')>1?T('Hız ×2 açık.','Speed ×2 is on.'):T('Hız ×2 reklamı bunu da hızlandırır.','The Speed ×2 ad speeds this up too.')}</p>`
+      :s.got.length<INST.length?`<p class="note">${T(`Sıradaki araştırma ~${fmtDur(secs)} sürer ve ${fmt(c)} tutar (başlarken ödenir). Her biri bir sonrakini uzatır; sırayı sen seç.`,`The next research takes ~${fmtDur(secs)} and costs ${fmt(c)} (paid when it starts). Each one makes the next longer; pick the order.`)}</p>`
+      :`<p class="note">${T('Tüm teknolojiler araştırıldı. Geliştirmelerini Geliştirmeler sekmesinden alabilirsin.','Every technology is researched. Buy their upgrades in the upgrades tab.')}</p>`}
+    <ul class="techs">${INST.map(x=>{ const own=s.got.includes(x.id), now=s.cur===x.id, u=UPG.find(y=>y.id===x.up);
+      return `<li class="${own?'own':''}"><div><b>${esc(x.name)}</b><span>${esc(x.what)}</span><em class="${own?'pos':''}">${T('Açar','Unlocks')}: ${esc(u.name)} · ${esc(u.what)}</em></div>
+        ${own?`<span class="chip sell">✓</span>`:now?`<span class="chip">${T('Sürüyor','Running')}</span>`:`<button class="btn" data-a="istart" data-id="${x.id}" ${s.cur||S.cash<c?'disabled':''}>${T('Araştır','Research')}</button>`}</li>`; }).join('')}</ul>
+  </article>`;
+}
+
 /* ===== Mega projects (after government tenders) =====
    A long goal next to the everyday loop: firm level MEGA_LV and MEGA_T delivered tenders open a chain of giant works.
    Each runs on its own lane (housing and tenders keep going), in stages: pay a stage up front, then it takes its
@@ -2070,7 +2165,7 @@ function megaMul(k){
     for(let i=0;i<n;i++) add(megaDef(i).b);
     for(const id of got) add(resDef(id).b);
     for(let i=0;i<pl;i++) add(planetDef(i).b); }
-  return MM[k]||1;
+  return (MM[k]||1)*instF(k);
 }
 /* ===== Research centre: space technologies =====
    Opens with the mega projects. Research points (RP) come in every week: RES_RATE, ×RES_MEGA while a mega stage is
@@ -2414,6 +2509,7 @@ function render(){
       :T(`${fmtDur(S.away.secs)} boyunca kiracılar ödedi:`,`Tenants paid over ${fmtDur(S.away.secs)}:`)} <strong class="num">${fmt(S.away.amt)}</strong>${S.away.capH?T(` (kapalıyken en fazla ${S.away.capH} saat kazanılır; Gece bekçisi geliştirmesi uzatır)`,` (at most ${S.away.capH} ${S.away.capH===1?'hour':'hours'} earned while away; the Night watchman upgrade extends it)`):S.away.capped?T(' (en fazla 7 günlük kira birikir)',' (rent piles up for 7 days max)'):''}</span></div><button class="btn" data-a="awayok">${T('Kasaya aldım','Bank it')}</button></div>`:'';
   out['#tenders']=tendersHTML(); $('#tWrap').classList.toggle('late',firmLv()<TENDER_LV); document.body.classList.toggle('vet',firmLv()>=3); $('#tCount').textContent=firmLv()>=TENDER_LV&&(S.tenders||[]).length?(S.tenders.length+T(' İHALE',S.tenders.length===1?' TENDER':' TENDERS')):'';
 
+  $('#iWrap').hidden=firmLv()<TENDER_LV; out['#inst']=instHTML(); $('#iCount').textContent=S.inst?`${S.inst.got.length}/${INST.length}`:'';
   $('#mWrap').hidden=firmLv()<TENDER_LV; out['#mega']=megaHTML()+(megaOpen()?`<p class="note">${T('Araştırma merkezi Geliştirmeler sekmesinde.','The research centre is in the Upgrades tab.')} <button class="link" data-a="tab" data-c="up">${T('Ar-Ge\'ye git','Go to R&D')}</button></p>`:''); $('#resWrap').hidden=!megaOpen(); out['#research']=resHTML(); $('#mCount').textContent=S.mega&&S.mega.n?T(`${S.mega.n} TAMAMLANDI`,`${S.mega.n} COMPLETE`):'';
   $('#sWrap').hidden=!megaOpen(); out['#space']=spaceHTML(); $('#sCount').textContent=spaceDone()?T(`${spaceDone()} GEZEGEN`,`${spaceDone()} ${spaceDone()===1?'PLANET':'PLANETS'}`):'';
 
@@ -2923,7 +3019,7 @@ function step(){
     }
   }
   S.projects=S.projects.filter(p=>p.status!=='done');
-  megaStep(); spaceStep(); resStep(); incStep();
+  megaStep(); spaceStep(); resStep(); instStep(); incStep();
   refill();
   if(S.week>=WEEKS){ S.week=0; S.month++; emit('month'); monthly(); }
   serviceDebt();
@@ -3095,6 +3191,8 @@ document.addEventListener('click',e=>{
     case 'tagree': tAgree(); break;
     case 'tsign': tSign(); break;
     case 'mfund': megaFund(e); break;
+    case 'ifound': instFound(e); break;
+    case 'istart': instStart(id,e); break;
     case 'research': research(id,e); break;
     case 'sfund': spaceFund(e); break;
     case 'ship': buyShip(e); break;
@@ -3155,6 +3253,7 @@ function start(data){
   if(firmLv()>=TENDER_LV&&!(S.tenders||[]).length) refillTenders();
   /* Saves from before mega projects never counted delivered tenders: count the ones still operating, and let firms
      already past the mega level in so nobody has to redo tenders they already built. */
+  if(S.uniDone==null) S.uniDone=S.projects.filter(p=>p.kind==='tender'&&p.type==='univ'&&(p.status==='operate'||p.prog>=p.months)).length;
   if(S.tDone==null) S.tDone=firmLv()>=MEGA_LV?MEGA_T:S.projects.filter(p=>p.kind==='tender'&&p.status==='operate').length;
   UPG.forEach(u=>{ if(S.up[u.id]==null) S.up[u.id]=0; });
   if(!S.mat) S.mat={c:C0,s:S0,ch:[C0],sh:[S0]};
