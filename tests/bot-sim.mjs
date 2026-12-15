@@ -26,16 +26,23 @@ const out = await page.evaluate(async (hours) => {
       // crews and upgrades: cheapest first, keep 75 % of cash
       for (let k = 0; k < 4; k++) {
         const opts = [...CREWS.map(c => ({ c: crewCost(c), f: () => { S.cash -= crewCost(c); S.crew[c.id] = crewN(c.id) + 1; } })),
-          ...UPG.filter(u => !upMax(u)).map(u => ({ c: upCost(u, up(u.id)), f: () => { S.cash -= upCost(u, up(u.id)); S.up[u.id] = up(u.id) + 1; } }))];
+          ...UPG.filter(u => upgOn(u) && !upMax(u)).map(u => ({ c: upCost(u, up(u.id)), f: () => { S.cash -= upCost(u, up(u.id)); S.up[u.id] = up(u.id) + 1; } }))];
         opts.sort((a, b) => a.c - b.c); if (opts[0].c <= S.cash * 0.25) opts[0].f(); else break;
       }
       // tenders: when the site is free, take every other one at the commission's best margin
       if (!busy() && firmLv() >= TENDER_LV && (S.tenders || []).length && (alt++ % 2 === 0)) {
         const tn = S.tenders[0]; openTender(tn.id); tn.model = 'hak'; tn.deal = { rate: tn.maxHak }; tSign(); TN = null;
       }
+      if (typeof instOpen === 'function' && instOpen()) {
+        mark('1st university', t);
+        if (!S.inst && instFoundCost() <= S.cash * 0.5) instFound(null);
+        if (S.inst) { mark('institute founded', t); const nx = INST.find(x => !S.inst.got.includes(x.id));
+          if (nx && !S.inst.cur && instResCost() <= S.cash * 0.5) instStart(nx.id, null);
+          if (S.inst.got.length >= INST.length) mark('institute all researched', t); }
+      }
       if (typeof megaOpen === 'function' && megaOpen()) {
         mark('mega open', t); const m = megaOffer(); if (!m.on && m.cost != null && S.cash >= m.cost) megaFund(null);
-        if (S.mega.n >= 1) mark('1st mega done', t); if (S.mega.n >= 8) mark('spaceport done', t);
+        if (S.mega.n >= 1) mark('1st mega done', t); if (S.mega.n >= 8) mark('last mega (space research centre) done', t);
         const r = resS(); const ids = [...RES.map(x => x.id), resNextDeep()];
         const id = ids.find(x => !r.got.includes(x) && (RES.some(y => y.id === x) || r.got.length >= RES.length)); if (id && r.rp >= resCost()) research(id, null);
       }
