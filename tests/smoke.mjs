@@ -305,7 +305,7 @@ for (const lang of ['tr', 'en']) {
     S.cash += S.mega.cost; megaFund(null); const rp1 = S.res.rp; step(); const busyRate = S.res.rp - rp1;
     S.res.rp = resCost(); const sp0 = m2ps(); render();
     document.querySelector('[data-a="research"][data-id="robot"]').click();
-    const research = busyRate === RES_MEGA * idle && S.res.got.includes('robot') && S.res.rp < 1 && Math.abs(m2ps() / sp0 - 1.1) < 1e-6 && !!document.querySelector('#mega .techs li.own');
+    const research = busyRate === RES_MEGA * idle && S.res.got.includes('robot') && S.res.rp < 1 && Math.abs(m2ps() / sp0 - 1.1) < 1e-6 && !!document.querySelector('#research .techs li.own');
     // an old save at level 30 without tDone/mega
     const old = JSON.parse(JSON.stringify(S)); delete old.tDone; delete old.mega; old.lv = 30;
     return { old: JSON.stringify(old), locked, paid, parallel, finished, bonus, chip, research, log: S.log.slice(0, 3).map(x => x.t || x).join(' | ') };
@@ -427,6 +427,36 @@ for (const lang of ['tr', 'en']) {
   const ok = !errors.length && !r.eNote.length && !r.cut.length && r.overflow <= 0 && !wrong.length;
   console.log(`[money ${lang}] ${Object.values(s).join(' · ')}; e-notation up to 1e305 mn: ${r.eNote.join(' ') || 'none'}, longest ${r.wide} chars, cut HUD values: ${r.cut.join(' | ') || 'none'}, sideways overflow=${r.overflow}`);
   if (!ok) { console.error(`[money ${lang}] money tier check failed` + (wrong.length ? '\n  ' + wrong.join('\n  ') : '') + (errors.length ? '\n  ' + errors.join('\n  ') : '') + '\n  HUD: ' + r.hud); failed = true; }
+  await ctx.close();
+}
+// Upgrades after tenders: housing-only upgrades leave the list at TENDER_LV (and can't be bought), come back below it,
+// the letting agency stays while rent comes in, and the research centre sits in the Upgrades tab.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.cash = 1e12;
+    const ids = () => [...document.querySelectorAll('#upgrades [data-a="buy"]')].map(b => b.dataset.id);
+    S.lv = TENDER_LV - 1; render(); const before = ids();
+    S.lv = TENDER_LV; S.projects = S.projects.filter(p => !(p.rentN > 0)); render(); const after = ids();
+    const hidden = ['scout', 'lawyer', 'crew', 'stock', 'presale', 'rentm'].every(id => before.includes(id) && !after.includes(id));
+    const kept = ['talk', 'arch', 'supp', 'rush', 'sales', 'design', 'pr', 'watch'].every(id => after.includes(id));
+    const s0 = up('scout'); const fake = document.createElement('button'); fake.dataset.a = 'buy'; fake.dataset.id = 'scout'; document.body.appendChild(fake); fake.click(); fake.remove();
+    const noBuy = up('scout') === s0;
+    S.projects.push({ id: S.nextId++, status: 'rent', d: 'sub', q: 'std', U: 4, rentN: 4, dev: 4, sold: 0 }); render();
+    const rentKept = ids().includes('rentm');
+    S.tDone = MEGA_T; S.lv = MEGA_LV; render();
+    const res = !document.getElementById('resWrap').hidden && !!document.querySelector('#upView #research .techs') && !document.querySelector('#mega .techs');
+    return { before: before.length, after: after.length, hidden, kept, noBuy, rentKept, res };
+  });
+  const ok = r.hidden && r.kept && r.noBuy && r.rentKept && r.res && !errors.length;
+  console.log(`[upgrades] shown below/at tenders=${r.before}/${r.after}, housing-only hidden=${r.hidden}, others kept=${r.kept}, hidden not buyable=${r.noBuy}, letting agency kept with rent=${r.rentKept}, research in upgrades tab=${r.res}`);
+  if (!ok) { console.error('[upgrades] upgrades tab check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
 await browser.close();
