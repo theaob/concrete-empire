@@ -36,9 +36,9 @@ const out = await page.evaluate(async (hours) => {
       if (typeof instOpen === 'function' && instOpen()) {
         mark('1st university', t);
         if (!S.inst && instFoundCost() <= S.cash * 0.5) instFound(null);
-        if (S.inst) { mark('institute founded', t); const nx = INST.find(x => !S.inst.got.includes(x.id));
+        if (S.inst) { mark('institute founded', t); const nx = INST.find(x => !S.inst.got.includes(x.id) && (typeof instLvOk !== 'function' || instLvOk(x)));
           if (nx && !S.inst.cur && instResCost() <= S.cash * 0.5) instStart(nx.id, null);
-          if (S.inst.got.length >= INST.length) mark('institute all researched', t); }
+          if (S.inst.got.length >= INST.length) mark('institute all researched', t); for (let i = 1; i <= 8; i++) if (S.inst.got.length >= i) mark('tech ' + i, t); }
       }
       if (typeof megaOpen === 'function' && megaOpen()) {
         mark('mega open', t); const m = megaOffer(); if (!m.on && m.cost != null && S.cash >= m.cost) megaFund(null);
