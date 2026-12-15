@@ -335,7 +335,7 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 .brand-top b small{font-family:var(--f-mono);font-size:15px;color:var(--ok);display:block;margin-top:4px;letter-spacing:0;white-space:nowrap}
 #listings{grid-template-columns:minmax(0,1fr)}
 #listings .card{max-width:560px}
-#mega .card,#space .card{max-width:560px} #mega .card+.card,#space .card+.card{margin-top:14px}
+#mega .card,#space .card,#research .card{max-width:560px} #mega .card+.card,#space .card+.card{margin-top:14px} .upnote{grid-column:1/-1;margin:0}
 .bsvg.space .orbit{transform-origin:130px 78px;animation:orbit 14s linear infinite} @keyframes orbit{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.bsvg.space .orbit{animation:none}}
 .techs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
@@ -651,6 +651,10 @@ input[type=range]{width:100%;accent-color:var(--rust);height:28px}
     <p class="lede" data-en="Invest in your crew and company. Upgrades have no cap: each level costs more and its effect gets gradually smaller.">Ekibine ve şirketine yatırım yap. Geliştirmelerin sınırı yok: her seviye daha pahalı, kazandırdığı etki giderek küçülür.</p>
     <div class="upg" id="upgrades"></div>
   </section>
+  <section id="resWrap" hidden>
+    <h2 data-en="R&amp;D">Ar-Ge</h2>
+    <div id="research"></div>
+  </section>
   <section>
     <h2 data-en="Brand value">Marka değeri</h2>
     <div class="card brandc" id="brand"></div>
@@ -889,18 +893,18 @@ const nr=v=>DEC((Math.round(v*10)/10).toString());
 /* Hours the firm keeps working while the game is closed, by Night watchman level. */
 const OFF_H=[1,2,3,4,6,8,10,12,16,24];
 const UPG=[
-  {id:'talk',cat:'neg',name:T('Tatlı dilli emlakçı','Smooth-talking agent'),c0:3,g:2.8,what:T('Ev sahipleri daha düşük orana razı olur.','Owners settle for a lower share.'),eff:L=>dim(L,1,6),show:v=>T(`−${nr(v)} puan`,`−${nr(v)} pts`)},
-  {id:'scout',cat:'neg',name:T('Mahalle gözcüsü','Neighbourhood scout'),c0:2,g:2.9,what:T('1. seviye ev sahibinin mizacını, 2. seviye alt sınırını gösterir; sonraki her seviye ev sahiplerine +1 sabır kazandırır.','Lv. 1 reveals the owner\'s temper, Lv. 2 their bottom line; each level after gives owners +1 patience.'),eff:L=>L,show:v=>v<1?T('yok','none'):v<2?T('mizaç','temper'):v<3?T('mizaç, alt sınır','temper, bottom line'):T(`mizaç, alt sınır, +${v-2} sabır`,`temper, bottom line, +${v-2} patience`)},
-  {id:'lawyer',cat:'neg',name:T('Gayrimenkul avukatı','Property lawyer'),c0:3,g:2.9,what:T('Nakit ek ödeme ev sahiplerine daha cazip gelir.','Cash sweeteners tempt owners more.'),eff:L=>dim(L,.12,.8),show:v=>`+${pc(v)}`},
-  {id:'arch',cat:'build',name:T('İmar mimarı','Zoning architect'),c0:5,g:3.0,what:T('Yeni anlaşmalarda ek kat imar izni.','Extra floor permits on new deals.'),eff:L=>L<=2?L:2+dim(L-2,.4,3),show:v=>{ const f=Math.floor(v+1e-9), r=Math.round((v-f)*100); return T(`+${f} kat${r>0?` · sonraki kata %${r}`:''}`,`+${f} ${f===1?'floor':'floors'}${r>0?` · ${r}% to next`:''}`); }},
-  {id:'crew',cat:'build',name:T('Gece vardiyası','Night shift'),c0:4,g:2.9,what:T('Tüm ekiplerin m²/sn hızı artar.','All crews build more m²/s.'),eff:L=>dim(L,.06,.35),show:v=>T(`m²/sn ×${nr(1/(1-v))}`,`m²/s ×${nr(1/(1-v))}`)},
+  {id:'talk',cat:'neg',name:T('Tatlı dilli emlakçı','Smooth-talking agent'),c0:3,g:2.8,what:T('Ev sahipleri daha düşük orana razı olur; ihale komisyonu da daha cömert kâr payı verir.','Owners settle for a lower share, and the tender commission allows a fatter margin.'),eff:L=>dim(L,1,6),show:v=>T(`−${nr(v)} puan`,`−${nr(v)} pts`)},
+  {id:'scout',house:1,cat:'neg',name:T('Mahalle gözcüsü','Neighbourhood scout'),c0:2,g:2.9,what:T('1. seviye ev sahibinin mizacını, 2. seviye alt sınırını gösterir; sonraki her seviye ev sahiplerine +1 sabır kazandırır.','Lv. 1 reveals the owner\'s temper, Lv. 2 their bottom line; each level after gives owners +1 patience.'),eff:L=>L,show:v=>v<1?T('yok','none'):v<2?T('mizaç','temper'):v<3?T('mizaç, alt sınır','temper, bottom line'):T(`mizaç, alt sınır, +${v-2} sabır`,`temper, bottom line, +${v-2} patience`)},
+  {id:'lawyer',house:1,cat:'neg',name:T('Gayrimenkul avukatı','Property lawyer'),c0:3,g:2.9,what:T('Nakit ek ödeme ev sahiplerine daha cazip gelir.','Cash sweeteners tempt owners more.'),eff:L=>dim(L,.12,.8),show:v=>`+${pc(v)}`},
+  {id:'arch',cat:'build',name:T('İmar mimarı','Zoning architect'),c0:5,g:3.0,what:T('Yeni anlaşmalarda ek kat imar izni. Projeler büyüdükçe ihaleler ve mega projeler de büyür.','Extra floor permits on new deals. Bigger projects mean bigger tenders and mega projects too.'),eff:L=>L<=2?L:2+dim(L-2,.4,3),show:v=>{ const f=Math.floor(v+1e-9), r=Math.round((v-f)*100); return T(`+${f} kat${r>0?` · sonraki kata %${r}`:''}`,`+${f} ${f===1?'floor':'floors'}${r>0?` · ${r}% to next`:''}`); }},
+  {id:'crew',house:1,cat:'build',name:T('Gece vardiyası','Night shift'),c0:4,g:2.9,what:T('Tüm ekiplerin m²/sn hızı artar.','All crews build more m²/s.'),eff:L=>dim(L,.06,.35),show:v=>T(`m²/sn ×${nr(1/(1-v))}`,`m²/s ×${nr(1/(1-v))}`)},
   {id:'supp',cat:'build',name:T('Çimento sözleşmesi','Cement contract'),c0:6,g:2.9,what:T('Yeni anlaşmalarda inşaat maliyeti düşer.','Lower build cost on new deals.'),eff:L=>dim(L,.04,.2),show:v=>T(`−${pc(v)} maliyet`,`−${pc(v)} cost`)},
   {id:'rush',cat:'build',name:T('Şantiye şefi','Site foreman'),c0:3,g:3.0,what:T('Şantiyeye her dokunuş daha çok m² yaptırır.','Every tap on the site builds more m².'),eff:L=>L,show:v=>T(`dokunuş = m²/sn'nin %${8+4*v}'i`,`tap = ${8+4*v}% of m²/s`)},
-  {id:'stock',cat:'build',name:T('Malzeme deposu','Material depot'),c0:5,g:2.9,what:T('Çimento ve demir fiyat dalgalanmalarının maliyete etkisi azalır.','Cement and rebar price swings hit costs less.'),eff:L=>dim(L,.2,.9),show:v=>T(`etki −${pc(v)}`,`impact −${pc(v)}`)},
+  {id:'stock',house:1,cat:'build',name:T('Malzeme deposu','Material depot'),c0:5,g:2.9,what:T('Çimento ve demir fiyat dalgalanmalarının maliyete etkisi azalır.','Cement and rebar price swings hit costs less.'),eff:L=>dim(L,.2,.9),show:v=>T(`etki −${pc(v)}`,`impact −${pc(v)}`)},
   {id:'sales',cat:'sale',name:T('Satış ofisi','Sales office'),c0:4,g:3.0,what:T('Ayda daha çok daire satılır ve fiyatlar artar.','More units sold per month, at higher prices.'),eff:L=>dim(L,.015,.15),show:(v,L)=>T(`+${pc(v)} fiyat, ayda +${L} satış`,`+${pc(v)} price, +${L} sales/mo`)},
   {id:'design',cat:'sale',name:T('İç mimarlık ofisi','Interior design studio'),c0:5,g:3.0,what:T('Tüm dairelerin satış fiyatı artar.','All units sell for more.'),eff:L=>dim(L,.02,.25),show:v=>T(`+${pc(v)} fiyat`,`+${pc(v)} price`)},
-  {id:'presale',cat:'sale',name:T('Maket ve ön satış ekibi','Model & pre-sales team'),c0:2,g:2.9,what:T('Maketten satış fiyatı piyasa fiyatına yaklaşır (başlangıç %70).','Off-plan sale price gets closer to market price (starts at 70%).'),eff:L=>dim(L,.05,.25),show:v=>T(`maketten ${pc(.7+v)}`,`off-plan ${pc(.7+v)}`)},
-  {id:'rentm',cat:'sale',name:T('Kira yönetim şirketi','Letting agency'),c0:4,g:2.9,what:T('Kira gelirleri artar.','Rent income goes up.'),eff:L=>dim(L,.06,.6),show:v=>T(`+${pc(v)} kira`,`+${pc(v)} rent`)},
+  {id:'presale',house:1,cat:'sale',name:T('Maket ve ön satış ekibi','Model & pre-sales team'),c0:2,g:2.9,what:T('Maketten satış fiyatı piyasa fiyatına yaklaşır (başlangıç %70).','Off-plan sale price gets closer to market price (starts at 70%).'),eff:L=>dim(L,.05,.25),show:v=>T(`maketten ${pc(.7+v)}`,`off-plan ${pc(.7+v)}`)},
+  {id:'rentm',house:2,cat:'sale',name:T('Kira yönetim şirketi','Letting agency'),c0:4,g:2.9,what:T('Kira gelirleri artar.','Rent income goes up.'),eff:L=>dim(L,.06,.6),show:v=>T(`+${pc(v)} kira`,`+${pc(v)} rent`)},
   {id:'pr',cat:'fin',name:T('Halkla ilişkiler','Public relations'),c0:5,g:3.0,what:T('Her anahtar tesliminde ek itibar.','Extra Reputation on every handover.'),eff:L=>L,show:v=>T(`teslimde +${v} itibar`,`+${v} Reputation on handover`)},
   {id:'watch',cat:'fin',max:OFF_H.length-1,name:T('Gece bekçisi','Night watchman'),c0:4,g:2.9,what:T('Oyun kapalıyken firma daha uzun süre çalışır ve kazanır.','The firm keeps working and earning for longer while the game is closed.'),eff:L=>OFF_H[Math.min(L,OFF_H.length-1)],show:v=>T(`kapalıyken ${v} saat`,`${v} ${v===1?'hour':'hours'} away`)}
   /* Construction technologies: locked until the institute researches them (u.inst), priced from when they unlock (instC0),
@@ -922,6 +926,11 @@ const up=id=>S.up[id]||0;
 /* an institute upgrade not researched yet counts as maxed: not shown, not buyable, no badge */
 const upLocked=u=>!!u.inst&&!instHas(u.inst);
 const upMax=u=>upLocked(u)||(u.max!=null&&up(u.id)>=u.max);
+/* Once government tenders open, housing is a side line: tenders pay many times more per site-second (bot sim: ~15×
+   at lv 20–25) and the crews already run 4–18× faster than any site can use. So the upgrades that only help housing
+   haggling, off-plan sales, material swings or raw crew speed leave the list (levels bought keep working, and they
+   come back after a refound drops the firm below TENDER_LV). The letting agency stays while rent comes in. */
+const upgOn=u=>!upLocked(u)&&(!u.house||firmLv()<TENDER_LV||(u.house===2&&rentRate()>0));
 const presellK=()=>Math.min(0.95,0.7+E('presale')+E('i_deprem'));
 const RANKS=[[0,T('Mahalle müteahhidi','Neighbourhood developer')],[50,T('İlçe müteahhidi','District developer')],[150,T('Şehir müteahhidi','City developer')],[500,T('Silüet kralı','Skyline king')],[1500,T('Holding baronu','Holding baron')]];
 /* Endless: past the last title, every ×3 of net worth adds a new tier. */
@@ -2501,7 +2510,7 @@ function render(){
   out['#tenders']=tendersHTML(); $('#tWrap').classList.toggle('late',firmLv()<TENDER_LV); document.body.classList.toggle('vet',firmLv()>=3); $('#tCount').textContent=firmLv()>=TENDER_LV&&(S.tenders||[]).length?(S.tenders.length+T(' İHALE',S.tenders.length===1?' TENDER':' TENDERS')):'';
 
   $('#iWrap').hidden=firmLv()<TENDER_LV; out['#inst']=instHTML(); $('#iCount').textContent=S.inst?`${S.inst.got.length}/${INST.length}`:'';
-  $('#mWrap').hidden=firmLv()<TENDER_LV; out['#mega']=megaHTML()+resHTML(); $('#mCount').textContent=S.mega&&S.mega.n?T(`${S.mega.n} TAMAMLANDI`,`${S.mega.n} COMPLETE`):'';
+  $('#mWrap').hidden=firmLv()<TENDER_LV; out['#mega']=megaHTML()+(megaOpen()?`<p class="note">${T('Araştırma merkezi Geliştirmeler sekmesinde.','The research centre is in the Upgrades tab.')} <button class="link" data-a="tab" data-c="up">${T('Ar-Ge\'ye git','Go to R&D')}</button></p>`:''); $('#resWrap').hidden=!megaOpen(); out['#research']=resHTML(); $('#mCount').textContent=S.mega&&S.mega.n?T(`${S.mega.n} TAMAMLANDI`,`${S.mega.n} COMPLETE`):'';
   $('#sWrap').hidden=!megaOpen(); out['#space']=spaceHTML(); $('#sCount').textContent=spaceDone()?T(`${spaceDone()} GEZEGEN`,`${spaceDone()} ${spaceDone()===1?'PLANET':'PLANETS'}`):'';
 
   /* listings */
@@ -2543,7 +2552,7 @@ function render(){
   out['#projects']=others.length?others.map(projRow).join(''):`<div class="empty">${T('Henüz teslim edilen bina yok.','No buildings handed over yet.')}</div>`;
 
   /* upgrades */
-  out['#upgrades']=UPG_CATS.filter(([cat])=>UPG.some(u=>u.cat===cat&&!upLocked(u))).map(([cat,label])=>`<h3 class="upcat">${label}</h3>`+UPG.filter(u=>u.cat===cat&&!upLocked(u)).map(u=>{
+  out['#upgrades']=(firmLv()>=TENDER_LV?`<p class="note upnote">${T('Devlet ihaleleri açıldı: yalnızca konut işine yarayan geliştirmeler listeden kalktı. Fiyat, satış ve maliyet geliştirmeleri ihale bedellerini de büyütür, çünkü devlet konutun kazandırdığına göre öder.','Government tenders are open, so upgrades that only help housing have left the list. Price, sales and cost upgrades still grow tender contracts, because the state pays in line with what housing earns.')}</p>`:'')+UPG_CATS.map(([cat,label])=>[label,UPG.filter(u=>u.cat===cat&&upgOn(u))]).filter(([,l])=>l.length).map(([label,list])=>`<h3 class="upcat">${label}</h3>`+list.map(u=>{
     const lvl=up(u.id), c=upCost(u,lvl);
     return `<div class="uitem"><h4>${u.name}<span class="lv">${T('Sv.','Lv.')} ${lvl}</span></h4>
       <p>${u.what}</p>
@@ -2554,7 +2563,7 @@ function render(){
   out['#foot']=`<span>${T('Bu şirketin toplam kârı','Total profit this firm')}: <b class="num">${fmt(S.profit)}</b></span>${S.debt>0.05?`·<span>${T('Banka borcu','Bank debt')}: <b class="num">${fmt(S.debt)}</b></span><button class="link" data-a="paydebt">${T('Kasadan öde','Pay from cash')}</button>`:''}`;
   if(D){ out['#daily']=dailyHTML(); const rdy=D.list.filter(c=>c.done&&!c.claimed).length+(D.full&&!D.bonusClaimed?1:0);
     $('#dayBadge').hidden=!rdy; $('#dayBadge').textContent=rdy; }
-  const canBuy=UPG.filter(u=>!upMax(u)&&S.cash>=upCost(u,up(u.id))).length;
+  const canBuy=UPG.filter(u=>upgOn(u)&&!upMax(u)&&S.cash>=upCost(u,up(u.id))).length+(megaOpen()&&resS().rp>=resCost()?1:0);
   $('#upBadge').hidden=!canBuy; $('#upBadge').textContent=canBuy;
   /* crews store: show what you own plus the next two to unlock */
   const top=CREWS.reduce((a,c,i)=>crewN(c.id)>0?i:a,-1);
@@ -3194,7 +3203,7 @@ document.addEventListener('click',e=>{
     case 'skip': skipPlot(+id); break;
     case 'sign': sign(); break;
     case 'buy':{ const u=UPG.find(x=>x.id===id), lvl=up(id), c=upCost(u,lvl);
-      if(!upMax(u)&&S.cash>=c){S.cash-=c;S.up[id]=lvl+1;emit('upgrade');addLog(T(`Alındı: ${u.name} (seviye ${S.up[id]}).`,`Bought: ${u.name} (level ${S.up[id]}).`),'good');if(false)refill();save();render();} break; }
+      if(upgOn(u)&&!upMax(u)&&S.cash>=c){S.cash-=c;S.up[id]=lvl+1;emit('upgrade');addLog(T(`Alındı: ${u.name} (seviye ${S.up[id]}).`,`Bought: ${u.name} (level ${S.up[id]}).`),'good');if(false)refill();save();render();} break; }
     case 'rush': if(!e.detail) rush(+id,e); break; /* pointer taps are handled by the pointer handler below */
     case 'dec': decide(+id,b.dataset.c,e); break;
     case 'qual': if(N){ N.q=b.dataset.c; N.sure2=false; renderNeg(); } break;
