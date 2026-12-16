@@ -381,7 +381,6 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 .btn.danger{background:var(--bad,#c0392b);border-color:var(--bad,#c0392b);color:#fff}
 .btn.ghostb{background:transparent;color:var(--ink);border-color:var(--line)}
 .noanim *,.noanim *::before,.noanim *::after{animation:none!important;transition:none!important}
-.mstat .ar{font-size:9px;margin-left:2px;color:inherit}
 .tab .gear{display:none}.tab .sh{display:none}.boost .bh em{display:none}
 @media (max-width:350px){.tab .lg{display:none}.tab .sh{display:inline}}
 
@@ -2690,7 +2689,6 @@ function render(){
     <div class="stat" title="${T(`Teslim edilen her daire firmaya deneyim kazandırır. Sonraki seviyeye ${lvlNeed(firmLv())-Math.floor(S.xp||0)} daire kaldı.`,`Every unit handed over earns the firm XP. ${lvlNeed(firmLv())-Math.floor(S.xp||0)} more units to the next level.`)}"><b>${T('Firma','Firm')}</b><span>${T('Sv.','Lv.')} ${firmLv()} <small class="xp">${T(`%${Math.floor((S.xp||0)/lvlNeed(firmLv())*100)}`,`${Math.floor((S.xp||0)/lvlNeed(firmLv())*100)}%`)}</small></span></div>
     ${brand()?`<div class="stat" title="${T(`Her marka puanı inşaat hızını %${BR_SPD*100}, tüm gelirleri %${BR_INC*100}, firma deneyimini %${BR_XP*100} artırır.`,`Each brand point adds ${BR_SPD*100}% build speed, ${BR_INC*100}% to all income and ${BR_XP*100}% firm experience.`)}"><b>${T('Marka','Brand')}</b><span>${brand()}</span></div>`:''}
     <div class="stat" title="${LANG==='en'?`Owners ask ${itiPts()>=0?DEC(String(itiPts()))+' pts less':DEC(String(-itiPts()))+' pts more'} when haggling${itiPat()>0?', patience +'+itiPat():itiPat()<0?', patience '+itiPat():''}. Sale prices ${((itiMul()-1)*100>=0?'+':'−')}${Math.abs(Math.round((itiMul()-1)*100))}%.`:`Pazarlıkta ev sahipleri ${itiPts()>=0?DEC(String(itiPts()))+' puan daha az':DEC(String(-itiPts()))+' puan daha fazla'} ister${itiPat()>0?', sabırları +'+itiPat():itiPat()<0?', sabırları '+itiPat():''}. Satış fiyatları ${((itiMul()-1)*100>=0?'+':'−')}%${Math.abs(Math.round((itiMul()-1)*100))}.`}"><b>${T('İtibar','Reputation')}</b><span class="${iti()>=50?'up':'down'}">${Math.floor(iti())}</span></div>
-    ${matStat(T('Çimento','Cement'),'c','ch')}${matStat(T('Demir','Rebar'),'s','sh')}
     ${S.debt>0.05?`<div class="stat"><b>${T('Borç','Debt')}</b><span class="down">${fmt(S.debt)}</span></div>`:''}`;
 
   /* stage */
@@ -3102,13 +3100,6 @@ function importCode(code){
   start({S:d.S,D:d.D||null,P:d.P||{brand:0,all:0,m2All:0,resets:0}});
   if(!D){ D=loadDaily(); dailyRollover(); }
   save(); saveDaily(); return true;
-}
-/* Tiny HUD price chips: price per ton and this month's move; rising prices read as bad. */
-function matStat(name,k,hk){
-  const mt=S.mat||{c:C0,s:S0,ch:[C0],sh:[S0]}, cur=mt[k], h=mt[hk]||[cur], prev=h.length>1?h[h.length-2]:cur, ch=(cur/prev-1)*100;
-  const dir=ch>0.05?'down':ch<-0.05?'up':'', ar=ch>0.05?'▲':ch<-0.05?'▼':'';
-  const eff=(matF()-1)*100;
-  return `<div class="stat mstat" title="${name}: ${T('₺','$')}${NUM(cur)}/ton, ${T('bu ay','this month')} ${ch>=0?'+':'−'}${T(`%${DEC(Math.abs(ch).toFixed(1))}`,`${Math.abs(ch).toFixed(1)}%`)}. ${T('Malzemenin inşaat maliyetine toplam etkisi','Total effect of materials on build cost')} ${eff>=0?'+':'−'}${T(`%${DEC(Math.abs(eff).toFixed(1))}`,`${Math.abs(eff).toFixed(1)}%`)}."><b>${name}</b><span class="${dir}">${T('₺','$')}${DEC((cur/1000).toFixed(1))}${T('b','k')}<small class="ar">${ar}</small></span></div>`;
 }
 function policyHTML(){ return `<div class="policy" role="radiogroup" aria-label="${T('Teslimde dairelere ne olsun','What to do with units on handover')}"><span>${T('Teslimde','On handover')}</span>${POLICIES.map(([k,t])=>`<button role="radio" aria-checked="${policy()===k}" class="${policy()===k?'on':''}" data-a="policy" data-c="${k}">${t}</button>`).join('')}</div>`; }
 function autoOutcome(){ for(const p of S.projects.slice()) if(p.status==='decide'&&p.kind!=='tender') applyOutcome(p,policy()); S.projects=S.projects.filter(x=>x.status!=='done'); }
