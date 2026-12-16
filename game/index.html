@@ -379,9 +379,8 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 .smsg{margin:0;font-size:13px;color:var(--muted);min-height:1em}
 .smsg.bad{color:var(--bad,#c0392b)}
 .btn.danger{background:var(--bad,#c0392b);border-color:var(--bad,#c0392b);color:#fff}
-.noticker .ticker{display:none}
 .btn.ghostb{background:transparent;color:var(--ink);border-color:var(--line)}
-.noanim *:not(.tk-track),.noanim *:not(.tk-track)::before,.noanim *:not(.tk-track)::after{animation:none!important;transition:none!important}
+.noanim *,.noanim *::before,.noanim *::after{animation:none!important;transition:none!important}
 .mstat .ar{font-size:9px;margin-left:2px;color:inherit}
 .tab .gear{display:none}.tab .sh{display:none}.boost .bh em{display:none}
 @media (max-width:350px){.tab .lg{display:none}.tab .sh{display:inline}}
@@ -523,19 +522,6 @@ input[type=range]{width:100%;accent-color:var(--rust);height:28px}
   .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 10px;flex:1 1 100%}
   .stat{flex-direction:column;align-items:flex-start;gap:0;min-width:0;line-height:1.25}
   .stat b,.stat span{max-width:100%;overflow:hidden;text-overflow:ellipsis}.stat small{font-size:10px}}
-.ticker{display:flex;align-items:stretch;height:24px;background:var(--hud-bg);color:var(--hud-fg);border-top:1px solid #33383c;font-size:12.5px;overflow:hidden}
-.tk-label{flex:none;display:flex;align-items:center;padding:0 12px 0 max(16px,env(safe-area-inset-left,0px));background:var(--hiviz);color:var(--on-hiviz);font-family:var(--f-display);font-weight:800;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase}
-.tk-view{flex:1;min-width:0;overflow:hidden;display:flex;align-items:center;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 24px),transparent)}
-.tk-track{display:flex;flex:none;white-space:nowrap;will-change:transform}
-.tk-run{display:inline-flex;flex:none;min-width:100%;align-items:center;gap:0;padding-left:14px}
-.tk-i{display:inline-flex;align-items:center;gap:8px}
-.tk-i::after{content:"";width:6px;height:6px;margin:0 22px;background:#5a6064;transform:rotate(45deg)}
-.tk-i.good b{color:var(--hiviz)} .tk-i.badt b{color:#f0897d}
-.tk-i b{font-family:var(--f-mono);font-weight:500;font-size:11px;letter-spacing:.08em}
-.tk-i.fresh{animation:fresh 1.6s ease-out}
-.ticker:hover .tk-track{animation-play-state:paused}
-@keyframes tk{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-@keyframes fresh{from{color:var(--hiviz)}to{color:inherit}}
 /* Touch: every control is at least a thumb wide and tall. */
 @media (pointer:coarse),(max-width:640px){
   .btn,.boost .btn,.card .row .btn,.ch-r .btn,.crew .btn,.uitem .btn,.prow-d .row .btn,.auto button{min-height:44px}
@@ -594,7 +580,7 @@ body{font-size:15px}
 h2{font-weight:800;font-size:24px;text-transform:none;letter-spacing:0}
 h2 .num{font-size:12px;font-weight:700;letter-spacing:.02em}
 .card h3,.decide-h b,.boost .bh b,.fbonus b,.adbody b{text-transform:none;letter-spacing:0;font-weight:800}
-.meta,.chip,.stat b,.tk-label,.appver,.adtag,.say small,.stage-pct small{letter-spacing:.03em}
+.meta,.chip,.stat b,.appver,.adtag,.say small,.stage-pct small{letter-spacing:.03em}
 .meta,.stat b,.appver,.say small{text-transform:none}
 .num{font-weight:600}
 .card,.stage,.plist,.boost,.opt,.decide,.empty,.note,.fbonus,.adbox,.skplan{border-radius:18px}
@@ -630,19 +616,18 @@ h2 .num{font-size:12px;font-weight:700;letter-spacing:.02em}
 /* Sentence case everywhere: the old stencil look shouted in capitals. */
 body *{text-transform:none!important}
 .btn .adtag{background:var(--on-hiviz);color:var(--hiviz)}
+/* Tap feedback bubble (replaces the news ticker) */
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:70;transform:translate(-50%,16px);opacity:0;pointer-events:none;max-width:min(92vw,440px);background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;line-height:1.35;padding:10px 16px;border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.25);transition:opacity .2s,transform .2s;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:640px){.toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
 /* HUD: sky band with white pills */
-.hud{background:var(--hud-bg);color:var(--hud-fg)}
+.hud{background:var(--hud-bg);color:var(--hud-fg);padding-bottom:6px}
 .tape{display:none}
 .stat{background:var(--panel);color:var(--ink);border-radius:14px;padding:4px 10px;box-shadow:0 2px 0 var(--pill-sh)}
 .stat b{color:var(--muted);font-size:10.5px;font-weight:700}
 .stat span{font-family:var(--f-mono);font-weight:700;font-size:14.5px}
 .hud .up{color:var(--ok)} .hud .down{color:var(--bad)}
 .rankbar .track{background:var(--chip)}
-.ticker{background:transparent;color:var(--hud-fg);border-top:0;height:30px;padding:0 max(12px,env(safe-area-inset-right,0px)) 6px max(12px,env(safe-area-inset-left,0px))}
-.tk-label{border-radius:999px 0 0 999px;padding:0 10px 0 12px;font-weight:800;text-transform:none;letter-spacing:0;font-size:12px}
-.tk-view{background:var(--panel);border-radius:0 999px 999px 0;color:var(--ink)}
-.tk-i::after{background:var(--ghost)}
-.tk-i.good b{color:var(--ok)} .tk-i.badt b{color:var(--bad)}
 .tabs{background:var(--panel);border-radius:14px;padding:3px;box-shadow:0 2px 0 var(--pill-sh)}
 .tab{font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);border-radius:11px}
 .tab:hover:not([aria-selected="true"]){color:var(--ink)}
@@ -671,7 +656,6 @@ body *{text-transform:none!important}
     </nav>
     <div class="stats" id="stats"></div>
   </div>
-  <div class="ticker" aria-live="polite" aria-atomic="false"><span class="tk-label" data-en="News">Haber</span><div class="tk-view"><div class="tk-track" id="tk"></div></div></div>
   <div class="tape" aria-hidden="true"></div>
 </header>
 
@@ -750,8 +734,7 @@ body *{text-transform:none!important}
     <div class="card setc">
       <div class="srow"><div><b>Dil · Language</b><small>Değişince oyun yeniden yüklenir. · The game reloads when changed.</small></div><div id="setLang"></div></div>
       <div class="srow"><div data-en="&lt;b&gt;Theme&lt;/b&gt;&lt;small&gt;Auto follows your device's light or dark setting.&lt;/small&gt;"><b>Tema</b><small>Otomatik, cihazın açık veya koyu ayarını izler.</small></div><div id="setTheme"></div></div>
-      <div class="srow"><div data-en="&lt;b&gt;News ticker&lt;/b&gt;&lt;small&gt;One-line headlines scrolling across the top.&lt;/small&gt;"><b>Haber şeridi</b><small>Üstte kayan tek satırlık haberler.</small></div><div id="setTicker"></div></div>
-      <div class="srow"><div data-en="&lt;b&gt;Animations&lt;/b&gt;&lt;small&gt;Crane, truck and ticker motion. Turning them off saves battery and keeps old phones smooth.&lt;/small&gt;"><b>Animasyonlar</b><small>Vinç, kamyon ve şerit hareketleri. Kapatmak eski telefonlarda pili ve akıcılığı korur.</small></div><div id="setAnim"></div></div>
+      <div class="srow"><div data-en="&lt;b&gt;Animations&lt;/b&gt;&lt;small&gt;Crane and truck motion. Turning them off saves battery and keeps old phones smooth.&lt;/small&gt;"><b>Animasyonlar</b><small>Vinç ve kamyon hareketleri. Kapatmak eski telefonlarda pili ve akıcılığı korur.</small></div><div id="setAnim"></div></div>
     </div>
   </section>
   <section>
@@ -1274,19 +1257,10 @@ function refill(){
   if(!S.listings.length&&!busy()) S.listings.push(genListing());
 }
 /* Events surface as short notices; routine ones (no tone) stay silent. */
-/* News ticker: the last few events loop in a single line under the HUD. */
 const NEWS=[]; let newsId=0;
-function addLog(t,cls){ if(!cls||SIM) return; NEWS.unshift({t,c:cls,id:++newsId}); NEWS.length=Math.min(NEWS.length,6); renderTicker(); }
-function renderTicker(){
-  const tk=$('#tk'); if(!tk) return;
-  const list=NEWS.length?NEWS:[{t:T(`${GAME_NAME}: hoş geldin. Sıradaki parselin sahibiyle pazarlığa başla.`,`Welcome to ${GAME_NAME}. Start haggling with the next plot's owner.`),c:'good',when:''}];
-  const items=list.map((n,i)=>`<span class="tk-i ${n.c}${i===0&&n.id===newsId?' fresh':''}">${esc(n.t)}</span>`).join('');
-  tk.innerHTML=`<span class="tk-run">${items}</span><span class="tk-run" aria-hidden="true">${items}</span>`;
-  const w=tk.firstChild.getBoundingClientRect().width||600;
-  tk.style.animation='none'; void tk.offsetWidth;
-  tk.style.animation=`tk ${Math.max(12,w/70).toFixed(1)}s linear infinite`;
-}
-addEventListener('resize',()=>{clearTimeout(renderTicker.r);renderTicker.r=setTimeout(renderTicker,200)});
+/* The news ticker is gone (Onur, 2026-12): events are still kept here for code that reads them, but nothing scrolls on screen.
+   Warnings that answer a tap (toast) show as a short bubble above the bottom bar instead. */
+function addLog(t,cls){ if(!cls||SIM) return; NEWS.unshift({t,c:cls,id:++newsId}); NEWS.length=Math.min(NEWS.length,6); }
 /* What the owner is asking for, in whole flats. */
 const askF=l=>Math.min(unitsOf(l),Math.ceil(l.ask/100*unitsOf(l)-1e-9));
 const resF=l=>Math.ceil(effRes(l)/100*unitsOf(l)-1e-9);
@@ -1303,7 +1277,9 @@ const beF=l=>{ const U=unitsOf(l); let lo=0, hi=clamp(Math.ceil(U*(1-unitCost(l.
   while(lo<hi){ const m=Math.ceil((lo+hi)/2); if(dealProfit(l,m,0,'std')>0) lo=m; else hi=m-1; }
   return lo; };
 function line(l,kind){return pick(LINES[l.type][kind]).replace('{n}',askF(l)).replace('{u}',unitsOf(l))}
-function toast(t){addLog(t,'badt')}
+function toast(t){ addLog(t,'badt'); if(SIM) return;
+  let el=$('#toast'); if(!el){ el=document.createElement('div'); el.id='toast'; el.className='toast'; el.setAttribute('role','status'); el.setAttribute('aria-live','polite'); document.body.appendChild(el); }
+  el.textContent=t; el.classList.add('on'); clearTimeout(toast.h); toast.h=setTimeout(()=>el.classList.remove('on'),3200); }
 
 /* Building drawing */
 function isOwner(i,U,o){return Math.floor((i+1)*o/U)>Math.floor(i*o/U)}
@@ -2764,7 +2740,6 @@ function render(){
   out['#policyBar']=sp&&sp.status==='build'&&sp.kind!=='tender'?'':policyHTML();   // while building, the same choice sits on the site card
   if(TAB==='set'){ out['#setLang']=segHTML('Dil · Language','lang',[['tr','Türkçe'],['en','English']],LANG,'lang');
     out['#setTheme']=segHTML(T('Tema','Theme'),'theme',[['auto',T('Otomatik','Auto')],['light',T('Gündüz','Day')],['dark',T('Gece','Night')]],SET.theme);
-    out['#setTicker']=segHTML(T('Haber şeridi','News ticker'),'ticker',[['on',T('Açık','On')],['off',T('Kapalı','Off')]],SET.ticker?'on':'off');
     out['#setAnim']=segHTML(T('Animasyonlar','Animations'),'anim',[['on',T('Açık','On')],['off',T('Kapalı','Off')]],SET.anim?'on':'off');
     out['#setPolicy']=segHTML(T('Teslimde','On handover'),'policy',POLICIES,policy(),'policy');
     out['#setReset']=resetHTML();
@@ -3103,11 +3078,11 @@ const POLICIES=[['sell',T('Hepsini sat','Sell all')],['half',T('Yarısını kira
 const policy=()=>S.policy||'sell';
 /* Settings live outside the save so a new game keeps them. */
 const SKEY='kk-tycoon-set-v1';
-let SET={theme:'auto',ticker:true,anim:true,notif:true,notifAsked:false};
+let SET={theme:'auto',anim:true,notif:true,notifAsked:false};
 try{ Object.assign(SET,JSON.parse(localStorage.getItem(SKEY)||'{}')); }catch(e){}
 function applySet(){ const r=document.documentElement;
   if(SET.theme==='auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme',SET.theme);
-  r.classList.toggle('noanim',!SET.anim); r.classList.toggle('noticker',!SET.ticker); }
+  r.classList.toggle('noanim',!SET.anim); }
 function saveSet(){ try{ localStorage.setItem(SKEY,JSON.stringify(SET)); }catch(e){} applySet(); }
 applySet();
 function segHTML(label,key,opts,cur,act='set'){ return `<div class="policy seg" role="radiogroup" aria-label="${label}">${opts.map(([k,t])=>`<button role="radio" aria-checked="${cur===k}" class="${cur===k?'on':''}" data-a="${act}" data-k="${key}" data-c="${k}">${t}</button>`).join('')}</div>`; }
@@ -3379,7 +3354,7 @@ document.addEventListener('click',e=>{
     case 'ostep': { const l=N&&negListing(); if(!l) break; const U=unitsOf(l); N.o=b.dataset.c==='ask'?askF(l):clamp(N.o+(+b.dataset.c),0,U); updatePreview(); break; }
     case 'policy': S.policy=b.dataset.c; save(); render(); break;
     case 'auto': S.auto=b.dataset.c==='on'; S.listings.forEach(l=>l.auto=0); save(); render(); break;
-    case 'set': { const k=b.dataset.k, c=b.dataset.c; SET[k]=k==='theme'?c:c==='on'; saveSet(); if(k==='ticker'&&SET.ticker) renderTicker(); if(k==='notif'){ if(SET.notif&&Notify.perm()==='ask'){ SET.notifAsked=true; saveSet(); try{ Notify.bridge().requestPermission(); }catch(e){} } Notify.sync(true); }
+    case 'set': { const k=b.dataset.k, c=b.dataset.c; SET[k]=k==='theme'?c:c==='on'; saveSet(); if(k==='notif'){ if(SET.notif&&Notify.perm()==='ask'){ SET.notifAsked=true; saveSet(); try{ Notify.bridge().requestPermission(); }catch(e){} } Notify.sync(true); }
       render(); break; }
     case 'notifset': try{ Notify.bridge().openSettings(); }catch(e){} break;
     case 'notifask': SET.notifAsked=true; saveSet(); try{ Notify.bridge().requestPermission(); }catch(e){} break;
@@ -3394,7 +3369,7 @@ document.addEventListener('click',e=>{
     case 'snew': if(CONF!=='new'){ CONF='new'; render(); break; } CONF=null; N=null; TN=null; $('#neg').hidden=true; S=null; newGame(); save(); OPEN.clear(); addLog(T('Yeni şirket kuruldu. Marka değerin korundu.','New company founded. Your brand value carries over.'),'good'); setTab('game'); render(); break;
     case 'swipe': if(CONF!=='wipe'){ CONF='wipe'; render(); break; } CONF=null; N=null; TN=null; $('#neg').hidden=true;
       P={brand:0,all:0,m2All:0,resets:0}; saveBrand(); try{ localStorage.removeItem(DKEY); }catch(e){} D=null; dailyRollover(); saveDaily();
-      S=null; newGame(); save(); OPEN.clear(); NEWS.length=0; renderTicker(); setTab('game'); render(); break;
+      S=null; newGame(); save(); OPEN.clear(); NEWS.length=0; setTab('game'); render(); break;
     case 'prow': { const k=+id; OPEN.has(k)?OPEN.delete(k):OPEN.add(k); render(); break; }
     case 'awayok': S.away=null; save(); render(); break;
     case 'finepay': payFine(); save(); render(); break;
@@ -3497,7 +3472,6 @@ function start(data){
   dailyRollover();
   if(!(data&&data.S)) accrueAway();
   render();
-  renderTicker();
   startClock();
   clearInterval(window.__kkDay);
   window.__kkDay=setInterval(()=>{ if(dailyRollover()) render(); else if(D) patch($('#daily'),dailyHTML()); },30000);
