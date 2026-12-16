@@ -753,6 +753,16 @@ body *{text-transform:none!important}
 .techs .btn{min-height:40px;border-radius:12px;font-size:14px}
 .techs em{font-size:11.5px}
 .techs .btn:disabled,.mbtns .btn:disabled,.tlist .btn:disabled{background:var(--chip);color:var(--muted);box-shadow:none;opacity:1}
+/* Menu tab: brand first, settings rows as plain name + control (descriptions hidden) */
+.setview .srow small:not(.keep){display:none}
+.setview .card{border:0;border-radius:18px;box-shadow:0 3px 0 var(--card-sh)}
+.setview .setc{display:flex;flex-direction:column;gap:14px}
+.setview .srow+.srow{border-top:1px solid var(--line);padding-top:12px}
+.brandc .brand-top{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.brandc .brand-top b{font-size:26px}
+.brandc .brand-top>div{background:var(--chip);border-radius:14px;padding:8px 10px}
+.brandc .brand-top span{font-family:var(--f-body);letter-spacing:0;text-transform:none;font-weight:700}
+.brandc .brand-top b{font-family:var(--f-body);font-weight:800}
 </style>
 
 <header class="hud" lang="tr">
@@ -828,14 +838,14 @@ body *{text-transform:none!important}
     <h2 data-en="R&amp;D">Ar-Ge</h2>
     <div id="research"></div>
   </section>
+</main>
+
+<main class="upview setview" lang="tr" id="setView" role="tabpanel" aria-labelledby="tab-set" hidden>
   <section>
     <h2 data-en="Brand value">Marka değeri</h2>
     <div class="card brandc" id="brand"></div>
     <div class="foot" id="foot" style="margin-top:12px"></div>
   </section>
-</main>
-
-<main class="upview setview" lang="tr" id="setView" role="tabpanel" aria-labelledby="tab-set" hidden>
   <section>
     <h2 data-en="Display">Görünüm</h2>
     <div class="card setc">
@@ -868,7 +878,6 @@ body *{text-transform:none!important}
   <section>
     <h2 data-en="Save">Kayıt</h2>
     <div class="card setc">
-      <p class="lede" style="margin:0" data-en="The game saves automatically on this device. To move it to another device or app, copy the save code, then paste and load it on the other side.">Oyun bu cihazda otomatik kaydedilir. Başka bir cihaza veya uygulamaya taşımak için kayıt kodunu kopyala, diğer tarafta yapıştırıp yükle.</p>
       <textarea id="saveBox" rows="4" spellcheck="false" autocomplete="off" aria-label="Kayıt kodu" data-en-aria-label="Save code" placeholder="Kayıt kodunu buraya yapıştır" data-en-placeholder="Paste your save code here"></textarea>
       <div class="sbtns"><button class="btn" data-a="sexport" data-en="Copy code">Kodu kopyala</button><button class="btn ghostb" data-a="simport" data-en="Load from code">Koddan yükle</button></div>
       <p class="smsg" id="saveMsg" aria-live="polite"></p>
@@ -2884,8 +2893,7 @@ function render(){
   // pending points only count after a refound, so show them (and the bonus they'd give) next to the held values
   const nxt=k=>pend?`<small title="${T('Yeniden kurunca','After refounding')}">→ ${pc(k,bt)}</small>`:'';
   out['#brand']=`<div class="brand-top"><div><span>${T('Marka puanı','Brand points')}</span><b class="num">${brand()}${pend?`<small title="${T('Bekleyen','Pending')}">+${pend}</small>`:''}</b></div><div><span>${T('İnşaat hızı','Build speed')}</span><b class="num">${pc(BR_SPD,brand())}${nxt(BR_SPD)}</b></div><div><span>${T('Tüm gelirler','All income')}</span><b class="num">${pc(BR_INC,brand())}${nxt(BR_INC)}</b></div><div><span>${T('Deneyim','Experience')}</span><b class="num">${pc(BR_XP,brand())}${nxt(BR_XP)}</b></div></div>
-    <dl class="kv"><dt>${T('Bu şirketin kazancı','This firm earned')}</dt><dd>${fmt(S.runEarned||0)}</dd><dt>${T('Tüm zamanların kazancı','All-time earnings')}</dt><dd>${fmt(P.all||0)}</dd><dt>${T('Tüm zamanların inşaatı','All-time built')}</dt><dd>${fmtM2(P.m2All||0)} m²</dd>
-      <dt>${T(`Bu şirketle ${pend+1}. marka puanına kalan`,`Left to brand point #${pend+1} with this firm`)}</dt><dd>${fmt(Math.max(0,BRAND_BASE*Math.pow(pend+1,3)-runEarned()))}</dd></dl>
+    <dl class="kv"><dt>${T('Bu şirketin kazancı','This firm earned')}</dt><dd>${fmt(S.runEarned||0)}</dd><dt>${T(`${pend+1}. puana kalan`,`To point #${pend+1}`)}</dt><dd>${fmt(Math.max(0,BRAND_BASE*Math.pow(pend+1,3)-runEarned()))}</dd></dl>
     <div class="row">${S.confirmReb?`<button class="btn" data-a="rebuild2">${T('Eminim, yeniden kur','Sure, refound')}${pend?T(` · +${pend} marka`,` · +${pend} brand`):''}</button><button class="link" data-a="rebuildx">${T('Vazgeç','Cancel')}</button>`
       :`<button class="btn${pend?'':' ghost'}" data-a="rebuild">${T('Şirketi yeniden kur','Refound the firm')}${pend?T(` · +${pend} marka puanı`,` · +${pend} brand ${pend===1?'point':'points'}`):''}</button>`}</div>
     ${pend?'':`<p class="note">${T('Henüz marka puanı yok.','No brand points yet.')}</p>`}`;
@@ -3195,9 +3203,9 @@ function segHTML(label,key,opts,cur,act='set'){ return `<div class="policy seg" 
 let CONF=null;
 function resetHTML(){
   const nb=brandPending();
-  return `<div class="srow"><div><b>${T('Yeni şirket kur','Start a new firm')}</b><small>${T(`Kasa, binalar, ekipler ve geliştirmeler sıfırlanır. Marka değerin (${brand()}) ve ayarların korunur.`,`Cash, buildings, crews and upgrades reset. Your brand value (${brand()}) and settings are kept.`)}${nb?T(` Bekleyen ${nb} marka puanı için Geliştirmeler sekmesindeki Marka değeri bölümünü kullan.`,` To claim ${nb} pending brand ${nb===1?'point':'points'}, use Brand value in the Upgrades tab.`):''}</small></div>
+  return `<div class="srow"><div><b>${T('Yeni şirket kur','Start a new firm')}</b><small class="keep">${T('Marka puanların korunur.','Your brand points are kept.')}</small></div>
     <button class="btn ${CONF==='new'?'danger':'ghostb'}" data-a="snew">${CONF==='new'?T('Emin misin? Tekrar dokun','Sure? Tap again'):T('Yeni şirket','New firm')}</button></div>
-  <div class="srow"><div><b>${T('Tüm ilerlemeyi sil','Wipe all progress')}</b><small>${T('Marka değeri ve günlük görevler dahil her şey silinir. Geri alınamaz.',"Everything goes, brand value and daily tasks included. Can't be undone.")}</small></div>
+  <div class="srow"><div><b>${T('Tüm ilerlemeyi sil','Wipe all progress')}</b><small class="keep">${T('Geri alınamaz.',"Can't be undone.")}</small></div>
     <button class="btn ${CONF==='wipe'?'danger':'ghostb'}" data-a="swipe">${CONF==='wipe'?T('Her şey silinsin mi? Tekrar dokun','Wipe everything? Tap again'):T('Hepsini sil','Wipe all')}</button></div>`;
 }
 function setMsg(t,bad){ const m=$('#saveMsg'); if(m){ m.textContent=t; m.className='smsg'+(bad?' bad':''); } }
