@@ -16,7 +16,7 @@ inşa eder, daireleri satar veya kiraya verir. Oyun sonsuzdur (bitiş yok). Web 
 | `android/out/` | Derlenen APK (repoya girmez). |
 | `tests/smoke.mjs` | Playwright duman testi: Türkçe ve İngilizce açılış, sayfa hataları, İngilizcede kalan Türkçe metin. |
 | `docs/translation-rules.md` | İngilizce çeviri kuralları ve terim sözlüğü. |
-| `docs/icon-512.png` | Uygulama simgesinin kaynağı (mipmap'ler bundan üretildi). |
+| `docs/icon-512.png` | Uygulama simgesi (Play 512 px + site). Kaynağı `tools/icon/` (gen.js; mipmap ve adaptive icon katmanlarını da üretir). |
 | `docs/play-store/` | Google Play mağaza metinleri (TR/EN), görseller, Veri güvenliği cevapları, kapalı test adımları. Play Games kurulumu: `play-games.md`. |
 | `docs/privacy.html` | Gizlilik politikası (GitHub Pages: `https://theaob.github.io/concrete-empire/privacy.html`). |
 | `.github/workflows/ci.yml` | Test → imzalı APK + AAB → (main'de) itch.io. |
