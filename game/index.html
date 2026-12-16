@@ -751,11 +751,19 @@ body *{text-transform:none!important}
 .techs .btn{min-height:40px;border-radius:12px;font-size:14px}
 .techs em{font-size:11.5px}
 .techs .btn:disabled,.mbtns .btn:disabled,.tlist .btn:disabled{background:var(--chip);color:var(--muted);box-shadow:none;opacity:1}
-/* Menu tab: brand first, settings rows as plain name + control (descriptions hidden) */
+/* Settings screen (gear button in the top bar): rows as plain name + control (descriptions hidden) */
 .setview .srow small:not(.keep){display:none}
 .setview .card{border:0;border-radius:18px;box-shadow:0 3px 0 var(--card-sh)}
 .setview .setc{display:flex;flex-direction:column;gap:14px}
 .setview .srow+.srow{border-top:1px solid var(--line);padding-top:12px}
+.brandc{border:0;border-radius:18px;box-shadow:0 3px 0 var(--card-sh)}
+.setbtn{flex:none;margin-left:auto;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 2px 0 var(--pill-sh);cursor:pointer}
+.setbtn[aria-pressed="true"]{background:var(--hiviz);color:var(--on-hiviz)}
+.sethead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sethead h2{margin:0}
+.sethead .setx{min-width:44px;min-height:44px;padding:0 12px;font-size:18px}
+/* Phones: the gear sits beside the stats grid; columns take only what their values need so the widest money still fits */
+@media (max-width:640px){ .hud-in{flex-wrap:nowrap;align-items:flex-start;gap:8px} .stats{flex:1 1 0;grid-template-columns:repeat(3,minmax(max-content,1fr));column-gap:6px} .setbtn{width:40px;height:40px;border-radius:12px} }
 .brandc .brand-top{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .brandc .brand-top b{font-size:26px}
 .brandc .brand-top>div{background:var(--chip);border-radius:14px;padding:8px 10px}
@@ -770,9 +778,9 @@ body *{text-transform:none!important}
       <button class="tab" role="tab" id="tab-up" aria-selected="false" aria-controls="upView" data-a="tab" data-c="up"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span class="lg" data-en="Upgrades">Geliştirmeler</span><span class="sh" data-en="Upgrades">Geliştir</span> <span class="badge" id="upBadge" hidden></span></button>
       <button class="tab" role="tab" id="tab-day" aria-selected="false" aria-controls="dayView" data-a="tab" data-c="day"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v3H9zM9 5H6v16h12V5h-3M9 14l2 2 4-5"/></svg><span data-en="Tasks">Görevler</span> <span class="badge" id="dayBadge" hidden></span></button>
       <button class="tab" role="tab" id="tab-ten" aria-selected="false" aria-controls="tenView" data-a="tab" data-c="ten"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16M6 21V10M18 21V10M10 21V10M14 21V10M12 3l9 6H3z"/></svg><span data-en="Tenders">İhale</span> <span class="badge" id="tenBadge" hidden></span></button>
-      <button class="tab" role="tab" id="tab-set" aria-selected="false" aria-controls="setView" data-a="tab" data-c="set" aria-label="Menü ve ayarlar" data-en-aria-label="Menu and settings"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span data-en="Menu">Menü</span></button>
     </nav>
     <div class="stats" id="stats"></div>
+    <button class="setbtn" id="setBtn" data-a="tab" data-c="set" aria-pressed="false" aria-label="Ayarlar" data-en-aria-label="Settings" title="Ayarlar" data-en-title="Settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
   <div class="tape" aria-hidden="true"></div>
 </header>
@@ -783,10 +791,6 @@ body *{text-transform:none!important}
     <div id="boosts"></div>
     <section id="stageWrap" hidden>
       <div id="stage"></div>
-    </section>
-    <section id="iWrap" hidden>
-      <h2><span data-en="Research institute">Araştırma enstitüsü</span> <span class="num" id="iCount"></span></h2>
-      <div id="inst"></div>
     </section>
     <section id="mWrap" hidden>
       <h2><span data-en="Mega projects">Mega projeler</span> <span class="num" id="mCount"></span></h2>
@@ -832,18 +836,23 @@ body *{text-transform:none!important}
     <h2 data-en="Upgrades">Geliştirmeler</h2>
     <div class="upg" id="upgrades"></div>
   </section>
+<section id="iWrap" hidden>
+    <h2><span data-en="Research institute">Araştırma enstitüsü</span> <span class="num" id="iCount"></span></h2>
+    <div id="inst"></div>
+  </section>
   <section id="resWrap" hidden>
     <h2 data-en="R&amp;D">Ar-Ge</h2>
     <div id="research"></div>
   </section>
-</main>
-
-<main class="upview setview" lang="tr" id="setView" role="tabpanel" aria-labelledby="tab-set" hidden>
   <section>
     <h2 data-en="Brand value">Marka değeri</h2>
     <div class="card brandc" id="brand"></div>
     <div class="foot" id="foot" style="margin-top:12px"></div>
   </section>
+</main>
+
+<main class="upview setview" lang="tr" id="setView" role="region" aria-labelledby="setTitle" hidden>
+  <div class="sethead"><h2 id="setTitle" data-en="Settings">Ayarlar</h2><button class="btn ghostb setx" data-a="setx" aria-label="Kapat" data-en-aria-label="Close">✕</button></div>
   <section>
     <h2 data-en="Display">Görünüm</h2>
     <div class="card setc">
@@ -2311,6 +2320,9 @@ const instOpen=()=>(S.uniDone||0)>=1;
 const instLvOk=x=>firmLv()>=(x.lv||0);
 const instNextLv=()=>Math.min(...INST.filter(x=>!(S.inst&&S.inst.got.includes(x.id))&&!instLvOk(x)).map(x=>x.lv));
 const instS=()=>S.inst||null;
+/* something to press in the institute right now (found it, or start the next research) — counted in the Upgrades badge */
+const instCanAct=()=>{ if(firmLv()<TENDER_LV||!instOpen()) return false; const s=instS(); if(!s) return S.cash>=instFoundCost();
+  return !s.cur&&S.cash>=instResCost()&&INST.some(x=>!s.got.includes(x.id)&&instLvOk(x)); };
 const instHas=id=>!!(S&&S.inst&&S.inst.got&&S.inst.got.includes(id));
 const instSecs=()=>Math.round(INST_S0*Math.pow(INST_G,(S.inst?S.inst.got.length:0)));
 const instFoundCost=()=>Math.round(INST_FOUND*megaRate()*100)/100;
@@ -2824,7 +2836,7 @@ function render(){
   out['#foot']=`<span>${T('Bu şirketin toplam kârı','Total profit this firm')}: <b class="num">${fmt(S.profit)}</b></span>${S.debt>0.05?`·<span>${T('Banka borcu','Bank debt')}: <b class="num">${fmt(S.debt)}</b></span><button class="link" data-a="paydebt">${T('Kasadan öde','Pay from cash')}</button>`:''}`;
   if(D){ out['#daily']=dailyHTML(); const rdy=D.list.filter(c=>c.done&&!c.claimed).length+(D.full&&!D.bonusClaimed?1:0);
     $('#dayBadge').hidden=!rdy; $('#dayBadge').textContent=rdy; }
-  const canBuy=UPG.filter(u=>upgOn(u)&&!upMax(u)&&S.cash>=upCost(u,up(u.id))).length+(megaOpen()&&resS().rp>=resCost()?1:0);
+  const canBuy=UPG.filter(u=>upgOn(u)&&!upMax(u)&&S.cash>=upCost(u,up(u.id))).length+(megaOpen()&&resS().rp>=resCost()?1:0)+(instCanAct()?1:0);
   $('#upBadge').hidden=!canBuy; $('#upBadge').textContent=canBuy;
   /* crews store: show what you own plus the next two to unlock */
   const top=CREWS.reduce((a,c,i)=>crewN(c.id)>0?i:a,-1);
@@ -3297,9 +3309,11 @@ function monthly(){
   if(broke&&!S.brokeNoted) addLog(T('Paran bitti, elinde iş yok. Menü sekmesinden yeni şirket kurabilirsin.','You\'re broke with no work. Start a new company from the Menu tab.'),'badt');
   S.brokeNoted=broke;
 }
-let TAB='game';
+let TAB='game', BACK='game';   // BACK: the tab to return to when settings (opened from the gear button) closes
 function setTab(t){
-  TAB=t; for(const [k,v] of [['game','gameView'],['up','upView'],['day','dayView'],['ten','tenView'],['set','setView']]){ $('#'+v).hidden=t!==k; $('#tab-'+k).setAttribute('aria-selected',t===k); }
+  if(t==='set'&&TAB==='set') t=BACK; else if(t==='set') BACK=TAB;
+  TAB=t; for(const [k,v] of [['game','gameView'],['up','upView'],['day','dayView'],['ten','tenView'],['set','setView']]){ $('#'+v).hidden=t!==k; const tb=$('#tab-'+k); if(tb) tb.setAttribute('aria-selected',t===k); }
+  $('#setBtn').setAttribute('aria-pressed',t==='set');
   if(t==='set') render();
   scrollTo({top:0});
 }
@@ -3391,6 +3405,7 @@ document.addEventListener('click',e=>{
   if(a!=='rebuild'&&a!=='rebuild2') S.confirmReb=false;
   switch(a){
     case 'tab': setTab(b.dataset.c); break;
+    case 'setx': setTab(BACK); break;
     case 'pgsin': PGS.call('signIn'); break;
     case 'pgsach': PGS.call('showAchievements'); break;
     case 'pgslb': PGS.call('showLeaderboards'); break;
