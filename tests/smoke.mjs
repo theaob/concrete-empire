@@ -255,6 +255,35 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[handover] drawing update check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// Big sites are drawn symbolically: at most 3 blocks of 10 floors whatever the real size, with the real counts as tags,
+// and a sale after handover still only swaps the curtains.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.cash = 1e12; S.auto = true;
+    for (let i = 0; i < 3000 && !S.projects.length; i++) step();
+    const p = S.projects[0]; if (!p) return null;
+    Object.assign(p, { status: 'build', prog: p.months * .5, blocks: 20, fl: 75, upf: 6, sold: 0, rentN: 0, pend: null });
+    p.U = p.fl * p.upf * p.blocks; p.o = Math.round(p.U * .4); p.dev = p.U - p.o;
+    S.stageId = p.id; render();
+    const pic = document.querySelector('#stage .pic'), nodes = pic.querySelectorAll('*').length;
+    const tags = document.querySelector('#stage .symtags')?.textContent || '';
+    Object.assign(p, { status: 'sell', prog: p.months }); render();
+    const w0 = pic.querySelector('rect.w'), doneNodes = pic.querySelectorAll('*').length;
+    p.sold = Math.floor(p.dev / 2); render();
+    return { nodes, doneNodes, tags, groups: pic.querySelectorAll('g.occ').length, same: pic.querySelector('rect.w') === w0, cur: pic.querySelectorAll('rect.cur').length };
+  });
+  const ok = r && r.nodes < 1500 && r.doneNodes < 1500 && /20/.test(r.tags) && /75/.test(r.tags) && r.groups === 3 && r.same && r.cur > 0 && !errors.length;
+  console.log(`[symbolic] nodes build=${r && r.nodes} handed=${r && r.doneNodes}, tags="${r && r.tags}", blocks drawn=${r && r.groups}, windows kept=${r && r.same}`);
+  if (!ok) { console.error('[symbolic] big-site drawing check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 // Government tenders: a well-haggled contract beats housing on the same site time, the estate manager doesn't sign
 // housing while you're at the tender table, and a signed progress-pay contract is paid weekly and ends in profit.
 {

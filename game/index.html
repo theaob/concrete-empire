@@ -233,6 +233,9 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 @keyframes popUp{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.08)}100%{opacity:0;transform:translate(-50%,-260%) scale(1)}}
 .stage-pic .bsvg.multi{max-height:min(62vh,520px)}
 .stage-pic .pic{width:100%;display:flex;justify-content:center;min-width:0}
+.symtags{align-self:flex-start;display:flex;gap:4px;margin-bottom:-4px;pointer-events:none}
+.symtags span{background:var(--panel);color:var(--ink);border-radius:999px;padding:2px 9px;font-size:12px;box-shadow:0 2px 0 var(--card-sh)}
+.symtags b{font-weight:800}
 .stage-pic .bsvg{width:100%;height:auto;max-height:min(58vh,460px)}
 .stage-info{display:flex;flex-direction:column;gap:14px;min-width:0}
 .phases{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;border-left:2px solid var(--line);margin-left:5px}
@@ -1760,16 +1763,19 @@ function siteSvg(p,f,B={}){
   if(B.raw) return {W,H,bw,body:s.join('')};
   return `<svg class="bsvg live" viewBox="0 0 ${W} ${H}" width="${W*3}" height="${H*3}" aria-hidden="true">${s.join('')}</svg>`;
 }
-/* Multi-block projects: every block is drawn, seen from further away the more there are.
-   Up to DETAIL_MAX blocks get the full construction drawing; beyond that a far view where each block
-   is one facade with a window pattern (one window per flat). Blocks stand in staggered rows, back to front. */
-const DETAIL_MAX=6, FAR_MAX=900;
+/* Big sites are drawn symbolically: at most SYM_B blocks of at most SYM_FL floors, whatever the real size,
+   so the picture stays readable on a phone. Window colours keep the real project's split (owner / yours / sold /
+   rented, as shares), and the real block and floor counts sit on the picture as tags (symTags). */
+const SYM_FL=10, SYM_B=3;
+const isSym=p=>(p.blocks||1)>SYM_B||p.fl>SYM_FL;
+function picModel(p){
+  if(!isSym(p)) return p;
+  const fl=Math.min(p.fl,SYM_FL), blocks=Math.min(p.blocks||1,SYM_B);
+  return {d:p.d,fl,upf:p.upf,blocks,U:p.U||p.fl*p.upf*(p.blocks||1),o:p.o||0,dev:p.dev,sold:p.sold||0,rentN:p.rentN||0,sym:1};
+}
 function blockGrid(n,a=1.8){ const cols=Math.max(1,Math.ceil(Math.sqrt(n*a))); return {cols,rows:Math.ceil(n/cols)}; }
 function siteMulti(p,f){
-  const B=p.blocks||1; if(B===1) return siteSvg(p,f);
-  /* while building, one light site overview (it redraws every second); the detailed blocks appear at handover */
-  if(f<1) return siteFar(p,f,Math.min(B,FAR_MAX));
-  return B<=DETAIL_MAX?siteNear(p,f,B):siteFar(p,f,Math.min(B,FAR_MAX));
+  const B=p.blocks||1; return B===1?siteSvg(p,f):siteNear(p,f,B);
 }
 function siteNear(p,f,B){
   const {cols,rows}=blockGrid(B), r0=siteSvg(p,f,{bi:0,nb:B,raw:1}), step=r0.bw+18, dy=Math.max(26,(r0.H-20)*0.34);
@@ -1782,38 +1788,6 @@ function siteNear(p,f,B){
   const fg=(rows-1)*dy+(r0.H-20);   // front row ground line
   return `<svg class="bsvg live multi" viewBox="0 0 ${tw.toFixed(1)} ${th.toFixed(1)}" width="${(tw*2).toFixed(0)}" height="${(th*2).toFixed(0)}" aria-hidden="true"><rect class="sky" x="0" y="0" width="${tw}" height="${th}" rx="3"/><rect class="soil" x="0" y="${fg.toFixed(1)}" width="${tw}" height="${(th-fg).toFixed(1)}"/>${parts.join('')}</svg>`;
 }
-function siteFar(p,f,B){
-  const fl=p.fl, upf=p.upf, UW=20, FH=16, bw=upf*UW+8, bh=fl*FH, gap=10, roof=10;
-  const {cols,rows}=blockGrid(B,3.2), step=bw+gap, dy=Math.max(22,bh*0.62), done=f>=1, U=fl*upf;
-  const Utot=p.U||U*(p.blocks||1), oB=Math.round(B*(p.o||0)/Utot), devB=B-oB;
-  const soldB=Math.round(devB*(p.sold||0)/Math.max(1,p.dev||1)), rentB=Math.round(devB*(p.rentN||0)/Math.max(1,p.dev||1));
-  const tw=cols*step+step/2+20, th=(rows-1)*dy+bh+roof+30, s=[];
-  const win=(id,cls)=>`<pattern id="${id}" x="4" y="0" width="${UW}" height="${FH}" patternUnits="userSpaceOnUse"><rect class="fac" width="${UW}" height="${FH}"/><rect class="${cls}" x="3" y="4" width="${UW-6}" height="${FH-8}" rx="1"/></pattern>`;
-  s.push(`<defs>${win('fwM','w m')}${win('fwO','w o')}${win('fwG','glass')}${win('fwS','cur')}<pattern id="fwL" x="4" y="0" width="${UW}" height="${FH}" patternUnits="userSpaceOnUse"><rect class="fac" width="${UW}" height="${FH}"/><rect class="w m" x="3" y="4" width="${UW-6}" height="${FH-8}" rx="1"/><circle class="lamp" cx="${UW/2}" cy="6.5" r="1.6"/></pattern>
-    <pattern id="fwB" width="8" height="4" patternUnits="userSpaceOnUse"><rect class="brk-bg" width="8" height="4"/><path class="brk-ln" d="M0 .5H8M0 2.5H8M2 .5V2.5M6 2.5V4.5"/></pattern></defs>`);
-  s.push(`<rect class="sky" x="0" y="0" width="${tw}" height="${th}" rx="3"/>`);
-  for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
-    const pos=r*cols+c, empty=cols*rows-B; if(pos<empty) continue; const bi=pos-empty;   // the short row stands at the back
-    const x=10+c*step+((rows-1-r)%2)*step/2, gy=roof+12+r*dy+bh, top=gy-bh;
-    const own=isOwner(bi,B,oB), di=bi-Math.floor(bi*oB/B);
-    if(done){
-      const fill=own?'fwO':di<soldB?'fwS':di>=devB-rentB?'fwL':'fwM';
-      s.push(`<rect fill="url(#${fill})" x="${x}" y="${top}" width="${bw}" height="${bh}"/><rect class="edge" x="${x}" y="${top}" width="${bw}" height="${bh}"/><path class="roof" d="M${x-3} ${top}L${x+bw*.3} ${top-roof}H${x+bw*.7}L${x+bw+3} ${top}Z"/>`);
-    } else {
-      const h=bh*Math.min(1,ph01(f,[.08,.72])), fin=f>=PH.plaster[0];
-      s.push(`<rect class="pln" x="${x+.5}" y="${top+.5}" width="${bw-1}" height="${bh-1}"/>`);
-      if(h>0) s.push(`<rect fill="url(#${fin?'fwG':'fwB'})" x="${x}" y="${(gy-h).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}"/><rect class="edge" x="${x}" y="${(gy-h).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}"/>`);
-      if(f>=PH.roof[0]) s.push(`<path class="roof" d="M${x-3} ${top}L${x+bw*.3} ${top-roof*ph01(f,PH.roof)}H${x+bw*.7}L${x+bw+3} ${top}Z"/>`);
-      if(f>=PH.scaf[0]&&f<PH.net[1]) s.push(`<rect class="net" x="${x-2}" y="${top-2}" width="${bw+4}" height="${bh+2}"/>`);
-    }
-    s.push(`<line class="gnd" x1="${x-6}" y1="${gy}" x2="${x+bw+6}" y2="${gy}"/>`);
-  }
-  if(!done){ const mx=tw-14, jy=8, gy=th-18; s.push(`<rect class="crnm" x="${mx-2}" y="${jy}" width="4" height="${gy-jy}"/><line class="crn" x1="${mx-tw*.4}" y1="${jy}" x2="${mx+10}" y2="${jy}"/><g class="hk"><line class="hook" x1="${mx-tw*.25}" y1="${jy}" x2="${mx-tw*.25}" y2="${jy+40}"/><rect class="load load-f" x="${mx-tw*.25-6}" y="${jy+40}" width="12" height="4"/></g>`);
-    for(let k=0;k<4;k++) s.push(`<circle class="dust" style="animation-delay:${k*.7}s" cx="${(tw*(.15+k*.2)).toFixed(0)}" cy="${th-20}" r="3"/>`);
-    for(let k=0;k<4;k++) s.push(worker(tw*(.08+k*.21),th-16,tw*.12,4+k*.8,-k)); }
-  s.push(`<rect class="soil" x="0" y="${th-16}" width="${tw}" height="16"/><line class="gnd" x1="0" y1="${th-16}" x2="${tw}" y2="${th-16}"/>`);
-  return `<svg class="bsvg live multi far" viewBox="0 0 ${tw.toFixed(0)} ${th.toFixed(0)}" width="${(tw*1.5).toFixed(0)}" height="${(th*1.5).toFixed(0)}" aria-hidden="true">${s.join('')}</svg>`;
-}
 /* The site drawing is the heaviest part of the page, so it lives outside the per-second morph:
    it is redrawn only when what it shows changes (sales and lettings in 40 steps after handover). */
 let PICQ=null;
@@ -1822,14 +1796,14 @@ function drawPic(){
   const building=p.status==='build', f=building?p.prog/p.months:1, dev=Math.max(1,p.dev||1), q=n=>Math.round((n||0)/dev*40);
   const kb=building?`${p.id}|b|${f.toFixed(4)}|${p.stalled?1:0}|${p.pend?1:0}`:`${p.id}|${p.status}|${p.o}`, k=building?kb:`${kb}|${q(p.sold)}|${q(p.rentN)}`;
   if(el._k===k) return;
-  const B=p.blocks||1;
-  if(!building&&el._kb===kb&&B<=DETAIL_MAX){
+  const m=picModel(p), B=m.blocks||1;
+  if(!building&&el._kb===kb){
     /* same handed-over drawing, only sales or lettings moved: swap the curtains and lamps, leave the rest alone */
     const g=el.querySelectorAll('g.occ');
-    if(g.length===B){ g.forEach(n=>{ n.innerHTML=B===1?siteSvg(p,1,{occ:1}):siteSvg(p,1,{bi:+n.dataset.b,nb:B,occ:1}); }); el._k=k; return; }
+    if(g.length===B){ g.forEach(n=>{ n.innerHTML=B===1?siteSvg(m,1,{occ:1}):siteSvg(m,1,{bi:+n.dataset.b,nb:B,occ:1}); }); el._k=k; return; }
   }
   const again=el._kb===kb;   /* same picture redrawn: one-shot motion (windows, bunting) has already played */
-  el._k=k; el._kb=kb; const seen=shapeKeys(el); el.innerHTML=siteMulti(p,f); syncLoops(el,seen,again);
+  el._k=k; el._kb=kb; const seen=shapeKeys(el); el.innerHTML=siteMulti(m,f); syncLoops(el,seen,again);
 }
 /* The site picture is redrawn as work progresses; looping animations (crane, crew, trucks) would restart
    from frame 0 on every redraw. Pin each looping animation to the page clock so a redraw carries on mid-motion. */
@@ -1847,10 +1821,11 @@ function syncLoops(el,seen,again){
     }catch(e){}
   }
 }
-function windowNote(p){
-  const B=p.blocks||1; if(B<=1) return '';
-  const drawn=Math.min(B,FAR_MAX);
-  return `<p class="tap-hint">${T(`${fmtM2(B)} blok`,`${fmtM2(B)} blocks`)}${B>drawn?T(`, ${fmtM2(drawn)} tanesi çizildi`,`, ${fmtM2(drawn)} drawn`):''} · ${T(`her blok ${p.fl} kat × ${p.upf} daire`,`each block ${p.fl} ${p.fl===1?'floor':'floors'} × ${p.upf} ${p.upf===1?'unit':'units'}`)} · ${p.status==='build'?T('genel site görünümü','site overview'):B<=DETAIL_MAX?T('her pencere bir daire','each window is a unit'):T('uzaktan görünüm, her pencere bir daire','distant view, each window is a unit')}</p>`;
+/* Real size of a symbolically drawn site: block and floor tags on the picture's corner. */
+function symTags(p){
+  if(!isSym(p)) return '';
+  const B=p.blocks||1;
+  return `<div class="symtags" aria-label="${T(`${fmtM2(B)} blok, her biri ${p.fl} kat`,`${fmtM2(B)} blocks, ${p.fl} floors each`)}">${B>1?`<span><b class="num">×${fmtM2(B)}</b> ${T('blok','blocks')}</span>`:''}<span><b class="num">${fmtM2(p.fl)}</b> ${T('kat','fl')}</span></div>`;
 }
 function stageHTML(p){
   if(p.kind==='tender') return tenderStageHTML(p);
@@ -1918,7 +1893,7 @@ function stageHTML(p){
     </header>
     <div class="bar thick" role="progressbar" aria-valuenow="${pct}" aria-valuemax="100"><div style="width:${pct}%"></div></div>
     <div class="stage-body">
-      <div class="stage-pic${building?' tap':''}"${building?` data-a="rush" data-id="${p.id}" role="button" tabindex="0" aria-label="${T(`İnşaatı hızlandır: dokunuş başına ${fmtM2(tapM2(p))} m²`,`Speed up: ${fmtM2(tapM2(p))} m² per tap`)}"`:''}><div class="pic" data-own="${p.id}"></div>${windowNote(p)}
+      <div class="stage-pic${building?' tap':''}"${building?` data-a="rush" data-id="${p.id}" role="button" tabindex="0" aria-label="${T(`İnşaatı hızlandır: dokunuş başına ${fmtM2(tapM2(p))} m²`,`Speed up: ${fmtM2(tapM2(p))} m² per tap`)}"`:''}>${symTags(p)}<div class="pic" data-own="${p.id}"></div>
         ${building?`<p class="tap-hint">${T(`Şantiyeye dokun · dokunuş başına +${fmtM2(tapM2(p))} m², ${fmt(tapM2(p)*costPerM2(p))}`,`Tap the site · +${fmtM2(tapM2(p))} m² per tap, ${fmt(tapM2(p)*costPerM2(p))}`)}</p>`:''}
         ${building?'':`<div class="legend"><span><i style="background:var(--hiviz)"></i>${T('Senin','Yours')}</span><span><i style="background:var(--rust)"></i>${T('Ev sahibi','Owner')}</span><span><i style="background:linear-gradient(var(--hiviz) 50%,var(--ink) 50%)"></i>${T('Satıldı','Sold')}</span>${p.rentN?`<span><i style="background:radial-gradient(circle at 50% 30%,var(--panel) 30%,var(--hiviz) 34%)"></i>${T('Kirada','Rented')}</span>`:''}</div>`}</div>
       <div class="stage-info">
