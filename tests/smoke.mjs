@@ -458,7 +458,7 @@ for (const lang of ['tr', 'en']) {
     let p = null;
     for (let i = 0; i < 200 && !p; i++) { step(); p = S.projects.find(x => x.status === 'build'); }
     const id = p.id; let secs = 0; render();
-    const note = /en yüksek hızında/.test(document.getElementById('crews').textContent);
+    const note = /tam hızda/.test(document.getElementById('crews').textContent);
     while (S.projects.some(x => x.id === id && x.status === 'build') && secs < 500) { step(); secs++; }
     let grows = true; for (let L = 1; L < 60; L++) if (lvlNeed(L + 1) <= lvlNeed(L)) grows = false;
     S.lv = TENDER_LV; S.tenders = []; refillTenders();

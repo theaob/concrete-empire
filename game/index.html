@@ -733,12 +733,10 @@ body *{text-transform:none!important}
 <main class="upview" lang="tr" id="upView" role="tabpanel" aria-labelledby="tab-up" hidden>
   <section>
     <h2><span data-en="Crews &amp; machines">Ekipler ve makineler</span> <span class="num" id="m2tot"></span></h2>
-    <p class="lede" data-en="Each crew builds a set number of m² per second. Buy as many as you like; each purchase raises the price by 19%.">Her ekip saniyede belli bir m² inşa eder. Sınırsız sayıda alınabilir; her alımda fiyat %19 artar.</p>
     <div class="crews" id="crews"></div>
   </section>
   <section>
     <h2 data-en="Upgrades">Geliştirmeler</h2>
-    <p class="lede" data-en="Invest in your crew and company. Upgrades have no cap: each level costs more and its effect gets gradually smaller.">Ekibine ve şirketine yatırım yap. Geliştirmelerin sınırı yok: her seviye daha pahalı, kazandırdığı etki giderek küçülür.</p>
     <div class="upg" id="upgrades"></div>
   </section>
   <section id="resWrap" hidden>
@@ -2427,9 +2425,8 @@ function resHTML(){
     <dl class="kv"><dt>${T('Araştırma puanı','Research points')}</dt><dd>${NUM(Math.floor(r.rp))} ${T('AP','RP')}</dd>
       <dt>${T('Kazanım','Rate')}</dt><dd>${T(`${resRate()} AP/sn`,`${resRate()} RP/s`)}</dd>
       <dt>${T('Sıradaki teknoloji','Next technology')}</dt><dd>${NUM(c)} ${T('AP','RP')}${left?T(` · ~${fmtDur(left)}`,` · ~${fmtDur(left)}`):''}</dd></dl>
-    <p class="note">${S.mega&&S.mega.on?T(`Mega proje sürüyor: mühendisler merkeze destek veriyor, puanlar ×${RES_MEGA} geliyor.`,`A mega project is underway: its engineers help out, points come in ×${RES_MEGA}.`):S.space&&S.space.on?T(`Terraform sürüyor: puanlar ×${RES_MEGA} geliyor.`,`Terraforming is underway: points come in ×${RES_MEGA}.`):T(`Bir mega proje ya da terraform aşaması sürerken puanlar ×${RES_MEGA} gelir.`,`Points come in ×${RES_MEGA} while a mega project stage or a terraform phase is being built.`)} ${T('Her teknoloji bir sonrakini pahalılaştırır; sırayı sen seç.','Each technology makes the next one dearer; pick the order.')}</p>
     <ul class="techs">${list.map(id=>{ const d=resDef(id), own=r.got.includes(id);
-      return `<li class="${own?'own':''}"><div><b>${esc(d.name)}</b><span>${esc(d.what)}</span><em class="${own?'pos':''}">${megaBonusTxt(d.b)}${id.startsWith('deep')&&deepN?T(` · şimdiye dek +%${deepN*2}`,` · so far +${deepN*2}%`):''}</em></div>
+      return `<li class="${own?'own':''}"><div><b title="${esc(d.what)}">${esc(d.name)}</b><em class="${own?'pos':''}">${megaBonusTxt(d.b)}${id.startsWith('deep')&&deepN?T(` · şimdiye dek +%${deepN*2}`,` · so far +${deepN*2}%`):''}</em></div>
         ${own?`<span class="chip sell">✓</span>`:`<button class="btn" data-a="research" data-id="${id}" ${r.rp<c?'disabled':''}>${T('Araştır','Research')}</button>`}</li>`; }).join('')}</ul>
   </article>`;
 }
@@ -2789,12 +2786,12 @@ function render(){
     if(!groups.some(([c])=>c===UPCAT)) UPCAT=groups.length?groups[0][0]:null;
     const ready=l=>l.filter(u=>!upMax(u)&&S.cash>=upCost(u,up(u.id))).length;
     // one category at a time (chips on top); the other groups stay in the page, hidden, so counts and badges keep working
-    out['#upgrades']=(firmLv()>=TENDER_LV?`<p class="note upnote">${T('Devlet ihaleleri açıldı: yalnızca konut işine yarayan geliştirmeler listeden kalktı. Fiyat, satış ve maliyet geliştirmeleri ihale bedellerini de büyütür, çünkü devlet konutun kazandırdığına göre öder.','Government tenders are open, so upgrades that only help housing have left the list. Price, sales and cost upgrades still grow tender contracts, because the state pays in line with what housing earns.')}</p>`:'')+`<div class="upchips" role="tablist">${groups.map(([cat,l])=>{ const r=ready(l);
+    out['#upgrades']=(firmLv()>=TENDER_LV?`<p class="note upnote">${T('İhaleler açıldı: yalnızca konuta yarayanlar gizlendi.','Tenders are open: housing-only upgrades are hidden.')}</p>`:'')+`<div class="upchips" role="tablist">${groups.map(([cat,l])=>{ const r=ready(l);
       return `<button class="upchip" role="tab" aria-selected="${cat===UPCAT}" data-a="upcat" data-c="${cat}">${UPG_SHORT[cat]}${r&&cat!==UPCAT?`<i>${r}</i>`:''}</button>`; }).join('')}</div>`
       +groups.map(([cat,list])=>`<div class="upgrp" data-c="${cat}"${cat===UPCAT?'':' hidden'}>`+list.map(u=>{
       const lvl=up(u.id), c=upCost(u,lvl), mx=upMax(u);
-      return `<div class="uitem c-${u.cat}${mx?' maxed':''}"><div class="uic" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${UPG_IC[u.id]||UPG_IC[u.cat]}"/></svg></div>
-        <div class="ubody"><h4>${u.name}</h4><p>${u.what}</p>
+      return `<div class="uitem c-${u.cat}${mx?' maxed':''}" title="${esc(u.what)}"><div class="uic" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${UPG_IC[u.id]||UPG_IC[u.cat]}"/></svg></div>
+        <div class="ubody"><h4>${u.name}</h4>
         <p class="fx"><span class="lv">${T('Sv','Lv')} ${lvl}</span> ${u.show(u.eff(lvl),lvl)}${mx?'':` <span class="nx">→ ${u.show(u.eff(lvl+1),lvl+1)}</span>`}</p></div>
         <button class="btn ubuy" data-a="buy" data-id="${u.id}" ${mx||S.cash<c?'disabled':''}>${mx?T('En yüksek','Max'):`<small>${T('Sv','Lv')} ${lvl+1}</small>${fmt(c)}`}</button></div>`}).join('')+'</div>').join(''); }
 
@@ -2808,23 +2805,21 @@ function render(){
   const top=CREWS.reduce((a,c,i)=>crewN(c.id)>0?i:a,-1);
   out['#crews']=CREWS.map((c,i)=>{ if(i>top+2) return '';
     const n=crewN(c.id), cost=crewCost(c), each=c.m2*brandSpd()/(1-E('crew')), hidden=i>top+1&&S.cash<cost*0.5;
-    return `<div class="crew${hidden?' veil':''}"><div class="crew-n"><b>${hidden?'???':c.name}</b><span>${hidden?T('Biraz daha sermaye gerekiyor.','Needs a bit more capital.'):c.what}</span>
+    return `<div class="crew${hidden?' veil':''}"><div class="crew-n"><b>${hidden?'???':c.name}</b>
       <em>${T(`${n} adet · her biri ${fmtM2(each)} m²/sn${n?` · toplam ${fmtM2(each*n)}`:''}`,`${n} owned · ${fmtM2(each)} m²/s each${n?` · total ${fmtM2(each*n)}`:''}`)}</em></div>
       <button class="btn" data-a="crew" data-id="${c.id}" ${S.cash<cost||hidden?'disabled':''}>${fmt(cost)}</button></div>`; }).join('');
   { const sp=S.projects.find(p=>p.status==='build'&&siteCapped(p));
-    if(sp) out['#crews']=`<p class="note" style="grid-column:1/-1;margin:0">${T(`Şantiye en yüksek hızında: bir konut projesi ${MIN_BUILD} saniyeden kısa sürede bitmez. Ekiplerin şu an ${fmtM2(siteM2(sp))} m²/sn çalışabiliyor; fazla hız firma seviyesi yükselip projeler büyüdükçe işe yarar.`,`The site is at full speed: a housing project never takes less than ${MIN_BUILD} seconds. Your crews can use ${fmtM2(siteM2(sp))} m²/s on it right now; the spare speed pays off as your firm level brings bigger projects.`)}</p>`+out['#crews']; }
+    if(sp) out['#crews']=`<p class="note" style="grid-column:1/-1;margin:0">${T(`Şantiye tam hızda: ${fmtM2(siteM2(sp))} m²/sn kullanılıyor.`,`Site at full speed: using ${fmtM2(siteM2(sp))} m²/s.`)}</p>`+out['#crews']; }
   $('#m2tot').textContent=`${fmtM2(m2ps())} ${T('M²/SN','M²/S')}`;
   const pend=brandPending(), bt=brandTotal(), pc=(k,n)=>T(`+%${Math.round(k*100*n)}`,`+${Math.round(k*100*n)}%`);
   // pending points only count after a refound, so show them (and the bonus they'd give) next to the held values
   const nxt=k=>pend?`<small title="${T('Yeniden kurunca','After refounding')}">→ ${pc(k,bt)}</small>`:'';
   out['#brand']=`<div class="brand-top"><div><span>${T('Marka puanı','Brand points')}</span><b class="num">${brand()}${pend?`<small title="${T('Bekleyen','Pending')}">+${pend}</small>`:''}</b></div><div><span>${T('İnşaat hızı','Build speed')}</span><b class="num">${pc(BR_SPD,brand())}${nxt(BR_SPD)}</b></div><div><span>${T('Tüm gelirler','All income')}</span><b class="num">${pc(BR_INC,brand())}${nxt(BR_INC)}</b></div><div><span>${T('Deneyim','Experience')}</span><b class="num">${pc(BR_XP,brand())}${nxt(BR_XP)}</b></div></div>
-    <p>${T(`Bu şirketin kazandığı para marka puanına dönüşür. Şirketi yeniden kurduğunda kazandığın puanların tamamı eldeki puanlarına eklenir ve her şey baştan başlar, ama marka puanların kalıcıdır: her puan inşaat hızını %${BR_SPD*100}, satış, kira ve ihale gelirlerini %${BR_INC*100}, başlangıç sermayesini %${BR_CASH*100}, teslimlerden gelen firma deneyimini %${BR_XP*100} artırır.`,`Money this firm earns turns into brand points. Refounding adds every point you earned to the ones you hold and resets everything else, but brand points stay: each point adds ${BR_SPD*100}% build speed, ${BR_INC*100}% to sales, rent and tender income, ${BR_CASH*100}% starting capital, and ${BR_XP*100}% firm experience from handovers.`)}</p>
     <dl class="kv"><dt>${T('Bu şirketin kazancı','This firm earned')}</dt><dd>${fmt(S.runEarned||0)}</dd><dt>${T('Tüm zamanların kazancı','All-time earnings')}</dt><dd>${fmt(P.all||0)}</dd><dt>${T('Tüm zamanların inşaatı','All-time built')}</dt><dd>${fmtM2(P.m2All||0)} m²</dd>
       <dt>${T(`Bu şirketle ${pend+1}. marka puanına kalan`,`Left to brand point #${pend+1} with this firm`)}</dt><dd>${fmt(Math.max(0,BRAND_BASE*Math.pow(pend+1,3)-runEarned()))}</dd></dl>
-    ${pend?`<p class="note">${T(`Kazandığın ${pend} marka puanı bekliyor. Şirketi yeniden kurduğunda eklenir ve bonusları o zaman başlar.`,`You've earned ${pend} brand ${pend===1?'point':'points'} that ${pend===1?'is':'are'} waiting. ${pend===1?'It is':'They are'} added when you refound the firm, and the bonuses start then.`)}</p>`:''}
     <div class="row">${S.confirmReb?`<button class="btn" data-a="rebuild2">${T('Eminim, yeniden kur','Sure, refound')}${pend?T(` · +${pend} marka`,` · +${pend} brand`):''}</button><button class="link" data-a="rebuildx">${T('Vazgeç','Cancel')}</button>`
       :`<button class="btn${pend?'':' ghost'}" data-a="rebuild">${T('Şirketi yeniden kur','Refound the firm')}${pend?T(` · +${pend} marka puanı`,` · +${pend} brand ${pend===1?'point':'points'}`):''}</button>`}</div>
-    ${pend?'':`<p class="note">${T('Şu an yeniden kurarsan marka puanı kazanmazsın.',"Refound now and you won't earn any brand points.")}</p>`}`;
+    ${pend?'':`<p class="note">${T('Henüz marka puanı yok.','No brand points yet.')}</p>`}`;
   for(const k in out) patch($(k),out[k]);
   drawPic();
   if(N) updatePreview();
