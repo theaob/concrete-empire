@@ -655,7 +655,7 @@ body *{text-transform:none!important}
 .uitem .ubody>p{margin:0;font-size:13px;color:var(--muted);line-height:1.35}
 .uitem .lv{white-space:nowrap;font-family:var(--f-body);font-weight:700;font-size:11px;border-radius:999px;padding:1px 7px;background:var(--chip);color:var(--muted)}
 .uitem .fx{display:block;font-family:var(--f-body);font-weight:700;font-size:12.5px;color:var(--ink)}
-.uitem .fx .nx{color:var(--ok)}
+.uitem .fx .nx{color:var(--ok);display:inline-block;max-width:100%}
 .uitem .ubuy:disabled{background:var(--chip);color:var(--muted);box-shadow:none;opacity:1}
 .uitem .ubuy{flex:none;width:96px;min-height:56px;padding:6px;border-radius:14px;font-size:14.5px;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .uitem .ubuy small{font-size:11px;font-weight:700;opacity:.8}
@@ -1063,7 +1063,7 @@ const nr=v=>DEC((Math.round(v*10)/10).toString());
 /* Hours the firm keeps working while the game is closed, by Night watchman level. */
 const OFF_H=[1,2,3,4,6,8,10,12,16,24];
 const UPG=[
-  {id:'talk',cat:'neg',name:T('Tatlı dilli emlakçı','Smooth-talking agent'),c0:3,g:2.8,what:T('Ev sahipleri daha düşük orana razı olur; ihale komisyonu da daha cömert kâr payı verir.','Owners settle for a lower share, and the tender commission allows a fatter margin.'),eff:L=>dim(L,1,6),show:v=>T(`−${nr(v)} puan`,`−${nr(v)} pts`)},
+  {id:'talk',cat:'neg',name:T('Tatlı dilli emlakçı','Smooth-talking agent'),c0:3,g:2.8,what:T('Ev sahipleri daha düşük orana razı olur; ihale komisyonu da daha cömert kâr payı verir.','Owners settle for a lower share, and the tender commission allows a fatter margin.'),eff:L=>dim(L,1,6),show:v=>v?T(`−${nr(v)} puan`,`−${nr(v)} pts`):T('yok','none')},
   {id:'scout',house:1,cat:'neg',name:T('Mahalle gözcüsü','Neighbourhood scout'),c0:2,g:2.9,what:T('1. seviye ev sahibinin mizacını, 2. seviye alt sınırını gösterir; sonraki her seviye ev sahiplerine +1 sabır kazandırır.','Lv. 1 reveals the owner\'s temper, Lv. 2 their bottom line; each level after gives owners +1 patience.'),eff:L=>L,show:v=>v<1?T('yok','none'):v<2?T('mizaç','temper'):v<3?T('mizaç, alt sınır','temper, bottom line'):T(`mizaç, alt sınır, +${v-2} sabır`,`temper, bottom line, +${v-2} patience`)},
   {id:'lawyer',house:1,cat:'neg',name:T('Gayrimenkul avukatı','Property lawyer'),c0:3,g:2.9,what:T('Nakit ek ödeme ev sahiplerine daha cazip gelir.','Cash sweeteners tempt owners more.'),eff:L=>dim(L,.12,.8),show:v=>`+${pc(v)}`},
   {id:'arch',cat:'build',name:T('İmar mimarı','Zoning architect'),c0:5,g:3.0,what:T('Yeni anlaşmalarda ek kat imar izni. Projeler büyüdükçe ihaleler ve mega projeler de büyür.','Extra floor permits on new deals. Bigger projects mean bigger tenders and mega projects too.'),eff:L=>L<=2?L:2+dim(L-2,.4,3),show:v=>{ const f=Math.floor(v+1e-9), r=Math.round((v-f)*100); return T(`+${f} kat${r>0?` · sonraki kata %${r}`:''}`,`+${f} ${f===1?'floor':'floors'}${r>0?` · ${r}% to next`:''}`); }},
@@ -1263,7 +1263,7 @@ const m2Left=p=>Math.max(0,(p.m2Tot||0)-(p.m2Done||0));
 const secsLeft=p=>Math.ceil(m2Left(p)/Math.max(1e-9,siteM2(p)));
 /* Live rent income per second: exactly what tick() pays out from rented flats each second. */
 /* Shown at the bottom of Settings. The APK build rewrites this line with its own version name. */
-const APP_VERSION='2.9';
+const APP_VERSION='3.0';
 /* The game's name lives only here (the page title and Settings read it; the APK build rewrites it too). */
 const GAME_NAME='Concrete Empire';
 document.title=GAME_NAME;

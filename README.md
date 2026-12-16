@@ -52,12 +52,12 @@ uygulama adına yazar. Çıktı: `android/out/ConcreteEmpire-<sürüm>.apk` (v1+
 
 Testler: `npm install && npx playwright install chromium && npm test`.
 
-## Mevcut durum (sürüm 2.9)
+## Mevcut durum (sürüm 3.0)
 
 **Arayüz**
-- Üst bar: nakit, anlık kira (₺/sn, güçlendirme açıkken "×2"), net değer, firma seviyesi, itibar, çimento/demir.
-  İnşaat hızı (m²/sn) üst barda gösterilmez.
-- Telefonda (≤640 px) dört görünüm ekranın altındaki gezinme çubuğundadır; üst barda yalnız sayılar kalır.
+- 3.0'da yeni "canlı şantiye" görünümü: gündüz/gece teması (Menü > Tema: Otomatik/Gündüz/Gece), Rubik yazı tipi gömülü.
+- Üst bar: nakit, firma seviyesi, itibar (kira, marka, borç varsa onlar da). Net değer, çimento/demir ve haber şeridi yok.
+- Telefonda (≤640 px) beş sekme (Şantiye, Geliştir, Görevler, İhale, Menü) ekranın altındaki gezinme çubuğundadır.
   Dokunulan her düğme en az 40–44 px yüksekliğindedir (tests/smoke.mjs bunu denetler).
 - Şantiye başlığında yüzde / "Teslim" damgası tek satırda kalır.
 - "Maketten daire sat" ve hibe butonları tam genişlik.
@@ -123,7 +123,7 @@ Testler: `npm install && npx playwright install chromium && npm test`.
 - Kirayla yavaş ilerlerken şantiye ancak 3 sn üst üste nakit yoksa "durdu" olur.
 
 **Android**
-- Paket `com.onur.concreteempire`, son sürüm 2.9 (versionCode 19).
+- Paket `com.onur.concreteempire`, son sürüm 3.0 (versionCode 20).
 - Manifest `android.hardware.screen.portrait` özelliğini `required="false"` bildirir; yoksa dikey kilit yüzünden Play tablet, Chromebook, PC ve XR cihazlarını dışlar. Oyun yine dikey açılır.
 - Play Games `androidx.fragment` 1.1.0 getiriyor (Play Console "eski SDK" uyarısı); `build.gradle` 1.8.9'a sabitler, `build.sh` 1.1.x geri gelirse derlemeyi durdurur.
 - 1.x sürümleri `com.onur.katkarsiligi` paketindeydi; kayıt Ayarlar > Kayıt kodu ile taşınır.

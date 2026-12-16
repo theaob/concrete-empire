@@ -61,9 +61,11 @@ for (const lang of ['tr', 'en']) {
     setTab('ten'); const t = S.tenders[0]; openTender(t.id); document.querySelector('[data-a="tmodel"][data-c="hak"]').click();
     clearInterval(window.__kkTimer); S.cash = 1e6; t.deal = { rate: t.maxHak }; renderTender(); document.querySelector('[data-a="tsign"]').click(); return { shown, counted, back: TAB === 'game' && !document.getElementById('gameView').hidden, n: document.querySelectorAll('.tab').length };
   }).catch(e => ({ err: String(e) }));
+  // every upgrade category fits a 360 px phone without pushing the page sideways
+  const catWide = await page.evaluate(() => { setTab('up'); const w = []; for (const c of [...document.querySelectorAll('[data-a="upcat"]')].map(b => b.dataset.c)) { UPCAT = c; render(); const o = document.documentElement.scrollWidth - innerWidth; if (o > 0) w.push(c + '+' + o); } UPCAT = null; setTab('game'); render(); return w; });
   const news = await page.evaluate(() => { toast('deneme'); const t = document.getElementById('toast'); return { gone: !document.querySelector('.ticker,#tk'), toast: !!t && t.classList.contains('on') && t.textContent === 'deneme' }; });
-  const ok = news.gone && news.toast && nav.bottom === nav.vh && nav.minH >= 48 && nav.minW >= 48 && nav.overflow <= 0 && switched && !small.length && ten.n === 5 && ten.shown && ten.counted && ten.back;
-  console.log(`[phone] nav bottom=${nav.bottom}/${nav.vh}, ${ten.n} tabs ${nav.minW}x${nav.minH}, sideways overflow=${nav.overflow}, small buttons: ${small.join(' | ') || 'none'}, tender tab=${ten.shown}, badge=${ten.counted}, signing goes to site=${ten.back}, news ticker gone=${news.gone}, toast bubble=${news.toast}${ten.err ? ' ' + ten.err : ''}`);
+  const ok = news.gone && news.toast && nav.bottom === nav.vh && nav.minH >= 48 && nav.minW >= 48 && nav.overflow <= 0 && !catWide.length && switched && !small.length && ten.n === 5 && ten.shown && ten.counted && ten.back;
+  console.log(`[phone] nav bottom=${nav.bottom}/${nav.vh}, ${ten.n} tabs ${nav.minW}x${nav.minH}, sideways overflow=${nav.overflow}, upgrade tabs too wide: ${catWide.join(' ') || 'none'}, small buttons: ${small.join(' | ') || 'none'}, tender tab=${ten.shown}, badge=${ten.counted}, signing goes to site=${ten.back}, news ticker gone=${news.gone}, toast bubble=${news.toast}${ten.err ? ' ' + ten.err : ''}`);
   if (!ok) { console.error('[phone] bottom navigation / touch target check failed'); failed = true; }
   await ctx.close();
 }
