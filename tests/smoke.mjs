@@ -38,7 +38,7 @@ for (const lang of ['tr', 'en']) {
   }
   await ctx.close();
 }
-// Phone layout: the five views sit in a bar fixed to the bottom with thumb-sized buttons, and nothing scrolls sideways.
+// Phone layout: the four views sit in a bar fixed to the bottom with thumb-sized buttons, and nothing scrolls sideways.
 // The tenders get their own tab, and signing one jumps back to the site.
 {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: 'tr-TR' });
@@ -64,8 +64,13 @@ for (const lang of ['tr', 'en']) {
   // every upgrade category fits a 360 px phone without pushing the page sideways
   const catWide = await page.evaluate(() => { setTab('up'); const w = []; for (const c of [...document.querySelectorAll('[data-a="upcat"]')].map(b => b.dataset.c)) { UPCAT = c; render(); const o = document.documentElement.scrollWidth - innerWidth; if (o > 0) w.push(c + '+' + o); } UPCAT = null; setTab('game'); render(); return w; });
   const news = await page.evaluate(() => { toast('deneme'); const t = document.getElementById('toast'); return { gone: !document.querySelector('.ticker,#tk'), toast: !!t && t.classList.contains('on') && t.textContent === 'deneme' }; });
-  const ok = news.gone && news.toast && nav.bottom === nav.vh && nav.minH >= 48 && nav.minW >= 48 && nav.overflow <= 0 && !catWide.length && switched && !small.length && ten.n === 5 && ten.shown && ten.counted && ten.back;
-  console.log(`[phone] nav bottom=${nav.bottom}/${nav.vh}, ${ten.n} tabs ${nav.minW}x${nav.minH}, sideways overflow=${nav.overflow}, upgrade tabs too wide: ${catWide.join(' ') || 'none'}, small buttons: ${small.join(' | ') || 'none'}, tender tab=${ten.shown}, badge=${ten.counted}, signing goes to site=${ten.back}, news ticker gone=${news.gone}, toast bubble=${news.toast}${ten.err ? ' ' + ten.err : ''}`);
+  // settings: no tab of its own, the gear button in the top bar opens it and ✕ goes back; institute + brand live in the Upgrades tab
+  const setb = await page.evaluate(() => { setTab('up'); document.getElementById('setBtn').click(); const open = TAB === 'set' && !document.getElementById('setView').hidden && document.getElementById('upView').hidden;
+    document.querySelector('[data-a="setx"]').click(); const back = TAB === 'up' && !document.getElementById('upView').hidden;
+    const moved = !!document.querySelector('#upView #iWrap') && !!document.querySelector('#upView #brand') && !document.querySelector('#gameView #iWrap') && !document.querySelector('#setView #brand') && !document.getElementById('tab-set');
+    setTab('game'); return { open, back, moved }; }).catch(e => ({ err: String(e) }));
+  const ok = setb.open && setb.back && setb.moved && news.gone && news.toast && nav.bottom === nav.vh && nav.minH >= 48 && nav.minW >= 48 && nav.overflow <= 0 && !catWide.length && switched && !small.length && ten.n === 4 && ten.shown && ten.counted && ten.back;
+  console.log(`[phone] nav bottom=${nav.bottom}/${nav.vh}, ${ten.n} tabs ${nav.minW}x${nav.minH}, sideways overflow=${nav.overflow}, upgrade tabs too wide: ${catWide.join(' ') || 'none'}, small buttons: ${small.join(' | ') || 'none'}, tender tab=${ten.shown}, badge=${ten.counted}, signing goes to site=${ten.back}, news ticker gone=${news.gone}, toast bubble=${news.toast}, gear opens settings=${setb.open}, closes back=${setb.back}, institute+brand in upgrades=${setb.moved}${setb.err ? ' ' + setb.err : ''}${ten.err ? ' ' + ten.err : ''}`);
   if (!ok) { console.error('[phone] bottom navigation / touch target check failed'); failed = true; }
   await ctx.close();
 }
