@@ -718,6 +718,26 @@ body *{text-transform:none!important}
 .tsheet .askbox span{color:var(--muted);letter-spacing:0;font-family:var(--f-body);font-weight:700}
 .tsheet .askbox b,.tsheet .askbox.agreed b{font-family:var(--f-body);font-weight:800;color:var(--ok)}
 .tsheet .askbox em{color:var(--muted)}
+/* Mega projects and space: name + bonus chip, drawing, stage chips, one status line, one or two buttons */
+#mega .card,#space .card{border:0;border-radius:18px;box-shadow:0 3px 0 var(--card-sh);display:flex;flex-direction:column;gap:10px}
+.mhead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.mhead small{font-size:12px;font-weight:700;color:var(--muted)}
+.mhead h3{margin:2px 0 0;font-size:22px;line-height:1.1}
+.mbonus{flex:none;font-size:12.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--ok-soft);color:var(--ok);max-width:45%;text-align:center}
+#mega .tcard,#space .tcard{border-radius:14px}
+:is(#mega,#space) .phases{flex-direction:row;flex-wrap:wrap;gap:6px;border-left:0;margin:0}
+:is(#mega,#space) .phases li{flex:0 0 auto;height:auto;font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--chip);color:var(--muted)}
+:is(#mega,#space) .phases li::before,:is(#mega,#space) .phases li::after{display:none}
+:is(#mega,#space) .phases li.done{background:var(--ok-soft);color:var(--ok)}
+:is(#mega,#space) .phases li.now{background:var(--hiviz);color:var(--on-hiviz)}
+.mstat{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.mstat span{color:var(--muted);font-weight:600}
+.mbtns{display:flex;gap:8px}
+.mbtns .btn{flex:1;min-height:52px;border-radius:14px}
+.mdone .chip{font-family:var(--f-body);letter-spacing:0;border-radius:999px;font-weight:700}
+.belts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.belts div{background:var(--chip);border-radius:14px;padding:8px 12px;display:flex;flex-direction:column}
+.belts span{font-size:12px;font-weight:700;color:var(--muted)} .belts b{font-size:18px}
 </style>
 
 <header class="hud" lang="tr">
@@ -2543,30 +2563,23 @@ function megaSvg(d,f,live){
   return `<svg class="bsvg${live?' live':''} infra" viewBox="0 0 ${W} ${H}" width="${W*2.6}" height="${H*2.6}" aria-hidden="true">${s.join('')}</svg>`;
 }
 /* Public impact under the locked panel: it grows with every tender, so the player sees it before mega projects open. */
-const pubLine=()=>`<span>${T(`Kamu etkisi: ${NUM(pub())} (her teslim edilen ihale +${PUB_T}, her mega proje +${PUB_M})`,`Public impact: ${NUM(pub())} (+${PUB_T} per tender delivered, +${PUB_M} per mega project)`)}</span>`;
 function megaHTML(){
   if(firmLv()<TENDER_LV) return '';
   const L=firmLv(), td=S.tDone||0;
-  if(!megaOpen()) return `<div class="locked"><b>${T(`Firma seviyesi ${MEGA_LV} ve ${MEGA_T} devlet ihalesiyle açılır`,`Unlocks at Firm level ${MEGA_LV} with ${MEGA_T} government tenders delivered`)}</b><span>${T(`Şehir hastanesi, olimpiyat stadyumu, hızlı tren, bin metrelik kule, yapay ada, kanal, akıllı şehir ve Uluslararası Uzay Araştırmaları Merkezi. Aşama aşama yapılır, her biri kalıcı bonus bırakır. Şu an seviye ${L}/${MEGA_LV}, teslim edilen ihale ${Math.min(td,MEGA_T)}/${MEGA_T}.`,`City hospital, Olympic stadium, high-speed rail, a kilometre-high tower, an artificial island, a canal, a smart city and the International Space Research Centre. Built stage by stage, each leaves a permanent bonus. You're Lv. ${L}/${MEGA_LV}, tenders delivered ${Math.min(td,MEGA_T)}/${MEGA_T}.`)}</span>${pubLine()}</div>`;
+  if(!megaOpen()) return `<div class="locked"><b>${T(`Firma seviyesi ${MEGA_LV} ve ${MEGA_T} devlet ihalesiyle açılır`,`Unlocks at Firm level ${MEGA_LV} with ${MEGA_T} government tenders delivered`)}</b><span>${T(`Seviye ${L}/${MEGA_LV} · ihale ${Math.min(td,MEGA_T)}/${MEGA_T}`,`Level ${L}/${MEGA_LV} · tenders ${Math.min(td,MEGA_T)}/${MEGA_T}`)}</span></div>`;
   const m=megaOffer(), d=megaDef(m.n), f=Math.min(1,(m.st+(m.on?m.wk/d.wk:0))/d.n), pct=Math.floor(f*100);
   const left=Math.ceil((d.wk-m.wk)/boostMul('speed')), short=!m.on&&S.cash<m.cost;
   const doneL=Array.from({length:m.n},(_,i)=>megaDef(i));
-  const act=m.on?`<div class="bar thick" role="progressbar" aria-valuenow="${Math.floor(m.wk/d.wk*100)}" aria-valuemax="100"><div style="width:${(m.wk/d.wk*100).toFixed(1)}%"></div></div>
-      <p class="note">${T(`"${d.st[m.st]}" sürüyor · ~${fmtDur(left)} kaldı.`,`"${d.st[m.st]}" in progress · ~${fmtDur(left)} left.`)} ${boostMul('speed')>1?T('Hız ×2 açık.','Speed ×2 is on.'):T('Hız ×2 reklamı bunu da hızlandırır.','The Speed ×2 ad speeds this up too.')}</p>`
-    :`<div class="row"><button class="btn wide" data-a="mfund" ${short?'disabled':''}>${T(`${m.st+1}. aşamayı başlat`,`Start stage ${m.st+1}`)} · ${fmt(m.cost)}</button></div>
-      ${megaAdOk()?`<div class="row"><button class="btn ghostb wide" data-a="madstart"><span class="adtag">${T('REKLAM','AD')}</span> ${T('Reklam izle, aşamayı ücretsiz başlat','Watch ad, start this stage free')}</button></div><p class="note">${T('Her mega projede bir kez. Reklamla başlayan aşama hibedir, bitişte geri dönen yatırıma eklenmez.','Once per mega project. A stage started by an ad is a grant and isn\'t added to the stake paid back at the end.')}</p>`:m.ad?`<p class="note">${T('Bu projenin reklam hakkı kullanıldı; sıradaki projede yenilenir.','This project\'s ad start is used; the next project gets a new one.')}</p>`:''}
-      ${short?`<div class="bar" aria-hidden="true"><div style="width:${Math.min(100,S.cash/m.cost*100).toFixed(1)}%"></div></div><p class="note">${T(`Nakit yetmiyor: ${fmt(m.cost-S.cash)} eksik. Fiyat sabit, beklerken artmaz.`,`Not enough cash: ${fmt(m.cost-S.cash)} short. The price is fixed and won't rise while you save.`)}</p>`:''}`;
-  return `<article class="card mega"><div class="meta"><span>${T(`Mega proje ${m.n+1}`,`Mega project ${m.n+1}`)}</span><span>${T(`Aşama ${Math.min(m.st+1,d.n)}/${d.n}`,`Stage ${Math.min(m.st+1,d.n)}/${d.n}`)}</span><span>${T(`%${pct}`,`${pct}%`)}</span></div>
-    <h3>${esc(d.name)}</h3>
+  const act=m.on?`<div class="mstat"><b>${esc(d.st[m.st])}</b><span>~${fmtDur(left)}${boostMul('speed')>1?' · ×2':''}</span></div>
+      <div class="bar thick" role="progressbar" aria-valuenow="${Math.floor(m.wk/d.wk*100)}" aria-valuemax="100"><div style="width:${(m.wk/d.wk*100).toFixed(1)}%"></div></div>`
+    :`<div class="row mbtns">${megaAdOk()?`<button class="btn ghostb" data-a="madstart" title="${T('Her mega projede bir kez, hibe olarak.','Once per mega project, as a grant.')}"><span class="adtag">${T('REKLAM','AD')}</span> ${T('Ücretsiz başlat','Start free')}</button>`:''}<button class="btn" data-a="mfund" ${short?'disabled':''}>${T(`${m.st+1}. aşama`,`Stage ${m.st+1}`)} · ${fmt(m.cost)}</button></div>
+      ${short?`<div class="mstat"><span>${T(`${fmt(m.cost-S.cash)} eksik`,`${fmt(m.cost-S.cash)} short`)}</span></div><div class="bar" aria-hidden="true"><div style="width:${Math.min(100,S.cash/m.cost*100).toFixed(1)}%"></div></div>`:''}`;
+  return `<article class="card mega" title="${T(`Bitince yatırımın ×${DEC(String(MEGA_PAY))}'i geri · kamu etkisi +${NUM(megaPub(m.n))}`,`On completion ×${MEGA_PAY} of the investment back · public impact +${NUM(megaPub(m.n))}`)}">
+    <div class="mhead"><div><small>${T(`Mega proje ${m.n+1} · aşama ${Math.min(m.st+1,d.n)}/${d.n}`,`Mega project ${m.n+1} · stage ${Math.min(m.st+1,d.n)}/${d.n}`)}</small><h3>${esc(d.name)}</h3></div><span class="mbonus">${megaBonusTxt(d.b)}</span></div>
     <div class="tcard">${megaSvg(d,f,m.on)}</div>
     <ol class="phases">${d.st.map((x,i)=>`<li class="${i<m.st?'done':i===m.st?'now':''}">${x}</li>`).join('')}</ol>
-    <dl class="kv"><dt>${T('Aşama','Stage')}</dt><dd style="font-family:var(--f-body)">${esc(d.st[Math.min(m.st,d.n-1)])}</dd><dt>${T('Aşama süresi','Stage time')}</dt><dd>~${fmtDur(d.wk)}</dd>
-      <dt>${T('Yatırılan','Invested')}</dt><dd>${fmt(m.paid)}</dd>
-      <dt>${T('Bitince','On completion')}</dt><dd>${T(`yatırımın ×${DEC(String(MEGA_PAY))}'i geri`,`×${MEGA_PAY} of the investment back`)}</dd>
-      <dt>${T('Kalıcı bonus','Permanent bonus')}</dt><dd class="pos">${megaBonusTxt(d.b)}</dd>
-      <dt>${T('Kamu etkisi','Public impact')}</dt><dd>${NUM(pub())} · ${T(`bitince +${NUM(megaPub(m.n))}`,`+${NUM(megaPub(m.n))} on completion`)}</dd></dl>
     ${act}
-    ${doneL.length?`<div class="row mdone">${doneL.map(x=>`<span class="chip sell" title="${esc(megaBonusTxt(x.b))}">✓ ${esc(x.name)} · ${megaBonusTxt(x.b)}</span>`).join('')}</div>`:''}
+    ${doneL.length?`<div class="row mdone">${doneL.map(x=>`<span class="chip sell" title="${esc(megaBonusTxt(x.b))}">✓ ${esc(x.name)}</span>`).join('')}</div>`:''}
   </article>`;
 }
 
@@ -2681,35 +2694,28 @@ function beltSvg(s){
 function spaceHTML(){
   if(!megaOpen()) return '';
   const mn=(S.mega&&S.mega.n)||0;
-  if(!spaceOpen()) return `<div class="locked"><b>${T('Uluslararası Uzay Araştırmaları Merkezi tamamlanınca açılır','Opens once the International Space Research Centre is complete')}</b><span>${T(`Ay, Mars, Venüs, Europa, Titan ve Proxima b: gezegen gezegen terraform et, asteroit kuşağında madencilik yap. Mega proje ${Math.min(mn,MEGA.length)}/${MEGA.length}.`,`The Moon, Mars, Venus, Europa, Titan and Proxima b: terraform them one by one and mine the asteroid belt. Mega project ${Math.min(mn,MEGA.length)}/${MEGA.length}.`)}</span></div>`;
+  if(!spaceOpen()) return `<div class="locked"><b>${T('Uluslararası Uzay Araştırmaları Merkezi tamamlanınca açılır','Opens once the International Space Research Centre is complete')}</b><span>${T(`Mega proje ${Math.min(mn,MEGA.length)}/${MEGA.length}`,`Mega project ${Math.min(mn,MEGA.length)}/${MEGA.length}`)}</span></div>`;
   const s=spaceOffer(), d=planetDef(s.n), f=Math.min(1,(s.st+(s.on?s.wk/d.wk:0))/d.n), pct=Math.floor(f*100);
   const left=Math.ceil((d.wk-s.wk)/boostMul('speed')), cashShort=!s.on&&S.cash<s.cost, oreShort=!s.on&&s.ore<s.ore0, rate=oreRate()*boostMul('speed');
   const doneL=Array.from({length:s.n},(_,i)=>planetDef(i));
-  const act=s.on?`<div class="bar thick" role="progressbar" aria-valuenow="${Math.floor(s.wk/d.wk*100)}" aria-valuemax="100"><div style="width:${(s.wk/d.wk*100).toFixed(1)}%"></div></div>
-      <p class="note">${T(`"${d.st[s.st]}" sürüyor · ~${fmtDur(left)} kaldı.`,`"${d.st[s.st]}" in progress · ~${fmtDur(left)} left.`)}</p>`
-    :`<div class="row"><button class="btn wide" data-a="sfund" ${cashShort||oreShort?'disabled':''}>${T(`${s.st+1}. aşamayı başlat`,`Start phase ${s.st+1}`)} · ${fmt(s.cost)} · ${fmtM2(s.ore0)} ${T('t cevher','t ore')}</button></div>
-      ${cashShort?`<p class="note">${T(`Nakit yetmiyor: ${fmt(s.cost-S.cash)} eksik. Fiyat sabit, beklerken artmaz.`,`Not enough cash: ${fmt(s.cost-S.cash)} short. The price is fixed and won't rise while you save.`)}</p>`:''}
-      ${oreShort?`<div class="bar" aria-hidden="true"><div style="width:${Math.min(100,s.ore/s.ore0*100).toFixed(1)}%"></div></div><p class="note">${T(`Cevher yetmiyor: ${fmtM2(s.ore0-s.ore)} t eksik, filo ~${fmtDur((s.ore0-s.ore)/Math.max(1e-9,rate))} içinde kazar.`,`Not enough ore: ${fmtM2(s.ore0-s.ore)} t short, the fleet mines it in ~${fmtDur((s.ore0-s.ore)/Math.max(1e-9,rate))}.`)}</p>`:''}`;
+  const act=s.on?`<div class="mstat"><b>${esc(d.st[s.st])}</b><span>~${fmtDur(left)}</span></div>
+      <div class="bar thick" role="progressbar" aria-valuenow="${Math.floor(s.wk/d.wk*100)}" aria-valuemax="100"><div style="width:${(s.wk/d.wk*100).toFixed(1)}%"></div></div>`
+    :`<div class="row mbtns"><button class="btn" data-a="sfund" ${cashShort||oreShort?'disabled':''}>${T(`${s.st+1}. aşama`,`Phase ${s.st+1}`)} · ${fmt(s.cost)} · ${fmtM2(s.ore0)} t</button></div>
+      ${cashShort?`<div class="mstat"><span>${T(`${fmt(s.cost-S.cash)} eksik`,`${fmt(s.cost-S.cash)} short`)}</span></div>`:''}
+      ${oreShort?`<div class="mstat"><span>${T(`Cevher ${fmtM2(s.ore0-s.ore)} t eksik · ~${fmtDur((s.ore0-s.ore)/Math.max(1e-9,rate))}`,`Ore ${fmtM2(s.ore0-s.ore)} t short · ~${fmtDur((s.ore0-s.ore)/Math.max(1e-9,rate))}`)}</span></div><div class="bar" aria-hidden="true"><div style="width:${Math.min(100,s.ore/s.ore0*100).toFixed(1)}%"></div></div>`:''}`;
   const a=astOf(s.ast), aLeft=s.astLeft==null?1:Math.max(0,s.astLeft/(oreRate()*AST_SECS)), sc=shipCost();
-  return `<article class="card mega planet"><div class="meta"><span>${T(`Gezegen ${s.n+1}`,`Planet ${s.n+1}`)}</span><span>${T(`Aşama ${Math.min(s.st+1,d.n)}/${d.n}`,`Phase ${Math.min(s.st+1,d.n)}/${d.n}`)}</span><span>${T(`%${pct}`,`${pct}%`)}</span></div>
-    <h3>${T(`${esc(d.name)} terraformu`,`Terraforming ${esc(d.name)}`)}</h3>
+  return `<article class="card mega planet" title="${T(`Bitince yatırımın ×${DEC(String(TF_PAY))}'i geri`,`On completion ×${TF_PAY} of the investment back`)}">
+    <div class="mhead"><div><small>${T(`Gezegen ${s.n+1} · aşama ${Math.min(s.st+1,d.n)}/${d.n}`,`Planet ${s.n+1} · phase ${Math.min(s.st+1,d.n)}/${d.n}`)}</small><h3>${T(`${esc(d.name)} terraformu`,`Terraforming ${esc(d.name)}`)}</h3></div><span class="mbonus">${megaBonusTxt(d.b)}</span></div>
     <div class="tcard">${planetSvg(d,f,s.on)}</div>
     <ol class="phases">${d.st.map((x,i)=>`<li class="${i<s.st?'done':i===s.st?'now':''}">${x}</li>`).join('')}</ol>
-    <dl class="kv"><dt>${T('Aşama','Phase')}</dt><dd style="font-family:var(--f-body)">${esc(d.st[Math.min(s.st,d.n-1)])}</dd><dt>${T('Aşama süresi','Phase time')}</dt><dd>~${fmtDur(d.wk)}</dd>
-      <dt>${T('Yatırılan','Invested')}</dt><dd>${fmt(s.paid)}</dd>
-      <dt>${T('Bitince','On completion')}</dt><dd>${T(`yatırımın ×${DEC(String(TF_PAY))}'i geri`,`×${TF_PAY} of the investment back`)}</dd>
-      <dt>${T('Kalıcı bonus','Permanent bonus')}</dt><dd class="pos">${megaBonusTxt(d.b)}</dd></dl>
     ${act}
-    ${doneL.length?`<div class="row mdone">${doneL.map(x=>`<span class="chip sell" title="${esc(megaBonusTxt(x.b))}">✓ ${esc(x.name)} · ${megaBonusTxt(x.b)}</span>`).join('')}</div>`:''}
+    ${doneL.length?`<div class="row mdone">${doneL.map(x=>`<span class="chip sell" title="${esc(megaBonusTxt(x.b))}">✓ ${esc(x.name)}</span>`).join('')}</div>`:''}
   </article>
-  <article class="card mega belt"><div class="meta"><span>${T('Asteroit madenciliği','Asteroid mining')}</span><span>${T(`${s.ships} gemi`,`${s.ships} ${s.ships===1?'ship':'ships'}`)}</span></div>
-    <h3>${T('Asteroit kuşağı','The asteroid belt')}</h3>
+  <article class="card mega belt" title="${T('Cevher yalnızca terraformda kullanılır.','Ore is only used for terraforming.')}">
+    <div class="mhead"><div><small>${T(`${s.ships} gemi · ${esc(a.n)} %${Math.round(aLeft*100)}`,`${s.ships} ${s.ships===1?'ship':'ships'} · ${esc(a.n)} ${Math.round(aLeft*100)}%`)}</small><h3>${T('Asteroit kuşağı','The asteroid belt')}</h3></div></div>
     <div class="tcard">${beltSvg(s)}</div>
-    <dl class="kv"><dt>${T('Cevher deposu','Ore in store')}</dt><dd>${fmtM2(Math.floor(s.ore))} t</dd>
-      <dt>${T('Kazım hızı','Mining rate')}</dt><dd>${T(`${DEC(rate.toFixed(rate<10?1:0))} t/sn`,`${rate.toFixed(rate<10?1:0)} t/s`)}</dd>
-      <dt>${T('Kazılan asteroit','Mining now')}</dt><dd style="font-family:var(--f-body)">${esc(a.n)} · ${T(`${a.t} tipi, ×${DEC(String(a.r))}`,`${a.t}-type, ×${a.r}`)} · ${T(`%${Math.round(aLeft*100)} kaldı`,`${Math.round(aLeft*100)}% left`)}</dd></dl>
-    <p class="note">${T('Cevher yalnızca terraformda kullanılır. Mega projelerden ve araştırmadan gelen inşaat hızı bonusları filoyu da hızlandırır; Hız ×2 reklamı da.','Ore is only used for terraforming. Build-speed bonuses from mega projects and research speed up the fleet too, and so does the Speed ×2 ad.')}</p>
-    <div class="row"><button class="btn wide" data-a="ship" ${S.cash<sc?'disabled':''}>${T('Madenci gemisi al','Buy a mining ship')} · ${fmt(sc)}</button></div>
+    <div class="belts"><div><span>${T('Depo','Store')}</span><b class="num">${fmtM2(Math.floor(s.ore))} t</b></div><div><span>${T('Hız','Rate')}</span><b class="num">${T(`${DEC(rate.toFixed(rate<10?1:0))} t/sn`,`${rate.toFixed(rate<10?1:0)} t/s`)}</b></div></div>
+    <div class="row mbtns"><button class="btn" data-a="ship" ${S.cash<sc?'disabled':''}>${T('Gemi al','Buy a ship')} · ${fmt(sc)}</button></div>
   </article>`;
 }
 
@@ -2792,7 +2798,7 @@ function render(){
   $('#tCount').textContent=firmLv()>=TENDER_LV&&(S.tenders||[]).length?String(S.tenders.length):'';
 
   $('#iWrap').hidden=firmLv()<TENDER_LV; out['#inst']=instHTML(); $('#iCount').textContent=S.inst?`${S.inst.got.length}/${INST.length}`:'';
-  $('#mWrap').hidden=firmLv()<TENDER_LV; out['#mega']=megaHTML()+(resOpen()?`<p class="note">${T('Araştırma merkezi Geliştirmeler sekmesinde.','The research centre is in the Upgrades tab.')} <button class="link" data-a="tab" data-c="up">${T('Ar-Ge\'ye git','Go to R&D')}</button></p>`:''); $('#resWrap').hidden=!megaOpen(); out['#research']=resHTML(); $('#mCount').textContent=S.mega&&S.mega.n?T(`${S.mega.n} TAMAMLANDI`,`${S.mega.n} COMPLETE`):'';
+  $('#mWrap').hidden=firmLv()<TENDER_LV; out['#mega']=megaHTML()+(resOpen()?`<p class="note">${T('Araştırma merkezi Geliştirmeler sekmesinde.','The research centre is in the Upgrades tab.')} <button class="link" data-a="tab" data-c="up">${T('Ar-Ge\'ye git','Go to R&D')}</button></p>`:''); $('#resWrap').hidden=!megaOpen(); out['#research']=resHTML(); $('#mCount').textContent=S.mega&&S.mega.n?T(`${S.mega.n} tamamlandı`,`${S.mega.n} complete`):'';
   $('#sWrap').hidden=!megaOpen(); out['#space']=spaceHTML(); $('#sCount').textContent=spaceDone()?T(`${spaceDone()} GEZEGEN`,`${spaceDone()} ${spaceDone()===1?'PLANET':'PLANETS'}`):'';
 
   /* listings */
