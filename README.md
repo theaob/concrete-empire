@@ -87,7 +87,7 @@ Testler: `npm install && npx playwright install chromium && npm test`.
 - Seviye eşiği `20·L²·1,07^(L−1)` (bot: sv. 10 ≈ 45 dk, 20 ≈ 3 sa, 25/mega ≈ 6 sa). Konut şantiyesi en az `MIN_BUILD=30` sn sürer;
   ihale ve mega proje boyutu da seviyenin kullanabileceği hızla (`lvRate`, `useM2`) sınırlı, fazla ekip hızı birikmez.
   Teslim edilen ihale ~1/40 seviye deneyim verir (`TENDER_XP`). Eski kayıtlar bir kez yarı seviyeye çevrildi (`lvMig2`).
-- Marka puanı başına: inşaat hızı +%4, gelir +%2, başlangıç sermayesi +%10, teslim deneyimi +%3 (v2.6'da %10/%5/%25, deneyim yok).
+- Marka puanı başına: inşaat hızı +%4, gelir +%2, başlangıç sermayesi +%10, teslim deneyimi +%3 (v2.6'da %10/%5/%25, deneyim yok). Azalan getiri: n puan, 40·ln(1+n/40) puan gibi işler (10 → 8,9; 80 → 44; 160 → 64), yoksa her yeniden kuruluş öncekinin iki katı puan getirip oyunu sınırsız hızlandırıyordu.
 - İtibar kazancı 100'e kalan mesafeyle orantılı (`addIti`); kayıplar tam düşer.
 
 **Dil**
@@ -114,7 +114,7 @@ Testler: `npm install && npx playwright install chromium && npm test`.
   kalan ihtiyacı aşmaz. Firma seviyesine göre kendiliğinden ayarlanır; hibeyi artıran geliştirme yok (`grantSecs`).
   Reklam hiçbir yerde kredi vermez; banka kredisi ve "Banka ilişkileri" geliştirmesi kaldırıldı. Eski borç sabit %1,5/ay
   faizle kira ve satıştan ödenmeye devam eder.
-- **Kira ×2 / Hız ×2:** Her reklam 3 dk açar, en fazla 30 dk'ya kadar uzar; süre gerçek saatle işler.
+- **Kira ×2 / Hız ×2:** Her reklam 10 dk açar, en fazla 30 dk'ya kadar uzar; süre gerçek saatle işler.
   Uygulama kapalıyken biriken kira katlanmaz.
 
 **Hata düzeltmeleri**

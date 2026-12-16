@@ -1146,7 +1146,7 @@ const dateStr=m=>MONTHS[m%12]+' '+(2027+Math.floor(m/12));
 let S=null, N=null;
 
 function newGame(){
-  S={crew:{kalfa:6,usta:4},runEarned:0,m2Run:0,month:0,cash:15*(1+BR_CASH*brand()),market:1,mHist:[1],listings:[],projects:[],up:{talk:0,arch:0,crew:0,supp:0,sales:0,scout:0,site:0},rep:0,iti:50,lv:1,xp:0,lvMig2:1,mat:{c:4200,s:27500,ch:[4200],sh:[27500]},profit:0,log:[],nextId:1,rank:0,tDone:0,pub:0};
+  S={crew:{kalfa:6,usta:4},runEarned:0,m2Run:0,month:0,cash:15*(1+BR_CASH*brEff()),market:1,mHist:[1],listings:[],projects:[],up:{talk:0,arch:0,crew:0,supp:0,sales:0,scout:0,site:0},rep:0,iti:50,lv:1,xp:0,lvMig2:1,mat:{c:4200,s:27500,ch:[4200],sh:[27500]},profit:0,log:[],nextId:1,rank:0,tDone:0,pub:0};
   refill(true);
   addLog(T('₺15 mn, bir baret ve ev sahibi numaralarıyla dolu bir telefon. Bir parsel seç.',`${fmt(15)}, a hard hat and a phone full of landowners' numbers. Pick a plot.`));
 }
@@ -1238,10 +1238,16 @@ const brand=()=>P.brand||0;
 /* Per brand point: build speed, all income, starting cash, firm experience. Kept small on purpose: a refound
    should make the next run quicker, not trivial (v2.6 had 10%/5%/25% and no XP, and 12 points halved a run). */
 const BR_SPD=0.04, BR_INC=0.02, BR_CASH=0.10, BR_XP=0.03;
-const brandXp=()=>1+BR_XP*brand();
+/* Diminishing returns: n points work like BR_SOFT·ln(1+n/BR_SOFT) points (10 → 8.9, 40 → 27.7, 160 → 64, 1000 → 130).
+   A refound adds every point this firm earned (held 50 + earned 51 → 101), and with linear bonuses each run earned
+   twice the points of the last one in less time: a bot that refounded whenever pending ≥ held reached level 279 and
+   2,560 points in 40 h, with no end. With this curve the same bot settles at runs of 8–11 h. */
+const BR_SOFT=40;
+const brEff=(n=brand())=>BR_SOFT*Math.log(1+Math.max(0,n)/BR_SOFT);
+const brandXp=()=>1+BR_XP*brEff();
 /* Finished mega projects stack on top: 'inc' on every income, 'spd' on build speed (see megaMul). */
-const brandMul=()=>(1+BR_INC*brand())*megaMul('inc');
-const brandSpd=()=>(1+BR_SPD*brand())*megaMul('spd');
+const brandMul=()=>(1+BR_INC*brEff())*megaMul('inc');
+const brandSpd=()=>(1+BR_SPD*brEff())*megaMul('spd');
 const saleMul=()=>brandMul()*megaMul('sale');
 const tenMul=()=>brandMul()*megaMul('ten');
 const m2ps=()=>CREWS.reduce((a,c)=>a+crewN(c.id)*c.m2,0)/(1-E('crew'))*brandSpd();
@@ -1269,8 +1275,10 @@ const APP_VERSION='3.0';
 const GAME_NAME='Concrete Empire';
 document.title=GAME_NAME;
 /* Ad boosts: each watched ad doubles rent or build speed for BOOST_MIN real minutes; more ads extend it, up to BOOST_MAX.
+   10 min (was 3): an ad every 15 min makes a run ~35 % faster, an ad every 30 min ~20 %, and past ~6 ads an hour the
+   boost is always on, so watching more gives nothing (with 3 min, 4 ads an hour gave only 15 %).
    Expiry is a wall-clock time, so a boost keeps counting down while the game is closed; rent paid for time away is not boosted. */
-const BOOST_MIN=3, BOOST_MAX=30;
+const BOOST_MIN=10, BOOST_MAX=30;
 const boostLeft=k=>Math.max(0,((S.boost||{})[k]||0)-Date.now());
 /* SIM is set while time away is being fast-forwarded (see accrueAway): no news, no daily tasks, no ad boosts. */
 let SIM=null;
@@ -1307,7 +1315,7 @@ function rebuildCompany(){
   const gain=brandPending();
   P.brand=brand()+gain; P.resets=(P.resets||0)+1; saveBrand();
   S=null; newGame(); TN=null; N=null; $('#neg').hidden=true;
-  addLog(gain?T(`Şirket yeniden kuruldu. Marka değeri +${gain}: inşaat hızı +%${Math.round(BR_SPD*100*brand())}, tüm gelirler +%${Math.round(BR_INC*100*brand())}.`,`Company refounded. Brand value +${gain}: build speed +${Math.round(BR_SPD*100*brand())}%, all income +${Math.round(BR_INC*100*brand())}%.`):T('Şirket yeniden kuruldu.','Company refounded.'),'good');
+  addLog(gain?T(`Şirket yeniden kuruldu. Marka değeri +${gain}: inşaat hızı +%${Math.round(BR_SPD*100*brEff())}, tüm gelirler +%${Math.round(BR_INC*100*brEff())}.`,`Company refounded. Brand value +${gain}: build speed +${Math.round(BR_SPD*100*brEff())}%, all income +${Math.round(BR_INC*100*brEff())}%.`):T('Şirket yeniden kuruldu.','Company refounded.'),'good');
   save(); setTab('game'); render();
 }
 const COST_K=1.15;   // global build-cost level (difficulty)
@@ -1339,8 +1347,9 @@ function pickDistrict(){
 }
 /* Company level: every delivered flat is experience. Higher levels bring bigger parcels — endlessly. */
 /* Experience to the next level grows faster than project size (~L²), so each level takes a little longer than the
-   last: in a bot run level 10 comes at ~45 min, 20 at ~3 h, 25 at ~5 h of play (v2.6: 33 min, 61 min, 77 min). */
-const lvlNeed=L=>Math.round(20*L*L*Math.pow(1.07,L-1));
+   last. v3.1 raised it 15 % so ad boosts matter more: a no-ad bot reaches level 10 at ~52 min, 20 at ~3.4 h,
+   40 at ~23 h; one Speed ×2 ad every 15 min gets to 40 ~35 % sooner (v2.6: 33 min, 61 min, 77 min). */
+const lvlNeed=L=>Math.round(23*L*L*Math.pow(1.07,L-1));
 const firmLv=()=>S.lv||1;
 const lvFloors=L=>Math.floor((L-1)*1.65);
 const lvUpf=L=>Math.floor((L-1)/2);
@@ -2748,7 +2757,7 @@ function render(){
     <div class="stat"><b>${T('Nakit','Cash')}</b><span>${fmt(S.cash)}</span></div>
     ${rentRate()>0?`<div class="stat" title="${T('Kiradaki dairelerin şu anki toplam geliri (1 sn = 1 hafta).','Current total income from rented units (1 s = 1 week).')}"><b>${T('Kira','Rent')}${boostMul('rent')>1?' ×2':''}</b><span class="up">${fmt(rentRate())} <small>/${T('sn','s')}</small></span></div>`:''}
     <div class="stat" title="${T(`Teslim edilen her daire firmaya deneyim kazandırır. Sonraki seviyeye ${lvlNeed(firmLv())-Math.floor(S.xp||0)} daire kaldı.`,`Every unit handed over earns the firm XP. ${lvlNeed(firmLv())-Math.floor(S.xp||0)} more units to the next level.`)}"><b>${T('Firma','Firm')}</b><span>${T('Sv.','Lv.')} ${firmLv()} <small class="xp">${T(`%${Math.floor((S.xp||0)/lvlNeed(firmLv())*100)}`,`${Math.floor((S.xp||0)/lvlNeed(firmLv())*100)}%`)}</small></span></div>
-    ${brand()?`<div class="stat" title="${T(`Her marka puanı inşaat hızını %${BR_SPD*100}, tüm gelirleri %${BR_INC*100}, firma deneyimini %${BR_XP*100} artırır.`,`Each brand point adds ${BR_SPD*100}% build speed, ${BR_INC*100}% to all income and ${BR_XP*100}% firm experience.`)}"><b>${T('Marka','Brand')}</b><span>${brand()}</span></div>`:''}
+    ${brand()?`<div class="stat" title="${T(`Marka: inşaat hızı +%${Math.round(BR_SPD*100*brEff())}, tüm gelirler +%${Math.round(BR_INC*100*brEff())}, firma deneyimi +%${Math.round(BR_XP*100*brEff())}. Her yeni puan biraz daha az ekler.`,`Brand: build speed +${Math.round(BR_SPD*100*brEff())}%, all income +${Math.round(BR_INC*100*brEff())}%, firm experience +${Math.round(BR_XP*100*brEff())}%. Each new point adds a little less.`)}"><b>${T('Marka','Brand')}</b><span>${brand()}</span></div>`:''}
     <div class="stat" title="${LANG==='en'?`Owners ask ${itiPts()>=0?DEC(String(itiPts()))+' pts less':DEC(String(-itiPts()))+' pts more'} when haggling${itiPat()>0?', patience +'+itiPat():itiPat()<0?', patience '+itiPat():''}. Sale prices ${((itiMul()-1)*100>=0?'+':'−')}${Math.abs(Math.round((itiMul()-1)*100))}%.`:`Pazarlıkta ev sahipleri ${itiPts()>=0?DEC(String(itiPts()))+' puan daha az':DEC(String(-itiPts()))+' puan daha fazla'} ister${itiPat()>0?', sabırları +'+itiPat():itiPat()<0?', sabırları '+itiPat():''}. Satış fiyatları ${((itiMul()-1)*100>=0?'+':'−')}%${Math.abs(Math.round((itiMul()-1)*100))}.`}"><b>${T('İtibar','Reputation')}</b><span class="${iti()>=50?'up':'down'}">${Math.floor(iti())}</span></div>
     ${S.debt>0.05?`<div class="stat"><b>${T('Borç','Debt')}</b><span class="down">${fmt(S.debt)}</span></div>`:''}`;
 
@@ -2836,7 +2845,7 @@ function render(){
   { const sp=S.projects.find(p=>p.status==='build'&&siteCapped(p));
     if(sp) out['#crews']=`<p class="note" style="grid-column:1/-1;margin:0">${T(`Şantiye tam hızda: ${fmtM2(siteM2(sp))} m²/sn kullanılıyor.`,`Site at full speed: using ${fmtM2(siteM2(sp))} m²/s.`)}</p>`+out['#crews']; }
   $('#m2tot').textContent=`${fmtM2(m2ps())} ${T('M²/SN','M²/S')}`;
-  const pend=brandPending(), bt=brandTotal(), pc=(k,n)=>T(`+%${Math.round(k*100*n)}`,`+${Math.round(k*100*n)}%`);
+  const pend=brandPending(), bt=brandTotal(), pc=(k,n)=>T(`+%${Math.round(k*100*brEff(n))}`,`+${Math.round(k*100*brEff(n))}%`);
   // pending points only count after a refound, so show them (and the bonus they'd give) next to the held values
   const nxt=k=>pend?`<small title="${T('Yeniden kurunca','After refounding')}">→ ${pc(k,bt)}</small>`:'';
   out['#brand']=`<div class="brand-top"><div><span>${T('Marka puanı','Brand points')}</span><b class="num">${brand()}${pend?`<small title="${T('Bekleyen','Pending')}">+${pend}</small>`:''}</b></div><div><span>${T('İnşaat hızı','Build speed')}</span><b class="num">${pc(BR_SPD,brand())}${nxt(BR_SPD)}</b></div><div><span>${T('Tüm gelirler','All income')}</span><b class="num">${pc(BR_INC,brand())}${nxt(BR_INC)}</b></div><div><span>${T('Deneyim','Experience')}</span><b class="num">${pc(BR_XP,brand())}${nxt(BR_XP)}</b></div></div>
