@@ -13,3 +13,4 @@ test-results/
 android/build/
 android/.gradle/
 android/local.properties
+tools/store-shots/saves.json
