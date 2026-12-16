@@ -667,6 +667,27 @@ body *{text-transform:none!important}
 @media (max-width:640px){.upgrp{grid-template-columns:1fr}.uitem .ubody>p:not(.fx){display:none}}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .uitem.c-neg{--u-t:#9a7be0} :root:not([data-theme="light"]) .uitem.c-build{--u-t:#3c8f95} :root:not([data-theme="light"]) .uitem.c-sale{--u-t:#d0567a} :root:not([data-theme="light"]) .uitem.c-fin{--u-t:#a06612} :root:not([data-theme="light"]) .uitem.c-tech{--u-t:#5a7fd0}}
 [data-theme="dark"] .uitem.c-neg{--u-t:#9a7be0} [data-theme="dark"] .uitem.c-build{--u-t:#3c8f95} [data-theme="dark"] .uitem.c-sale{--u-t:#d0567a} [data-theme="dark"] .uitem.c-fin{--u-t:#a06612} [data-theme="dark"] .uitem.c-tech{--u-t:#5a7fd0}
+/* Daily tasks: one card per task (bucket chip, progress, bar + reward), chest row for the bonus */
+.daily.card{background:none;border:0;box-shadow:none;padding:0}
+.dhead{justify-content:flex-start;font-size:14px;color:var(--muted);font-weight:600}
+.dhead>b{font-size:20px;color:var(--ink)}
+.dhead .streak{margin-left:auto}
+.chs{gap:10px}
+.ch{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px;border:0;border-radius:18px;background:var(--panel);box-shadow:0 3px 0 var(--card-sh)}
+.ch-top{display:flex;align-items:center;gap:8px}
+.ch-top .ch-p{margin-left:auto;font-weight:700;font-size:13px}
+.ch-top .link{font-size:13px}
+.bk{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;color:#fff;background:#7b5ea7}
+.bk.b1{background:#2f6a6e} .bk.b2{background:#9a5a1c}
+.ch-t{font-size:16px;font-weight:700;line-height:1.25}
+.ch-bot{display:flex;align-items:center;gap:10px}
+.ch-bot .bar{flex:1}
+.ch-r .btn{border-radius:14px}
+.rwd{border:0;background:var(--chip);color:var(--ink);font-weight:700;border-radius:12px;padding:8px 12px}
+.stamp{font-family:var(--f-body);font-weight:800;font-size:14px;border-radius:12px;transform:none}
+.fbonus{grid-template-columns:auto minmax(0,1fr) auto;border:0;border-radius:18px;background:var(--chip)}
+.fbonus.ready{border:0;background:var(--chip);box-shadow:inset 0 0 0 2px var(--hiviz)}
+.fbonus b{font-family:var(--f-body);font-size:15px}
 </style>
 
 <header class="hud" lang="tr">
@@ -726,7 +747,6 @@ body *{text-transform:none!important}
 <main class="upview" lang="tr" id="dayView" role="tabpanel" aria-labelledby="tab-day" hidden>
   <section>
     <h2 data-en="Daily tasks">Günlük görevler</h2>
-    <p class="lede" data-en="New tasks arrive every day. Claim the reward for finished tasks here; finish them all for a bonus.">Her gün yeni görevler gelir. Bitirdiğin görevin ödülünü buradan alırsın; hepsini bitirirsen ek ödül var.</p>
     <div class="card daily" id="daily"></div>
   </section>
 </main>
@@ -1496,24 +1516,23 @@ function progText(c){
 function dailyHTML(){
   const n=D.list.filter(c=>c.done).length;
   const rows=D.list.map((c,i)=>{
-    const C=CH[c.k], pct=c.done?100:clamp(c.p/c.goal*100,0,100), binary=!!C.goal;
+    const C=CH[c.k], pct=c.done?100:clamp(c.p/c.goal*100,0,100);
     const right=c.claimed?`<span class="stamp">${T('Ödendi','Paid')}</span>`
       :c.done?`<button class="btn" data-a="claim" data-id="${i}">${T(`${fmt(c.reward)} al`,`Claim ${fmt(c.reward)}`)}</button>`
       :`<span class="rwd num">${fmt(c.reward)}</span>`;
     return `<li class="ch${c.done?' is-done':''}${c.claimed?' is-paid':''}">
-      <div class="ch-main"><div class="meta"><span>${BUCKETS[C.b]}</span>${!c.done&&D.swaps>0?`<button class="link" data-a="swap" data-id="${i}">${T('Değiştir','Swap')}</button>`:''}</div>
-        <p class="ch-t">${esc(C.txt(c.t))}</p>
-        ${binary?`<p class="ch-p num">${progText(c)}</p>`:`<div class="bar"><div style="width:${pct}%"></div></div><p class="ch-p num">${progText(c)}</p>`}</div>
-      <div class="ch-r">${right}</div></li>`}).join('');
+      <div class="ch-top"><span class="bk b${C.b}">${BUCKETS[C.b]}</span>${!c.done&&D.swaps>0?`<button class="link" data-a="swap" data-id="${i}">${T('Değiştir','Swap')}</button>`:''}<span class="ch-p num">${progText(c)}</span></div>
+      <p class="ch-t">${esc(C.txt(c.t))}</p>
+      <div class="ch-bot"><div class="bar thick"><div style="width:${pct}%"></div></div><div class="ch-r">${right}</div></div></li>`}).join('');
   const all=D.list.every(c=>c.claimed);
   const bonus=D.bonusClaimed?`<span class="stamp">${T('Ödendi','Paid')}</span>`
     :all?`<button class="btn" data-a="bonus">${T(`${fmt(dailyBonus())} al`,`Claim ${fmt(dailyBonus())}`)}</button>`
     :`<span class="rwd num">${fmt(dailyBonus())}</span>`;
   const pips=Array.from({length:7},(_,i)=>`<i class="${i<D.streak?'on':''}"></i>`).join('');
-  return `<div class="dhead"><span class="meta"><span>${T(`${n}/3 tamam`,`${n}/3 done`)}</span><span>${T(`Yeni görevler ${untilMidnight()} sonra`,`New tasks in ${untilMidnight()}`)}</span></span>
+  return `<div class="dhead"><b class="num">${n}/3</b><span>${T(`Yenisi ${untilMidnight()} sonra`,`New in ${untilMidnight()}`)}</span>
       <span class="streak" title="${T('Ardışık günlerde üçünü de tamamla','Finish all three on consecutive days')}">${T('Seri','Streak')} <span class="pips">${pips}</span> <b class="num">${D.streak}</b></span></div>
     <ol class="chs">${rows}</ol>
-    <div class="fbonus${all?' ready':''}"><div><b>${T('Ustabaşı primi',"Foreman's bonus")}</b><p>${T('Bugün üç ödülü de al. Serideki her gün %25 ekler, en fazla +%150.','Claim all three rewards today. Each streak day adds 25%, up to +150%.')}${D.best?T(` En iyi seri: ${D.best} gün.`,` Best streak: ${D.best} ${D.best===1?'day':'days'}.`):''}</p></div><div class="ch-r">${bonus}</div></div>`;
+    <div class="fbonus${all?' ready':''}"><svg class="chest" width="40" height="34" viewBox="0 0 40 34" aria-hidden="true"><rect x="2" y="12" width="36" height="20" rx="3" fill="var(--crane)"/><path d="M2 14a18 10 0 0 1 36 0z" fill="var(--btn-sh)"/><rect x="16" y="12" width="8" height="10" rx="1" fill="var(--hiviz)"/></svg><div><b>${T('Üçünü bitir, sandığı aç','Finish all three, open the chest')}</b></div><div class="ch-r">${bonus}</div></div>`;
 }
 
 /* Construction stage: the signed project is the main event until it sells out.
