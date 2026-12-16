@@ -7,11 +7,14 @@ içerik derecelendirmesi cevapları, kapalı test adımları.
 |---|---|
 | `../icon-512.png` | Ana mağaza kaydı › Uygulama simgesi (512×512) |
 | `feature-graphic-tr.png`, `feature-graphic-en.png` | Ana mağaza kaydı › Öne çıkan grafik (1024×500) |
-| `screenshots/tr/1-5.png`, `screenshots/en/1-5.png` | Ana mağaza kaydı › Telefon ekran görüntüleri (1080×2160) |
+| `screenshots/tr/1-7.png`, `screenshots/en/1-7.png` | Ana mağaza kaydı › Telefon ekran görüntüleri (1080×2160) |
 | `../privacy.html` | Uygulama içeriği › Gizlilik politikası (GitHub Pages adresi, aşağıda) |
 | CI'daki **aab** artifact'i | Test › Kapalı test › Yeni sürüm oluştur |
 
-Ekran görüntüleri Playwright ile oyunun kendisinden alındı (400×800, ×2,7).
+Ekran görüntüleri (v3.0 arayüzü) Playwright ile oyunun kendisinden alındı (400×800, ×2,7): 1 şantiye, 2 pazarlık, 3 ekipler,
+4 ihale masası, 5 araştırma enstitüsü, 6 mega proje, 7 uzay çağı. 1–4 gündüz, 5–7 gece teması. Yeniden üretmek için:
+`node tools/store-shots/gen-saves.mjs 0.08 0.5 4 12 21 32 && node tools/store-shots/shoot.mjs docs/play-store/screenshots`
+(bot, sabit tohumla oynar ve o saatlerdeki kaydı alır).
 
 ## AAB nereden gelir
 
@@ -23,7 +26,7 @@ uygulama imzalama anahtarıyla imzalar. Dosya adında `-TESTKEY` varsa secret'la
 - targetSdk 36 (Android 16): Google Play, 31 Ağustos 2026'dan sonra yeni uygulamalarda bunu ister. minSdk 24.
 - Her yeni yüklemede `android/build.sh` içindeki `VERSION_CODE` bir artmalı; Play aynı numarayı ikinci kez kabul etmez.
 - Play'den kurulan sürüm Google'ın anahtarıyla imzalanacağı için itch.io'daki APK'nın üstüne kurulmaz
-  (ve tersi). Oyuncu kaydını Ayarlar › Kayıt kodu ile taşır.
+  (ve tersi). v3.0'dan beri kayıt kodu yok; kayıt cihazda kalır.
 
 ## Gizlilik politikası adresi
 
@@ -41,30 +44,46 @@ uygulama imzalama anahtarıyla imzalar. Dosya adında `-TESTKEY` varsa secret'la
 **Uygulama adı** (en çok 30): `Concrete Empire: İnşaat Tycoon`
 
 **Kısa açıklama** (en çok 80):
-> Arsa sahibiyle kat karşılığı pazarlık et, bina dik, daireleri sat ya da kirala!
+> Kat karşılığı pazarlık et, bina dik, ihale kazan, mega projelerle uzaya uzan!
 
 **Tam açıklama** (en çok 4000):
 
 ```
-Concrete Empire'da küçük bir müteahhit olarak başlıyorsun. Arsa sahipleriyle kat karşılığı pazarlık et, binayı kendi cebinden yap, kalan daireleri sat ya da kiraya ver. Firmanı büyüt, tek bloktan koca sitelere, sonunda devlet ihalelerine uzan!
+Concrete Empire'da küçük bir müteahhit olarak başlıyorsun. Arsa sahipleriyle kat karşılığı pazarlık et, binayı kendi cebinden yap, daireleri sat ya da kirala. Tek bloktan koca sitelere, devlet ihalelerine, mega projelere ve sonunda uzaya uzan!
 
 🤝 GERÇEK BİR PAZARLIK
-Her ev sahibinin bir mizacı ve sabrı var. Kaç daire vereceğini, ne kadar nakit ekleyeceğini sen belirlersin. Fazla sıkıştırırsan masadan kalkar, yeni parsel gelir.
+Her arsa sahibinin bir mizacı ve sabrı var. Kaç daire vereceğini, ne kadar nakit ekleyeceğini sen belirlersin. Kârlı aralığı ve zarar uyarısını ekranda görürsün; fazla sıkıştırırsan masadan kalkar.
 
-🏗️ ŞANTİYEYİ İZLE
-Hafriyat, temel, betonarme karkas, duvar, cephe… Bina kat kat yükselir. Şantiyeye dokunarak işi hızlandır.
+🏗️ CANLI ŞANTİYE
+Hafriyattan çatıya bina kat kat yükselir. Gündüz ve gece temalı yeni arayüz, telefona göre tasarlanmış alt menü. Şantiyeye dokunarak işi hızlandır.
+
+🧑‍💼 EMLAK MÜDÜRÜ VE ÇEVRİMDIŞI İNŞAAT
+Sen yokken emlak müdürün parselleri imzalar, inşaat sürer, kiralar işler. Gece bekçisi tutarsan firma saatlerce çalışmaya devam eder. Döndüğünde ne kazandığını görürsün.
 
 🏠 SAT YA DA KİRALA
-Teslimde daireleri tek seferde sat ya da kiraya verip düzenli kira geliri kur. Ekonomik, Standart ya da Lüks kalite seç; kalite fiyatı ve itibarını etkiler.
+Teslimde hepsini sat, yarısını kirala ya da hepsini kiraya ver. Ekonomik, Standart ya da Lüks kalite seç; kalite fiyatı ve itibarını etkiler.
 
 📈 FİRMANI BÜYÜT
-Kalfa, usta ekibi, kalıpçı ve demirci ekipleri tut; geliştirmelerle firmanı güçlendir. Çimento ve demir fiyatlarını takip et. Görevleri tamamla, itibarını yükselt.
+Kalfa, usta, kalıpçı ve demirci ekipleri, beton pompası, kule vinç, beton santrali… Geliştirmelerle firmanı güçlendir, günlük görevleri tamamla.
 
 🏛️ DEVLET İHALELERİ
-Firma seviyesi 20'de okul, üniversite, köprü, tünel, otoyol, baraj ve havalimanı ihaleleri açılır.
+Okul, üniversite, köprü, tünel, otoyol, baraj ve havalimanı. Hakediş ya da yap-işlet-devret modelini seç, komisyonla pazarlık et. İstersen zarf ver; ama soruşturma riskini de göze al!
+
+🔬 ARAŞTIRMA ENSTİTÜSÜ
+İnşaat Teknolojileri Araştırma Enstitüsü'nü kur: kendiliğinden yerleşen beton, prefabrik modüller, BIM, deprem izolatörleri, 3B beton baskı ve daha fazlası.
+
+🏟️ MEGA PROJELER
+Şehir hastanesi, olimpiyat stadyumu, hızlı tren hattı, bin metrelik kule, yapay ada, kanal, akıllı şehir ve Uluslararası Uzay Araştırmaları Merkezi. Her biri firmana kalıcı bir bonus kazandırır.
+
+🚀 UZAY ÇAĞI
+Araştırma merkezinde uzay teknolojileri geliştir, asteroit kuşağına maden gemileri gönder; Ay'ı, Mars'ı, Venüs'ü ve ötesini terraform et.
+
+⭐ MARKA DEĞERİ
+Firmayı yeniden kur, bu şirkette kazandığın tüm marka puanlarını al ve daha güçlü başla.
 
 ✔ Sonu olmayan oyun, kendi hızında oyna
-✔ İnternet gerekmez, hesap gerekmez
+✔ Oynamak için internet ve hesap gerekmez
+✔ İsteğe bağlı ödüllü reklamlar: yalnızca sen basınca
 ✔ Google Play Games başarımları ve liderlik tabloları
 ✔ Türkçe ve İngilizce
 ```
@@ -74,35 +93,74 @@ Firma seviyesi 20'de okul, üniversite, köprü, tünel, otoyol, baraj ve havali
 **App name** (max 30): `Concrete Empire: Build Tycoon`
 
 **Short description** (max 80):
-> Haggle with landowners, raise apartment blocks, then sell or rent out the units!
+> Haggle for land, raise towers, win tenders and build your way to space!
 
 **Full description** (max 4000):
 
 ```
-In Concrete Empire you start as a small contractor. Strike flat-for-land deals with landowners: they give you the plot, you build out of your own pocket and hand them the agreed number of units. The rest are yours to sell or rent out. Grow from single blocks to huge estates, and finally to government tenders!
+In Concrete Empire you start as a small contractor. Strike flat-for-land deals with landowners: they give you the plot, you build out of your own pocket and hand them the agreed units. The rest are yours to sell or rent out. Grow from single blocks to huge estates, government tenders, mega projects and finally space!
 
 🤝 REAL HAGGLING
-Every landowner has a temper and limited patience. You decide how many units to give and how much cash to add. Push too hard and they walk away from the table.
+Every landowner has a temper and limited patience. You decide how many units to give and how much cash to add. The profitable range and loss warnings are on screen; push too hard and they walk away.
 
-🏗️ WATCH YOUR SITE RISE
-Excavation, foundation, concrete frame, walls, facade… the building goes up floor by floor. Tap the site to speed things up.
+🏗️ A LIVING SITE
+The building rises floor by floor, from excavation to roof. A new day and night UI with a bottom bar made for phones. Tap the site to speed things up.
+
+🧑‍💼 ESTATE MANAGER AND OFFLINE BUILDING
+While you're away your estate manager signs plots, construction keeps going and rent keeps coming in. Hire a night watchman and the firm works for hours. See what you earned when you come back.
 
 🏠 SELL OR RENT
-On handover, sell every unit at once or rent them out for steady income. Pick Economy, Standard or Luxury quality; it changes prices and your reputation.
+On handover sell all, rent out half or rent out all. Pick Economy, Standard or Luxury quality; it changes prices and your reputation.
 
 📈 GROW YOUR FIRM
-Hire foremen, master crews, formwork and rebar teams, and invest in upgrades. Keep an eye on cement and rebar prices. Complete tasks and build your reputation.
+Foremen, master crews, formwork and rebar teams, concrete pumps, tower cranes, batching plants… Invest in upgrades and complete daily tasks.
 
 🏛️ GOVERNMENT TENDERS
-At firm level 20, schools, universities, bridges, tunnels, motorways, dams and airports unlock.
+Schools, universities, bridges, tunnels, motorways, dams and airports. Pick progress billing or build-operate-transfer and haggle with the commission. Slip an envelope if you dare, but mind the investigation!
+
+🔬 RESEARCH INSTITUTE
+Found the Construction Technologies Research Institute: self-compacting concrete, prefab modules, BIM, seismic isolators, 3D concrete printing and more.
+
+🏟️ MEGA PROJECTS
+City hospital, Olympic stadium, high-speed rail line, kilometre-high tower, artificial island, ship canal, smart city and the International Space Research Centre. Each gives your firm a permanent bonus.
+
+🚀 SPACE ERA
+Develop space technologies in the research centre, send mining ships to the asteroid belt, and terraform the Moon, Mars, Venus and beyond.
+
+⭐ BRAND VALUE
+Refound your firm, keep every brand point this company earned and start stronger.
 
 ✔ Endless game, play at your own pace
-✔ No internet, no account needed
+✔ No internet or account needed to play
+✔ Optional rewarded ads, only when you tap
 ✔ Google Play Games achievements and leaderboards
 ✔ English and Turkish
 ```
 
 **Kategori:** Oyun › Simülasyon. **Etiketler:** Tycoon, İnşaat, Boşta kalma (idle), Tek oyunculu, Çevrimdışı.
+
+### Sürüm notları 3.0 (vc20)
+
+Play Console › sürüm › "Bu sürümdeki yenilikler" kutusuna etiketleriyle birlikte yapıştır (dil başına en çok 500 karakter):
+
+```
+<tr-TR>
+3.0: Yepyeni görünüm!
+• Gündüz ve gece temalı yeni arayüz, alt menüden 5 sekme
+• Yeni uygulama simgesi
+• Tüm ekranlar sadeleşti, telefonda daha rahat dokunma
+• Marka değeri Menü'ye taşındı
+• Küçük ekranlarda Geliştir sekmesinin yana kayması düzeltildi
+</tr-TR>
+<en-US>
+3.0: A whole new look!
+• New day and night UI with 5 tabs in a bottom bar
+• New app icon
+• Simpler screens, easier tapping on phones
+• Brand value moved to Menu
+• Fixed the Upgrades tab sliding sideways on small screens
+</en-US>
+```
 
 ---
 
