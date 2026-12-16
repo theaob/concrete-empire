@@ -298,7 +298,10 @@ for (const lang of ['tr', 'en']) {
     clearInterval(window.__kkTimer); S.cash = 1e6; S.auto = false; S.crew = { kalfa: 50, usta: 40, kalip: 30, pompa: 20 };
     for (let i = 0; i < 300 && busy(); i++) step();
     S.lv = TENDER_LV; S.listings = []; S.tenders = []; refillTenders();
-    const t = S.tenders[0]; openTender(t.id); document.querySelector('[data-a="tmodel"][data-c="hak"]').click();
+    const t = S.tenders[0];
+    // limit in the middle of its band: with a random limit near the top the refused bid can't narrow the band (flaky check)
+    t.maxHak = Math.round((t.rng.hak[0] + t.rng.hak[1]) * 50) / 100;
+    openTender(t.id); document.querySelector('[data-a="tmodel"][data-c="hak"]').click();
     const [lo0, hi0] = tRng(t, 'hak'), inBand = lo0 <= t.maxHak && t.maxHak <= hi0, zone = !!document.querySelector('.zone.tz .mb');
     TN.bid = Math.min(35, Math.ceil(t.maxHak * 100) + 1); tBid();
     const narrowed = tRng(t, 'hak')[1] < hi0 && tRng(t, 'hak')[1] >= t.maxHak;
