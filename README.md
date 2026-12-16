@@ -55,9 +55,9 @@ Testler: `npm install && npx playwright install chromium && npm test`.
 ## Mevcut durum (sürüm 3.0)
 
 **Arayüz**
-- 3.0'da yeni "canlı şantiye" görünümü: gündüz/gece teması (Menü > Tema: Otomatik/Gündüz/Gece), Rubik yazı tipi gömülü.
+- 3.0'da yeni "canlı şantiye" görünümü: gündüz/gece teması (Ayarlar ⚙ > Tema: Otomatik/Gündüz/Gece), Rubik yazı tipi gömülü.
 - Üst bar: nakit, firma seviyesi, itibar (kira, marka, borç varsa onlar da). Net değer, çimento/demir ve haber şeridi yok.
-- Telefonda (≤640 px) beş sekme (Şantiye, Geliştir, Görevler, İhale, Menü) ekranın altındaki gezinme çubuğundadır.
+- Telefonda (≤640 px) dört sekme (Şantiye, Geliştir, Görevler, İhale) ekranın altındaki gezinme çubuğundadır; ayarlar üst çubuktaki ⚙ düğmesinden açılır. Araştırma enstitüsü ve marka değeri Geliştir sekmesindedir.
   Dokunulan her düğme en az 40–44 px yüksekliğindedir (tests/smoke.mjs bunu denetler).
 - Şantiye başlığında yüzde / "Teslim" damgası tek satırda kalır.
 - "Maketten daire sat" ve hibe butonları tam genişlik.
