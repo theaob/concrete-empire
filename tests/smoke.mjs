@@ -502,7 +502,7 @@ for (const lang of ['tr', 'en']) {
     P.brand = 10; const xp = brandXp();
     return { secs, note, grows, xp, l25: lvlNeed(25), tenderOk };
   });
-  const ok = r.secs >= 29 && r.note && r.grows && r.tenderOk && Math.abs(r.xp - 1.3) < 1e-9 && !errors.length;
+  const ok = r.secs >= 29 && r.note && r.grows && r.tenderOk && Math.abs(r.xp - (1 + 0.03 * 40 * Math.log(1 + 10 / 40))) < 1e-9 && !errors.length;
   console.log(`[pace] capped build took ${r.secs}s (min 30), capped note=${r.note}, level need grows=${r.grows}, lv25 need=${r.l25}, brand 10 xp=x${r.xp}, tenders sized by level not raw speed=${r.tenderOk}`);
   if (!ok) { console.error('[pace] build floor / level curve check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
@@ -525,10 +525,12 @@ for (const lang of ['tr', 'en']) {
     const shown = /\+51/.test(document.getElementById('brand').textContent);
     rebuildCompany(); const after = brand(), pend0 = brandPending();
     rebuildCompany(); const again = brand();
-    return { pend, shown, after, pend0, again };
+    // bonuses have diminishing returns: the first points count almost fully, doubling 160 points adds far less than double
+    const soft = brEff(1) > 0.98 && brEff(160) < 1.6 * brEff(80) && brEff(320) > brEff(160);
+    return { pend, shown, after, pend0, again, soft };
   });
-  const ok = r.pend === 51 && r.shown && r.after === 101 && r.pend0 === 0 && r.again === 101 && !errors.length;
-  console.log(`[prestige] pending=${r.pend} (want 51), panel shows +51=${r.shown}, after refound=${r.after} (want 101), instant refound adds nothing=${r.again === 101}`);
+  const ok = r.pend === 51 && r.shown && r.after === 101 && r.pend0 === 0 && r.again === 101 && r.soft && !errors.length;
+  console.log(`[prestige] pending=${r.pend} (want 51), panel shows +51=${r.shown}, after refound=${r.after} (want 101), instant refound adds nothing=${r.again === 101}, diminishing bonus=${r.soft}`);
   if (!ok) { console.error('[prestige] refound points check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
