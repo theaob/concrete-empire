@@ -462,6 +462,31 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[pace] build floor / level curve check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// Prestige: a refound adds every brand point this firm earned on top of the held ones (held 50, firm earned 51 → 101),
+// and refounding right away gives nothing.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer);
+    P.brand = 50; P.resets = 1; P.all = BRAND_BASE * Math.pow(200, 3); S.runEarned = 0;
+    earn(BRAND_BASE * Math.pow(51, 3));
+    const pend = brandPending(); setTab('up'); render();
+    const shown = /\+51/.test(document.getElementById('brand').textContent);
+    rebuildCompany(); const after = brand(), pend0 = brandPending();
+    rebuildCompany(); const again = brand();
+    return { pend, shown, after, pend0, again };
+  });
+  const ok = r.pend === 51 && r.shown && r.after === 101 && r.pend0 === 0 && r.again === 101 && !errors.length;
+  console.log(`[prestige] pending=${r.pend} (want 51), panel shows +51=${r.shown}, after refound=${r.after} (want 101), instant refound adds nothing=${r.again === 101}`);
+  if (!ok) { console.error('[prestige] refound points check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 // Space era: locked until the International Space Research Centre (8th mega project) is done; then the fleet mines ore every second, a terraform
 // phase needs both cash and ore, the finished planet returns the stake plus TF_PAY and adds its bonus, the research
 // centre speeds up during a phase, and a save from before the space era opens it without errors.
