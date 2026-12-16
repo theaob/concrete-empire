@@ -140,7 +140,6 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 .bsvg .edge.fac{fill:var(--facade)}
 .bsvg .w{transition:fill .25s ease}
 .bsvg .w.m{fill:var(--hiviz)} .bsvg .w.o{fill:var(--rust)}
-.bsvg .cur{fill:var(--ink);fill-opacity:.45}
 .bsvg .scf{fill:none;stroke:var(--hiviz);stroke-width:1;stroke-dasharray:3 2}
 .bsvg .pln{fill:none;stroke:var(--ghost);stroke-width:1;stroke-dasharray:3 3}
 .bsvg .gnd{stroke:var(--ink);stroke-width:2.5}
@@ -218,7 +217,6 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 .tcard svg{max-width:100%;height:auto}
 .stage-pic .infra{max-height:min(48vh,380px)}
 .tsheet .preview svg{max-width:100%;height:auto}
-.bsvg .lamp{fill:var(--panel)} .bsvg .rnt{stroke:var(--ink);stroke-width:.8;stroke-opacity:.5}
 .card .row .btn{font-size:14px;padding:6px 10px}
 .tag{font-family:var(--f-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:1px 5px;border-radius:2px;border:1px solid currentColor;margin-left:6px;font-weight:500;vertical-align:1px}
 .tag.t-q{color:var(--ok)} .tag.t-s{color:var(--muted)} .tag.t-c{color:var(--rust)} .tag.caught{color:#fff;background:var(--bad);border-color:var(--bad)}
@@ -1616,7 +1614,7 @@ function siteSvg(p,f,B={}){
   const sideL=64, sideR=38, roofH=13, top=34, gY=top+fl*FH, pitD=14, H=gY+pitD+6, W=sideL+bw+sideR, x0=sideL, x1=x0+bw;
   const done=f>=1, U=fl*upf;
   /* several blocks share one drawing: window colours follow the whole project's split */
-  const nb=B.nb||1, bi=B.bi||0, Ut=nb*U, k=(p.U||U)/Ut, oD=Math.round((p.o||0)/k), soldD=Math.round((p.sold||0)/k), rentD=Math.round((p.rentN||0)/k), devD=Ut-oD, first=bi===0, last=bi===nb-1;
+  const nb=B.nb||1, bi=B.bi||0, Ut=nb*U, k=(p.U||U)/Ut, oD=Math.round((p.o||0)/k), first=bi===0, last=bi===nb-1;
   const frameF=ph01(f,PH.frame)*fl, frameN=Math.floor(frameF+1e-9), frameFrac=frameF-frameN;
   const wallF=Math.min(frameF,ph01(f,PH.wall)*fl);
   const roofR=ph01(f,PH.roof), plF=ph01(f,PH.plaster)*fl;
@@ -1624,14 +1622,6 @@ function siteSvg(p,f,B={}){
   const cols=[x0+1.5]; for(let c=1;c<upf;c++) cols.push(x0+pad+c*UW); cols.push(x1-1.5);
   const winX=c=>x0+pad+c*UW+3, fy=i=>gY-(i+1)*FH;      // floor i spans fy(i)..fy(i)+FH
   const devIdx=[]; for(let i=0;i<U;i++){ const g=bi*U+i; devIdx[i]=isOwner(g,Ut,oD)?-1:g-Math.floor(g*oD/Ut); }
-  /* after handover: curtains on sold units, a lamp on rented ones. They sit in one group per block so that
-     a sale only swaps this group (drawPic) instead of rebuilding the whole drawing. */
-  const occ=()=>{ let o=''; for(let u=0;u<U;u++){ const d=devIdx[u]; if(d<0) continue;
-    const wx=winX(u%upf), wy=fy(Math.floor(u/upf))+4;
-    if(d<soldD) o+=`<rect class="cur" x="${wx}" y="${wy+(FH-8)/2}" width="${UW-6}" height="${(FH-8)/2}"/>`;
-    else if(d>=devD-rentD) o+=`<circle class="lamp" cx="${wx+(UW-6)/2}" cy="${wy+2.5}" r="1.6"/><path class="rnt" d="M${wx+1} ${wy+FH-9.5}h${UW-8}"/>`; }
-    return o; };
-  if(B.occ) return occ();
   const s=[];
   if(first) s.push(`<defs>
     <pattern id="brk" width="8" height="4" patternUnits="userSpaceOnUse"><rect class="brk-bg" width="8" height="4"/><path class="brk-ln" d="M0 .5H8M0 2.5H8M2 .5V2.5M6 2.5V4.5"/></pattern>
@@ -1701,7 +1691,6 @@ function siteSvg(p,f,B={}){
       }
     }
   }
-  if(done) s.push(`<g class="occ" data-b="${bi}">${occ()}</g>`);
   if(done||plF>=fl) s.push(`<rect class="door" x="${x0+bw/2-5}" y="${gY-11}" width="10" height="11"/>`);
   if(f>=PH.frame[0]||done) s.push(`<rect class="edge" x="${x0}" y="${gY-Math.min(fl,Math.max(frameF,done?fl:0))*FH}" width="${bw}" height="${Math.min(fl,Math.max(frameF,done?fl:0))*FH}"/>`);
 
@@ -1789,21 +1778,15 @@ function siteNear(p,f,B){
   return `<svg class="bsvg live multi" viewBox="0 0 ${tw.toFixed(1)} ${th.toFixed(1)}" width="${(tw*2).toFixed(0)}" height="${(th*2).toFixed(0)}" aria-hidden="true"><rect class="sky" x="0" y="0" width="${tw}" height="${th}" rx="3"/><rect class="soil" x="0" y="${fg.toFixed(1)}" width="${tw}" height="${(th-fg).toFixed(1)}"/>${parts.join('')}</svg>`;
 }
 /* The site drawing is the heaviest part of the page, so it lives outside the per-second morph:
-   it is redrawn only when what it shows changes (sales and lettings in 40 steps after handover). */
+   it is redrawn only when what it shows changes. After handover it stays as it is: sales and lettings are not drawn. */
 let PICQ=null;
 function drawPic(){
   const p=PICQ; PICQ=null; const el=document.querySelector('#stage .pic'); if(!el||!p) return;
-  const building=p.status==='build', f=building?p.prog/p.months:1, dev=Math.max(1,p.dev||1), q=n=>Math.round((n||0)/dev*40);
-  const kb=building?`${p.id}|b|${f.toFixed(4)}|${p.stalled?1:0}|${p.pend?1:0}`:`${p.id}|${p.status}|${p.o}`, k=building?kb:`${kb}|${q(p.sold)}|${q(p.rentN)}`;
+  const building=p.status==='build', f=building?p.prog/p.months:1;
+  const k=building?`${p.id}|b|${f.toFixed(4)}|${p.stalled?1:0}|${p.pend?1:0}`:`${p.id}|done|${p.o}`;
   if(el._k===k) return;
-  const m=picModel(p), B=m.blocks||1;
-  if(!building&&el._kb===kb){
-    /* same handed-over drawing, only sales or lettings moved: swap the curtains and lamps, leave the rest alone */
-    const g=el.querySelectorAll('g.occ');
-    if(g.length===B){ g.forEach(n=>{ n.innerHTML=B===1?siteSvg(m,1,{occ:1}):siteSvg(m,1,{bi:+n.dataset.b,nb:B,occ:1}); }); el._k=k; return; }
-  }
-  const again=el._kb===kb;   /* same picture redrawn: one-shot motion (windows, bunting) has already played */
-  el._k=k; el._kb=kb; const seen=shapeKeys(el); el.innerHTML=siteMulti(m,f); syncLoops(el,seen,again);
+  const m=picModel(p);
+  el._k=k; const seen=shapeKeys(el); el.innerHTML=siteMulti(m,f); syncLoops(el,seen);
 }
 /* The site picture is redrawn as work progresses; looping animations (crane, crew, trucks) would restart
    from frame 0 on every redraw. Pin each looping animation to the page clock so a redraw carries on mid-motion. */
@@ -1811,13 +1794,13 @@ function drawPic(){
    shapes that were already on screen jump straight to their end state. */
 const shapeKey=n=>`${n.classList.contains('glass')?'g':'w'}|${n.parentElement?.closest('[transform]')?.getAttribute('transform')||''}|${n.getAttribute('x')}|${n.getAttribute('y')}`;
 function shapeKeys(el){ const s=new Set(); el.querySelectorAll('rect.w,rect.glass').forEach(n=>s.add(shapeKey(n))); return s; }
-function syncLoops(el,seen,again){
+function syncLoops(el,seen){
   if(!el.getAnimations) return;
   const now=document.timeline?.currentTime;
   for(const a of el.getAnimations({subtree:true})){
     try{
       if(a.effect?.getTiming().iterations===Infinity){ if(now!=null) a.currentTime=now; }
-      else if(again||seen&&seen.has(shapeKey(a.effect.target))) a.finish();
+      else if(seen&&seen.has(shapeKey(a.effect.target))) a.finish();
     }catch(e){}
   }
 }
@@ -1895,7 +1878,7 @@ function stageHTML(p){
     <div class="stage-body">
       <div class="stage-pic${building?' tap':''}"${building?` data-a="rush" data-id="${p.id}" role="button" tabindex="0" aria-label="${T(`İnşaatı hızlandır: dokunuş başına ${fmtM2(tapM2(p))} m²`,`Speed up: ${fmtM2(tapM2(p))} m² per tap`)}"`:''}>${symTags(p)}<div class="pic" data-own="${p.id}"></div>
         ${building?`<p class="tap-hint">${T(`Şantiyeye dokun · dokunuş başına +${fmtM2(tapM2(p))} m², ${fmt(tapM2(p)*costPerM2(p))}`,`Tap the site · +${fmtM2(tapM2(p))} m² per tap, ${fmt(tapM2(p)*costPerM2(p))}`)}</p>`:''}
-        ${building?'':`<div class="legend"><span><i style="background:var(--hiviz)"></i>${T('Senin','Yours')}</span><span><i style="background:var(--rust)"></i>${T('Ev sahibi','Owner')}</span><span><i style="background:linear-gradient(var(--hiviz) 50%,var(--ink) 50%)"></i>${T('Satıldı','Sold')}</span>${p.rentN?`<span><i style="background:radial-gradient(circle at 50% 30%,var(--panel) 30%,var(--hiviz) 34%)"></i>${T('Kirada','Rented')}</span>`:''}</div>`}</div>
+        ${building?'':`<div class="legend"><span><i style="background:var(--hiviz)"></i>${T('Senin','Yours')}</span><span><i style="background:var(--rust)"></i>${T('Ev sahibi','Owner')}</span></div>`}</div>
       <div class="stage-info">
         ${decision}
         ${building?policyHTML():''}

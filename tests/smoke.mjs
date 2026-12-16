@@ -230,7 +230,7 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[notify] reminder bridge check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
-// Handover drawing: once a building is handed over, sales only swap the curtains and lamps; the windows are not redrawn.
+// Handover drawing: once a building is handed over, sales and lettings leave the drawing alone (no per-unit colours).
 {
   const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
   await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
@@ -247,16 +247,18 @@ for (const lang of ['tr', 'en']) {
     p.U = p.fl * p.upf * p.blocks; p.o = Math.round(p.U * .4); p.dev = p.U - p.o;
     S.stageId = p.id; render();
     const pic = document.querySelector('#stage .pic'), w0 = pic.querySelector('rect.w');
-    p.sold = Math.floor(p.dev / 2); render();
-    return { same: pic.querySelector('rect.w') === w0, cur: pic.querySelectorAll('rect.cur').length, groups: pic.querySelectorAll('g.occ').length };
+    const svg0 = pic.innerHTML;
+    p.sold = Math.floor(p.dev / 2); p.rentN = 3; render();
+    return { same: pic.querySelector('rect.w') === w0 && pic.innerHTML === svg0, occ: pic.querySelectorAll('g.occ,rect.cur,circle.lamp').length,
+      legend: !/Satıldı|Kirada/.test(document.querySelector('#stage .legend')?.textContent || '') };
   });
-  const ok = r && r.same && r.cur > 0 && r.groups === 3 && !errors.length;
-  console.log(`[handover] windows kept on sale=${r && r.same}, curtains=${r && r.cur}, occupancy groups=${r && r.groups}`);
+  const ok = r && r.same && r.occ === 0 && r.legend && !errors.length;
+  console.log(`[handover] drawing untouched on sale=${r && r.same}, unit marks=${r && r.occ}, legend without sold/rented=${r && r.legend}`);
   if (!ok) { console.error('[handover] drawing update check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
 // Big sites are drawn symbolically: at most 3 blocks of 10 floors whatever the real size, with the real counts as tags,
-// and a sale after handover still only swaps the curtains.
+// and a sale after handover leaves the drawing alone.
 {
   const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
   await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
@@ -277,9 +279,9 @@ for (const lang of ['tr', 'en']) {
     Object.assign(p, { status: 'sell', prog: p.months }); render();
     const w0 = pic.querySelector('rect.w'), doneNodes = pic.querySelectorAll('*').length;
     p.sold = Math.floor(p.dev / 2); render();
-    return { nodes, doneNodes, tags, groups: pic.querySelectorAll('g.occ').length, same: pic.querySelector('rect.w') === w0, cur: pic.querySelectorAll('rect.cur').length };
+    return { nodes, doneNodes, tags, groups: pic.querySelectorAll('svg.multi > svg').length, same: pic.querySelector('rect.w') === w0, cur: pic.querySelectorAll('rect.cur').length };
   });
-  const ok = r && r.nodes < 1500 && r.doneNodes < 1500 && /20/.test(r.tags) && /75/.test(r.tags) && r.groups === 3 && r.same && r.cur > 0 && !errors.length;
+  const ok = r && r.nodes < 1500 && r.doneNodes < 1500 && /20/.test(r.tags) && /75/.test(r.tags) && r.groups === 3 && r.same && r.cur === 0 && !errors.length;
   console.log(`[symbolic] nodes build=${r && r.nodes} handed=${r && r.doneNodes}, tags="${r && r.tags}", blocks drawn=${r && r.groups}, windows kept=${r && r.same}`);
   if (!ok) { console.error('[symbolic] big-site drawing check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
