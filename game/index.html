@@ -738,6 +738,21 @@ body *{text-transform:none!important}
 .belts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .belts div{background:var(--chip);border-radius:14px;padding:8px 12px;display:flex;flex-direction:column}
 .belts span{font-size:12px;font-weight:700;color:var(--muted)} .belts b{font-size:18px}
+/* Institute and R&D: "now researching" panel and a grid of technology tiles */
+.inow{display:flex;flex-direction:column;gap:6px;background:var(--chip);border-radius:16px;padding:10px 12px}
+.inow small{font-size:12px;font-weight:700;color:var(--muted)}
+.inow>b{font-size:16px}
+#inst .card,#research .card{border:0;border-radius:18px;box-shadow:0 3px 0 var(--card-sh);display:flex;flex-direction:column;gap:10px}
+.techs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.techs li{flex-direction:column;align-items:stretch;justify-content:space-between;gap:8px;border:0;border-radius:14px;padding:10px;background:var(--bg);min-height:96px}
+.techs li>div{font-size:14px}
+.techs li b{line-height:1.2}
+.techs li.own{background:var(--ok-soft)} .techs li.own b{color:var(--ok)}
+.techs li.on{box-shadow:inset 0 0 0 2px var(--hiviz)}
+.techs .chip{align-self:flex-start;font-family:var(--f-body);letter-spacing:0;font-weight:700;border-radius:999px}
+.techs .btn{min-height:40px;border-radius:12px;font-size:14px}
+.techs em{font-size:11.5px}
+.techs .btn:disabled,.mbtns .btn:disabled,.tlist .btn:disabled{background:var(--chip);color:var(--muted);box-shadow:none;opacity:1}
 </style>
 
 <header class="hud" lang="tr">
@@ -2374,26 +2389,25 @@ function instStep(){
 function instHTML(){
   if(firmLv()<TENDER_LV) return '';
   const name=T('İnşaat Teknolojileri Araştırma Enstitüsü','Construction Technologies Research Institute');
-  if(!instOpen()) return `<div class="locked"><b>${name}</b><span>${T('İlk üniversite kampüsü ihalesini teslim edince kurulabilir. Araştırmalar Geliştirmeler sekmesinde yeni geliştirmeler açar.','Can be founded once you deliver your first university campus tender. Its research unlocks new upgrades in the upgrades tab.')}</span></div>`;
+  if(!instOpen()) return `<div class="locked"><b>${name}</b><span>${T('İlk üniversite ihalesini teslim edince açılır.','Opens once you deliver your first university tender.')}</span></div>`;
   const s=instS();
   if(!s){ const c=instFoundCost(), short=S.cash<c;
-    return `<article class="card res inst"><div class="meta"><span>${T('Üniversite ile ortak','With the university')}</span><span>${T('Yeni','New')}</span></div>
-      <h3>${name}</h3>
-      <p class="note">${T('Teslim ettiğin üniversitenin yanında bir enstitü kur. Beton, prefabrik, BIM, yalıtım gibi teknolojileri araştırır; biten her araştırma Geliştirmeler sekmesine yeni bir geliştirme ekler.','Found an institute next to the university you delivered. It researches concrete, prefab, BIM, insulation and more; every finished research adds a new upgrade to the upgrades tab.')}</p>
-      <div class="row"><button class="btn wide" data-a="ifound" ${short?'disabled':''}>${T('Enstitüyü kur','Found the institute')} · ${fmt(c)}</button></div>
+    return `<article class="card res inst" title="${T('Biten her araştırma Geliştir sekmesine yeni bir geliştirme ekler.','Every finished research adds a new upgrade to the Upgrades tab.')}"><div class="mhead"><div><small>${T('Üniversite ile ortak','With the university')}</small><h3>${name}</h3></div></div>
+      <div class="row mbtns"><button class="btn" data-a="ifound" ${short?'disabled':''}>${T('Enstitüyü kur','Found the institute')} · ${fmt(c)}</button></div>
       ${short?`<div class="bar" aria-hidden="true"><div style="width:${Math.min(100,S.cash/c*100).toFixed(1)}%"></div></div>`:''}
     </article>`; }
   const c=instResCost(), secs=instSecs(), cur=s.cur&&INST.find(x=>x.id===s.cur), left=cur?Math.ceil((s.need-s.wk)/boostMul('speed')):0;
-  return `<article class="card res inst"><div class="meta"><span>${T('Araştırma enstitüsü','Research institute')}</span><span>${T('İnşaat teknolojileri','Construction technologies')}</span><span>${s.got.length}/${INST.length}</span></div>
-    <h3>${name}</h3>
-    ${cur?`<div class="bar thick" role="progressbar" aria-valuenow="${Math.floor(s.wk/s.need*100)}" aria-valuemax="100"><div style="width:${(s.wk/s.need*100).toFixed(1)}%"></div></div>
-      <p class="note">${T(`"${esc(cur.name)}" araştırılıyor · ~${fmtDur(left)} kaldı.`,`Researching "${esc(cur.name)}" · ~${fmtDur(left)} left.`)} ${boostMul('speed')>1?T('Hız ×2 açık.','Speed ×2 is on.'):T('Hız ×2 reklamı bunu da hızlandırır.','The Speed ×2 ad speeds this up too.')}</p>`
-      :s.got.length<INST.length&&!INST.some(x=>!s.got.includes(x.id)&&instLvOk(x))?`<p class="note">${T(`Sıradaki teknoloji firma seviyesi ${instNextLv()}'de açılır.`,`The next technology opens at firm level ${instNextLv()}.`)}</p>`
-      :s.got.length<INST.length?`<p class="note">${T(`Sıradaki araştırma ~${fmtDur(secs)} sürer ve ${fmt(c)} tutar (başlarken ödenir). Her biri bir sonrakini uzatır; sırayı sen seç.`,`The next research takes ~${fmtDur(secs)} and costs ${fmt(c)} (paid when it starts). Each one makes the next longer; pick the order.`)}</p>`
-      :`<p class="note">${T('Tüm teknolojiler araştırıldı. Geliştirmelerini Geliştirmeler sekmesinden alabilirsin.','Every technology is researched. Buy their upgrades in the upgrades tab.')}</p>`}
-    <ul class="techs">${INST.map(x=>{ const own=s.got.includes(x.id), now=s.cur===x.id, u=UPG.find(y=>y.id===x.up);
-      return `<li class="${own?'own':''}"><div><b>${esc(x.name)}</b><span>${esc(x.what)}</span><em class="${own?'pos':''}">${T('Açar','Unlocks')}: ${esc(u.name)} · ${esc(u.what)}</em></div>
-        ${own?`<span class="chip sell">✓</span>`:now?`<span class="chip">${T('Sürüyor','Running')}</span>`:!instLvOk(x)?`<span class="chip" title="${T('Firma seviyesi','Firm level')}">${T('Sv','Lv')} ${x.lv}</span>`:`<button class="btn" data-a="istart" data-id="${x.id}" ${s.cur||S.cash<c?'disabled':''}>${T('Araştır','Research')}</button>`}</li>`; }).join('')}</ul>
+  const waitLv=s.got.length<INST.length&&!INST.some(x=>!s.got.includes(x.id)&&instLvOk(x));
+  const now=cur?`<div class="inow"><small>${T('Şu an araştırılıyor','Researching now')}</small><div class="mstat"><b>${esc(cur.name)}</b><span>~${fmtDur(left)}${boostMul('speed')>1?' · ×2':''}</span></div>
+      <div class="bar thick" role="progressbar" aria-valuenow="${Math.floor(s.wk/s.need*100)}" aria-valuemax="100"><div style="width:${(s.wk/s.need*100).toFixed(1)}%"></div></div></div>`
+    :s.got.length>=INST.length?`<div class="inow"><b>${T('Hepsi araştırıldı','All researched')}</b></div>`
+    :waitLv?`<div class="inow"><small>${T('Sıradaki','Next')}</small><b>${T(`Firma Sv ${instNextLv()}`,`Firm Lv ${instNextLv()}`)}</b></div>`
+    :`<div class="inow"><small>${T('Sıradaki araştırma','Next research')}</small><b>~${fmtDur(secs)} · ${fmt(c)}</b></div>`;
+  return `<article class="card res inst"><div class="mhead"><div><small>${T(`İnşaat teknolojileri · ${s.got.length}/${INST.length}`,`Construction technologies · ${s.got.length}/${INST.length}`)}</small><h3>${name}</h3></div></div>
+    ${now}
+    <ul class="techs">${INST.map(x=>{ const own=s.got.includes(x.id), on=s.cur===x.id, u=UPG.find(y=>y.id===x.up);
+      return `<li class="${own?'own':''}${on?' on':''}" title="${esc(x.what)} ${T('Açar','Unlocks')}: ${esc(u.name)}"><div><b>${esc(x.name)}</b></div>
+        ${own?`<span class="chip sell">✓</span>`:on?`<span class="chip">${T('Sürüyor','Running')}</span>`:!instLvOk(x)?`<span class="chip" title="${T('Firma seviyesi','Firm level')}">${T('Sv','Lv')} ${x.lv}</span>`:`<button class="btn" data-a="istart" data-id="${x.id}" ${s.cur||S.cash<c?'disabled':''}>${T('Araştır','Research')}</button>`}</li>`; }).join('')}</ul>
   </article>`;
 }
 
@@ -2491,11 +2505,9 @@ function resHTML(){
   const r=resS(), c=resCost(), left=Math.max(0,Math.ceil((c-r.rp)/resRate()));
   const list=[...RES.map(x=>x.id),...(r.got.length>=RES.length?[resNextDeep()]:[])];
   const deepN=r.got.filter(x=>x.startsWith('deep')).length;
-  return `<article class="card res"><div class="meta"><span>${T('Araştırma merkezi','Research centre')}</span><span>${T('Uzay teknolojileri','Space technologies')}</span><span>${r.got.length-deepN}/${RES.length}</span></div>
-    <h3>${T('Ar-Ge: uzaydan şantiyeye','R&D: from space to the site')}</h3>
-    <dl class="kv"><dt>${T('Araştırma puanı','Research points')}</dt><dd>${NUM(Math.floor(r.rp))} ${T('AP','RP')}</dd>
-      <dt>${T('Kazanım','Rate')}</dt><dd>${T(`${resRate()} AP/sn`,`${resRate()} RP/s`)}</dd>
-      <dt>${T('Sıradaki teknoloji','Next technology')}</dt><dd>${NUM(c)} ${T('AP','RP')}${left?T(` · ~${fmtDur(left)}`,` · ~${fmtDur(left)}`):''}</dd></dl>
+  return `<article class="card res"><div class="mhead"><div><small>${T(`Uzay teknolojileri · ${r.got.length-deepN}/${RES.length}`,`Space technologies · ${r.got.length-deepN}/${RES.length}`)}</small><h3>${T('Araştırma merkezi','Research centre')}</h3></div><span class="mbonus">${T(`${resRate()} AP/sn`,`${resRate()} RP/s`)}</span></div>
+    <div class="inow"><small>${T('Araştırma puanı','Research points')}</small><div class="mstat"><b>${NUM(Math.floor(r.rp))} / ${NUM(c)} ${T('AP','RP')}</b><span>${left?`~${fmtDur(left)}`:T('Hazır','Ready')}</span></div>
+      <div class="bar thick" aria-hidden="true"><div style="width:${Math.min(100,r.rp/c*100).toFixed(1)}%"></div></div></div>
     <ul class="techs">${list.map(id=>{ const d=resDef(id), own=r.got.includes(id);
       return `<li class="${own?'own':''}"><div><b title="${esc(d.what)}">${esc(d.name)}</b><em class="${own?'pos':''}">${megaBonusTxt(d.b)}${id.startsWith('deep')&&deepN?T(` · şimdiye dek +%${deepN*2}`,` · so far +${deepN*2}%`):''}</em></div>
         ${own?`<span class="chip sell">✓</span>`:`<button class="btn" data-a="research" data-id="${id}" ${r.rp<c?'disabled':''}>${T('Araştır','Research')}</button>`}</li>`; }).join('')}</ul>
