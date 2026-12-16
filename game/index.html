@@ -688,6 +688,36 @@ body *{text-transform:none!important}
 .fbonus{grid-template-columns:auto minmax(0,1fr) auto;border:0;border-radius:18px;background:var(--chip)}
 .fbonus.ready{border:0;background:var(--chip);box-shadow:inset 0 0 0 2px var(--hiviz)}
 .fbonus b{font-family:var(--f-body);font-size:15px}
+/* Tender list: one compact row per tender (small drawing, name, value · time left, button) */
+#tenders.grid{grid-template-columns:1fr;gap:10px}
+.tlist{display:flex;align-items:center;gap:12px;background:var(--panel);border-radius:18px;padding:10px 12px;box-shadow:0 3px 0 var(--card-sh)}
+.tlist .tpic{flex:none;width:96px;height:56px;border-radius:12px;background:var(--sky);display:grid;place-items:center;overflow:hidden}
+.tlist .tinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tlist .tinfo b{font-size:16px;line-height:1.2}
+.tlist .tinfo span{font-size:13px;color:var(--muted);font-weight:600}
+.tlist .btn{flex:none;border-radius:14px;min-width:72px}
+.tstep{display:flex;align-items:center;gap:8px}
+.tstep input{flex:1}
+.tstep .btn{flex:none;width:44px;height:44px;padding:0;font-size:22px;border-radius:12px}
+/* Tender haggle, prototype style: commission speech bubble, big bid with −/+, band, two buttons */
+.tsheet .neg-grid{display:block}
+.tsheet .neg-l{display:none}
+.tsheet .neg-r{display:flex;flex-direction:column;gap:12px}
+.tsheet .neg-r>*{order:0}
+.tbub{display:flex;flex-direction:column;gap:6px}
+.tbub .say{margin:0;max-width:none}
+.tbig{display:flex;align-items:center;gap:10px;background:var(--chip);border-radius:18px;padding:10px}
+.tbig .btn{flex:none;width:56px;height:56px;padding:0;font-size:28px;border-radius:16px;background:var(--panel)}
+.tbig label{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tbig label b{font-family:var(--f-body);font-weight:800;font-size:40px;line-height:1;color:var(--ink)}
+.tbig label span{font-size:13.5px;font-weight:700;color:var(--ok)}
+.tbtns .btn{flex:1;min-height:52px;font-size:16px}
+.tmore{margin:0;text-align:center}
+.tsheet .ctl{gap:6px}
+.tsheet .askbox{border-radius:18px;background:var(--chip);color:var(--ink)}
+.tsheet .askbox span{color:var(--muted);letter-spacing:0;font-family:var(--f-body);font-weight:700}
+.tsheet .askbox b,.tsheet .askbox.agreed b{font-family:var(--f-body);font-weight:800;color:var(--ok)}
+.tsheet .askbox em{color:var(--muted)}
 </style>
 
 <header class="hud" lang="tr">
@@ -2024,6 +2054,9 @@ function refillTenders(){
   S.tenders=S.tenders||[];
   while(S.tenders.length<2&&(!S.tenders.length||Math.random()<.7)) S.tenders.push(genTender());
 }
+/* One line under the big bid number: expected profit (progress pay) or monthly income and net (BOT). */
+const tShort=(t,m,r)=>{ if(m==='hak') return T(`kâr ${fmt(tProfit(t,'hak',r))}`,`profit ${fmt(tProfit(t,'hak',r))}`);
+  const inv=tInv(t,'yid'), mo=inv*r/12*tenMul(); return T(`aylık ${fmt(mo)} · net ${fmt(mo*YID_MONTHS-inv)}`,`${fmt(mo)}/mo · net ${fmt(mo*YID_MONTHS-inv)}`); };
 const tRateTxt=(m,r)=>m==='hak'?T(`%${nr(r*100)} kâr`,`${nr(r*100)}% profit`):T(`yıllık %${nr(r*100)} getiri`,`${nr(r*100)}% yearly return`);
 const tProfit=(t,m,r)=>m==='hak'?t.total*r*tenMul():tInv(t,m)*(r/12*YID_MONTHS*tenMul()-1);
 
@@ -2040,30 +2073,31 @@ function renderTender(){
   const steps=`<ol class="steps" aria-label="${T('Adımlar','Steps')}">${T(['Model','Pazarlık','İmza'],['Model','Haggle','Sign']).map((x,i)=>`<li class="${i+1<step?'done':i+1===step?'on':''}" ${i+1===step?'aria-current="step"':''}>${x}</li>`).join('')}</ol>`;
   let body='';
   if(step===1){
-    body=`<div class="decide"><div class="decide-h"><b>${T('Sözleşme modeli','Contract model')}</b><span>${T('Kâr oranını hangi model üzerinden konuşacağınızı seç.','Pick the model you will haggle the margin on.')}</span></div>
-      <button class="opt s" data-a="tmodel" data-c="hak"><b>${T('Direkt hakediş','Progress payments')}</b><span>${T('Devlet her hafta yapılan işin bedelini kâr payıyla öder. Az sermaye, kâr hemen gelir.','The state pays for work done every week plus margin. Little capital, profit right away.')}</span><em>${T(`Komisyonun açılışı: %${nr(t.offHak*100)} kâr`,`Opening offer: ${nr(t.offHak*100)}% profit`)} · ≈ ${fmt(tProfit(t,'hak',t.offHak))}</em></button>
-      ${I.yid?`<button class="opt r" data-a="tmodel" data-c="yid"><b>${T('Yap-işlet-devret','Build-operate-transfer')}</b><span>${T(`İnşaatı sen finanse edersin; bitince ${YID_MONTHS} ay ${I.rev} toplarsın, sonra devlete devredersin. Sermaye ister, getiri geç ama yüksek gelir.`,`You fund the build, then collect ${I.rev} for ${YID_MONTHS} months before handing it to the state. Needs capital; the return comes later but runs high.`)}</span><em>${T(`Komisyonun açılışı: yıllık %${nr(t.offYid*100)} getiri`,`Opening offer: ${nr(t.offYid*100)}% yearly return`)} · ≈ ${fmt(tProfit(t,'yid',t.offYid))} net</em></button>`
-        :`<p class="note">${T('Okullar sadece hakediş modeliyle yapılır.','Schools are built on progress payments only.')}</p>`}
+    body=`<div class="decide"><div class="decide-h"><b>${T('Sözleşme modeli','Contract model')}</b></div>
+      <button class="opt s" data-a="tmodel" data-c="hak"><b>${T('Direkt hakediş','Progress payments')}</b><span>${T('Haftalık ödeme, az sermaye.','Weekly pay, little capital.')}</span><em>${T(`Komisyonun açılışı: %${nr(t.offHak*100)} kâr`,`Opening offer: ${nr(t.offHak*100)}% profit`)} · ≈ ${fmt(tProfit(t,'hak',t.offHak))}</em></button>
+      ${I.yid?`<button class="opt r" data-a="tmodel" data-c="yid"><b>${T('Yap-işlet-devret','Build-operate-transfer')}</b><span>${T(`Sen finanse et, ${YID_MONTHS} ay işlet.`,`You fund it, run it ${YID_MONTHS} months.`)}</span><em>${T(`Komisyonun açılışı: yıllık %${nr(t.offYid*100)} getiri`,`Opening offer: ${nr(t.offYid*100)}% yearly return`)} · ≈ ${fmt(tProfit(t,'yid',t.offYid))} net</em></button>`
+        :`<p class="note">${T('Sadece hakediş.','Progress pay only.')}</p>`}
     </div>`;
   } else if(step===2){
     const off=m==='hak'?t.offHak:t.offYid, lo=m==='hak'?5:8, hi=(m==='hak'?35:45)+(t.bribe?BRIBE_UP*100:0);
     if(TN.bid==null) TN.bid=Math.round(Math.min(hi,off*100+6));
     const [kLo,kHi]=tRng(t,m), pct=v=>(clamp((v*100-lo)/(hi-lo),0,1)*100).toFixed(2), bc=bribeCost(t);
     const r=TN.bid/100, prof=tProfit(t,m,r);
-    body=`<div class="askbox"><div><span>${T('Komisyonun teklifi','Commission offer')}</span><b class="num">${T(`%${nr(off*100)}`,`${nr(off*100)}%`)}</b><em>${m==='hak'?T('kâr oranı, hakediş','profit margin, progress pay'):T('yıllık getiri, yap-işlet-devret','yearly return, BOT')}</em></div>
+    const said=[...t.chat].reverse().find(c=>c.w!=='you'), pctT=v=>T(`%${nr(v*100)}`,`${nr(v*100)}%`);
+    body=`<div class="tbub"><div class="say them" aria-live="polite">${said?esc(said.t):T(`Komisyonun teklifi ${pctT(off)}.`,`The commission offers ${pctT(off)}.`)}</div>
         <div class="mood" title="${T('Sabrı biterse ihale başka firmaya gider','Run out their patience and the tender goes elsewhere')}"><span>${T('Sabır','Patience')}</span>${Array.from({length:t.patMax},(_,i)=>`<i class="${i<t.pat?'on':''}"></i>`).join('')}</div></div>
-      <div class="chat" id="chat" aria-live="polite">${t.chat.map(c=>`<div class="say ${c.w}"><small>${c.w==='you'?T('Sen','You'):T('İhale komisyonu','Tender commission')}</small>${esc(c.t)}</div>`).join('')}</div>
-      <div class="ctl"><label for="tB"><span>${T('Senin teklifin','Your bid')}</span><b class="num" id="tbLbl">${tRateTxt(m,r)}</b></label>
-        <input type="range" id="tB" min="${lo}" max="${hi}" step="0.5" value="${TN.bid}">
+      <div class="tbig"><button class="btn ghost" data-a="tstep" data-c="-1" aria-label="${T('Düşür','Lower')}">−</button>
+        <label for="tB"><b class="num" id="tbLbl">${pctT(r)}</b><span id="tProj">${tShort(t,m,r)}</span></label>
+        <button class="btn ghost" data-a="tstep" data-c="1" aria-label="${T('Artır','Raise')}">+</button></div>
+      <div class="ctl"><input type="range" id="tB" min="${lo}" max="${hi}" step="0.5" value="${TN.bid}">
         <div class="zone tz" aria-hidden="true"><i class="ok" style="width:${pct(kLo)}%"></i><i class="mb" style="left:${pct(kLo)}%;width:${(pct(kHi)-pct(kLo)).toFixed(2)}%"></i><i class="t ask" style="left:${pct(off)}%"></i></div>
-        <p class="zleg"><span><i></i>${T('Kesin kabul:','Sure yes:')} <b>${T(`%${nr(kLo*100)}`,`${nr(kLo*100)}%`)}</b></span><span><i class="mb"></i>${T('Komisyonun sınırı','Commission limit')} <b>${kHi-kLo<0.0051?T(`≈ %${nr(kLo*100)}`,`≈ ${nr(kLo*100)}%`):T(`%${nr(kLo*100)}–${nr(kHi*100)}`,`${nr(kLo*100)}–${nr(kHi*100)}%`)}</b></span></p>
-        <p class="cashv">${T('Her karşı teklif sınırın en az o kadar olduğunu, her ret sınırın teklifinin altında kaldığını gösterir.','Every counter-offer shows the limit is at least that much; every refusal shows it is below your bid.')}</p></div>
-      <div class="proj" id="tProj">${tProjHTML(t,m,r)}</div>
-      <div class="row"><button class="btn" data-a="tbid">${T('Teklif ver','Bid')}</button><button class="btn ghost" data-a="tagree">${T(`%${nr(off*100)} kabul`,`Accept ${nr(off*100)}%`)}</button><button class="link" data-a="tmodel" data-c="">${T('Modeli değiştir','Change model')}</button></div>
-      ${t.bribe?`<p class="note">${T(`Zarf verildi (${fmt(t.bribe.paid)}): komisyonun sınırı +${nr(BRIBE_UP*100)} puan. Teslimde soruşturma riski %${Math.round(bribeRisk()*100)}.`,`Envelope given (${fmt(t.bribe.paid)}): the commission's limit is up ${nr(BRIBE_UP*100)} points. Investigation risk at delivery: ${Math.round(bribeRisk()*100)}%.`)}</p>`
-        :`<div class="bribe"><button class="btn ghost" data-a="tbribe" ${S.cash<bc?'disabled':''}>${T('Zarf ver (rüşvet)','Slip an envelope (bribe)')} · ${fmt(bc)}</button>
-        <p class="note warn">${T(`Kabul ederlerse sınır +${nr(BRIBE_UP*100)} puan, sabır +1. %${Math.round(BRIBE_NO*100)} ihtimalle reddedip tutanak tutarlar: ihale gider, itibar −8. Teslimde %${Math.round(bribeRisk()*100)} soruşturma riski: zarfın ${BRIBE_FINE} katı + rüşvetle gelen ek kâr ceza (reklam izleyerek düşürebilirsin), itibar −10.`,`If they take it, the limit rises ${nr(BRIBE_UP*100)} points and patience +1. ${Math.round(BRIBE_NO*100)}% chance they refuse and file a report: the tender is lost, reputation −8. At delivery, ${Math.round(bribeRisk()*100)}% investigation risk: fined ${BRIBE_FINE}× the envelope plus the extra profit it bought (an ad can drop the fine), reputation −10.`)}</p></div>`}
-      ${tGrantHTML(t,m)}`;
+        <p class="zleg"><span><i></i>${T('Kesin kabul','Sure yes')} <b>${pctT(kLo)}</b></span><span><i class="mb"></i>${T('Sınır','Limit')} <b>${kHi-kLo<0.0051?`≈ ${pctT(kLo)}`:T(`%${nr(kLo*100)}–${nr(kHi*100)}`,`${nr(kLo*100)}–${nr(kHi*100)}%`)}</b></span></p></div>
+      <div class="row tbtns"><button class="btn" data-a="tbid">${T('Teklif ver','Bid')}</button><button class="btn ghost" data-a="tagree">${T(`${pctT(off)} kabul`,`Accept ${pctT(off)}`)}</button></div>
+      ${t.bribe?`<p class="note">${T(`Zarf verildi · teslimde soruşturma riski %${Math.round(bribeRisk()*100)}`,`Envelope given · ${Math.round(bribeRisk()*100)}% investigation risk at delivery`)}</p>`
+        :`<div class="bribe"><button class="btn ghost" data-a="tbribe" ${S.cash<bc?'disabled':''} title="${T(`Kabul ederlerse sınır +${nr(BRIBE_UP*100)} puan, sabır +1. Reddederlerse ihale gider, itibar −8. Teslimde ceza: zarfın ${BRIBE_FINE} katı + ek kâr, itibar −10.`,`If taken: limit +${nr(BRIBE_UP*100)} pts, patience +1. If refused: tender lost, reputation −8. Fine at delivery: ${BRIBE_FINE}× envelope + extra profit, reputation −10.`)}">${T('Zarf ver','Slip an envelope')} · ${fmt(bc)}</button>
+        <p class="note warn">${T(`%${Math.round(BRIBE_NO*100)} ret riski · teslimde %${Math.round(bribeRisk()*100)} soruşturma`,`${Math.round(BRIBE_NO*100)}% refusal · ${Math.round(bribeRisk()*100)}% investigation at delivery`)}</p></div>`}
+      ${tGrantHTML(t,m)}
+      <p class="tmore"><button class="link" data-a="tmodel" data-c="">${T('Modeli değiştir','Change model')}</button></p>`;
   } else {
     const r=t.deal.rate;
     body=`<div class="askbox agreed"><div><span>${T('Anlaşılan','Agreed')}</span><b class="num">${T(`%${nr(r*100)}`,`${nr(r*100)}%`)}</b><em>${m==='hak'?T('kâr oranı, direkt hakediş','profit margin, progress payments'):T(`yıllık getiri, ${YID_MONTHS} ay işletme`,`yearly return, ${YID_MONTHS} months operation`)}</em></div></div>
@@ -2073,7 +2107,7 @@ function renderTender(){
       ${tGrantHTML(t,m)}`;
   }
   el.innerHTML=`<div class="sheet negs tsheet">
-    <header><div><div class="meta"><span>${T('Devlet ihalesi','Government tender')}</span><span>${I.name}</span><span>${T(`${t.ttl} ay kaldı`,`${t.ttl} ${t.ttl===1?'month':'months'} left`)}</span></div>
+    <header><div><div class="meta"><span>${I.name}</span><span>${fmt(tInv(t,m))}</span><span>${T(`${t.ttl} ay kaldı`,`${t.ttl} ${t.ttl===1?'month':'months'} left`)}</span></div>
       <h3 id="negTitle">${esc(t.name)}</h3>${steps}</div>
       <button class="x" data-a="close" aria-label="${T('Masadan kalk','Leave the table')}">×</button></header>
     <div class="neg-grid tgrid">
@@ -2085,8 +2119,7 @@ function renderTender(){
 }
 function tGrantHTML(t,m){
   const g=tGrantOffer(t,m); if(g<0.5) return '';
-  return `<div class="row"><button class="btn wide" data-a="tgrant"><span class="adtag">${T('REKLAM','AD')}</span> ${T('Reklam izle, devlet teşviki al','Watch ad, get a government grant')} · ${fmt(g)}</button></div>
-    <p class="cashv">${m==='yid'?T(`Yap-işlet-devret yatırımı (${fmt(tInv(t,m))}) kasandan çıkar.`,`The BOT investment (${fmt(tInv(t,m))}) comes out of your cash.`):T(`İlk hakediş gelene kadar işi kasandan döndürürsün.`,`You carry the work from your cash until the first payments arrive.`)}</p>`;
+  return `<div class="row"><button class="btn wide" data-a="tgrant"><span class="adtag">${T('REKLAM','AD')}</span> ${T('Reklam izle, devlet teşviki al','Watch ad, get a government grant')} · ${fmt(g)}</button></div>`;
 }
 function tProjHTML(t,m,r){
   if(m==='hak') return `<div><span>${T('Sözleşme bedeli','Contract value')}</span><b class="num">${fmt(t.total)}</b></div><div><span>${T('Hakediş','Payments')}</span><b class="num">${T('her hafta','weekly')}</b></div>
@@ -2251,15 +2284,14 @@ function tenderCardHTML(p){
 }
 function tendersHTML(){
   const L=firmLv();
-  if(L<TENDER_LV) return `<div class="locked"><b>${T(`Firma seviyesi ${TENDER_LV}'de açılır`,`Unlocks at Firm level ${TENDER_LV}`)}</b><span>${T(`Okul, üniversite, köprü, tünel, otoyol, baraj ve havalimanı ihaleleri. Şu an seviye ${L}; ${TENDER_LV-L} seviye kaldı.`,`Schools, universities, bridges, tunnels, motorways, dams and airports. You're Lv. ${L}; ${TENDER_LV-L} ${TENDER_LV-L===1?'level':'levels'} to go.`)}</span></div>`;
+  if(L<TENDER_LV) return `<div class="locked"><b>${T(`Firma seviyesi ${TENDER_LV}'de açılır`,`Unlocks at Firm level ${TENDER_LV}`)}</b><span>${T(`${TENDER_LV-L} seviye kaldı.`,`${TENDER_LV-L} ${TENDER_LV-L===1?'level':'levels'} to go.`)}</span></div>`;
   const ts=S.tenders||[];
-  if(busy()) return `<div class="locked"><b>${T('İhale masası kapalı','Tender desk closed')}</b><span>${T('İnşaat bitene kadar yeni sözleşme yok.','No new contracts until the build is done.')} ${ts.length?T(`${ts.length} ihale bekliyor.`,`${ts.length} ${ts.length===1?'tender':'tenders'} waiting.`):''}</span></div>`;
-  if(!ts.length) return `<div class="empty">${T('Şu an açık ihale yok. Yeni ihaleler aylar içinde duyurulur.','No open tenders right now. New ones get announced over the coming months.')}</div>`;
+  if(busy()) return `<div class="locked"><b>${T('İhale masası kapalı','Tender desk closed')}</b><span>${T('İnşaat bitince açılır.','Opens when the build is done.')}${ts.length?T(` ${ts.length} ihale bekliyor.`,` ${ts.length} waiting.`):''}</span></div>`;
+  if(!ts.length) return `<div class="empty">${T('Şu an açık ihale yok.','No open tenders right now.')}</div>`;
   return ts.map(t=>{ const I=INFRA[t.type];
-    return `<article class="card"><div class="meta"><span>${I.name}</span><span>${T(`${t.months} ay`,`${t.months} mo`)}</span><span>${T(`${t.ttl} ay kaldı`,`${t.ttl} mo left`)}</span></div><h3>${esc(t.name)}</h3>
-      <div class="tcard">${infraSvg({id:'l'+t.id,type:t.type},1).replace(/width="\d+(\.\d+)?" height="\d+(\.\d+)?"/,'width="200" height="115"')}</div>
-      <dl class="kv"><dt>${T('Sözleşme bedeli','Contract value')}</dt><dd>${fmt(t.total)}</dd><dt>Model</dt><dd style="font-family:var(--f-body)">${I.yid?T('Hakediş ya da YİD','Progress pay or BOT'):T('Hakediş','Progress pay')}</dd></dl>
-      <div class="row"><button class="btn" data-a="tender" data-id="${t.id}">${t.chat.length?T('Masaya dön','Back to the table'):T('İhaleye gir','Enter tender')}</button></div></article>`; }).join('');
+    return `<article class="tlist"><div class="tpic">${infraSvg({id:'l'+t.id,type:t.type},1).replace(/width="\d+(\.\d+)?" height="\d+(\.\d+)?"/,'width="96" height="56"')}</div>
+      <div class="tinfo"><b>${esc(t.name)}</b><span>${fmt(t.total)} · ${T(`${t.ttl} ay kaldı`,`${t.ttl} mo left`)}</span></div>
+      <button class="btn" data-a="tender" data-id="${t.id}">${t.chat.length?T('Masaya dön','Back'):T('Gir','Enter')}</button></article>`; }).join('');
 }
 
 /* ===== Construction Technologies Research Institute (after the first university) =====
@@ -2757,7 +2789,7 @@ function render(){
       :T(`${fmtDur(S.away.secs)} boyunca kiracılar ödedi:`,`Tenants paid over ${fmtDur(S.away.secs)}:`)} <strong class="num">${fmt(S.away.amt)}</strong>${S.away.capH?T(` (kapalıyken en fazla ${S.away.capH} saat kazanılır; Gece bekçisi geliştirmesi uzatır)`,` (at most ${S.away.capH} ${S.away.capH===1?'hour':'hours'} earned while away; the Night watchman upgrade extends it)`):S.away.capped?T(' (en fazla 7 günlük kira birikir)',' (rent piles up for 7 days max)'):''}</span></div><button class="btn" data-a="awayok">${T('Kasaya aldım','Bank it')}</button></div>`:'';
   out['#away']+=fineHTML();
   out['#tenders']=tendersHTML(); $('#tWrap').classList.toggle('late',firmLv()<TENDER_LV); document.body.classList.toggle('vet',firmLv()>=3); { const nT=firmLv()>=TENDER_LV?(S.tenders||[]).length:0, tb=$('#tenBadge'); tb.hidden=!nT||TAB==='ten'; tb.textContent=nT; }
-  $('#tCount').textContent=firmLv()>=TENDER_LV&&(S.tenders||[]).length?(S.tenders.length+T(' İHALE',S.tenders.length===1?' TENDER':' TENDERS')):'';
+  $('#tCount').textContent=firmLv()>=TENDER_LV&&(S.tenders||[]).length?String(S.tenders.length):'';
 
   $('#iWrap').hidden=firmLv()<TENDER_LV; out['#inst']=instHTML(); $('#iCount').textContent=S.inst?`${S.inst.got.length}/${INST.length}`:'';
   $('#mWrap').hidden=firmLv()<TENDER_LV; out['#mega']=megaHTML()+(resOpen()?`<p class="note">${T('Araştırma merkezi Geliştirmeler sekmesinde.','The research centre is in the Upgrades tab.')} <button class="link" data-a="tab" data-c="up">${T('Ar-Ge\'ye git','Go to R&D')}</button></p>`:''); $('#resWrap').hidden=!megaOpen(); out['#research']=resHTML(); $('#mCount').textContent=S.mega&&S.mega.n?T(`${S.mega.n} TAMAMLANDI`,`${S.mega.n} COMPLETE`):'';
@@ -3453,6 +3485,7 @@ document.addEventListener('click',e=>{
     case 'undeal': undoDeal(); break;
     case 'skip': skipPlot(+id); break;
     case 'sign': sign(); break;
+    case 'tstep':{ const r=$('#tB'); if(r){ r.value=+r.value+(+b.dataset.c)*0.5; r.dispatchEvent(new Event('input',{bubbles:true})); } break; }
     case 'upcat': UPCAT=b.dataset.c; render(); break;
     case 'buy':{ const u=UPG.find(x=>x.id===id), lvl=up(id), c=upCost(u,lvl);
       if(upgOn(u)&&!upMax(u)&&S.cash>=c){S.cash-=c;S.up[id]=lvl+1;emit('upgrade');addLog(T(`Alındı: ${u.name} (seviye ${S.up[id]}).`,`Bought: ${u.name} (level ${S.up[id]}).`),'good');if(false)refill();save();render();} break; }
@@ -3477,7 +3510,7 @@ document.addEventListener('change',e=>{
   if(N&&e.target.dataset&&e.target.dataset.sk){ N.sk[e.target.dataset.sk]=e.target.checked; renderNeg(); setTimeout(()=>document.getElementById(e.target.id)?.focus(),0); }
 });
 document.addEventListener('input',e=>{
-  if(TN&&e.target.id==='tB'){ const t=tenderOf(); TN.bid=+e.target.value; $('#tbLbl').textContent=tRateTxt(t.model,TN.bid/100); $('#tProj').innerHTML=tProjHTML(t,t.model,TN.bid/100); return; }
+  if(TN&&e.target.id==='tB'){ const t=tenderOf(); TN.bid=+e.target.value; const r=TN.bid/100; $('#tbLbl').textContent=T(`%${nr(r*100)}`,`${nr(r*100)}%`); $('#tProj').textContent=tShort(t,t.model,r); return; }
   if(!N) return;
   if(e.target.id==='sO'){N.o=+e.target.value;updatePreview()}
   if(e.target.id==='oN'){ const l=negListing(); if(!l) return; const v=Math.round(+e.target.value); if(e.target.value!==''&&isFinite(v)){ N.o=clamp(v,0,unitsOf(l)); updatePreview(); } }
