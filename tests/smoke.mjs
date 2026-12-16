@@ -38,7 +38,8 @@ for (const lang of ['tr', 'en']) {
   }
   await ctx.close();
 }
-// Phone layout: the four views sit in a bottom bar with thumb-sized buttons, and nothing scrolls sideways.
+// Phone layout: the five views sit in a bar fixed to the bottom with thumb-sized buttons, and nothing scrolls sideways.
+// The tenders get their own tab, and signing one jumps back to the site.
 {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, locale: 'tr-TR' });
   await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
@@ -47,14 +48,21 @@ for (const lang of ['tr', 'en']) {
   await page.waitForTimeout(500);
   const nav = await page.evaluate(() => {
     const r = [...document.querySelectorAll('.tab')].map(t => t.getBoundingClientRect());
-    return { bottom: Math.round(Math.max(...r.map(x => x.bottom))), minH: Math.round(Math.min(...r.map(x => x.height))), minW: Math.round(Math.min(...r.map(x => x.width))),
+    return { bottom: Math.round(document.querySelector('.tabs').getBoundingClientRect().bottom), minH: Math.round(Math.min(...r.map(x => x.height))), minW: Math.round(Math.min(...r.map(x => x.width))),
       vh: innerHeight, overflow: document.documentElement.scrollWidth - innerWidth };
   });
   await page.click('#tab-up');
   const switched = await page.evaluate(() => !document.getElementById('upView').hidden && document.getElementById('gameView').hidden);
   const small = await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 40).map(b => b.textContent.trim().slice(0, 30)));
-  const ok = nav.bottom === nav.vh && nav.minH >= 48 && nav.minW >= 48 && nav.overflow <= 0 && switched && !small.length;
-  console.log(`[phone] nav bottom=${nav.bottom}/${nav.vh}, tab ${nav.minW}x${nav.minH}, sideways overflow=${nav.overflow}, small buttons: ${small.join(' | ') || 'none'}`);
+  const ten = await page.evaluate(() => {
+    setTab('ten'); const shown = !document.getElementById('tenView').hidden && !!document.querySelector('#tenView #tenders');
+    S.lv = TENDER_LV; S.tenders = []; refillTenders(); render();
+    const badge = document.getElementById('tenBadge'); setTab('game'); render(); const counted = !badge.hidden && +badge.textContent === S.tenders.length;
+    setTab('ten'); const t = S.tenders[0]; openTender(t.id); document.querySelector('[data-a="tmodel"][data-c="hak"]').click();
+    clearInterval(window.__kkTimer); S.cash = 1e6; t.deal = { rate: t.maxHak }; renderTender(); document.querySelector('[data-a="tsign"]').click(); return { shown, counted, back: TAB === 'game' && !document.getElementById('gameView').hidden, n: document.querySelectorAll('.tab').length };
+  }).catch(e => ({ err: String(e) }));
+  const ok = nav.bottom === nav.vh && nav.minH >= 48 && nav.minW >= 48 && nav.overflow <= 0 && switched && !small.length && ten.n === 5 && ten.shown && ten.counted && ten.back;
+  console.log(`[phone] nav bottom=${nav.bottom}/${nav.vh}, ${ten.n} tabs ${nav.minW}x${nav.minH}, sideways overflow=${nav.overflow}, small buttons: ${small.join(' | ') || 'none'}, tender tab=${ten.shown}, badge=${ten.counted}, signing goes to site=${ten.back}${ten.err ? ' ' + ten.err : ''}`);
   if (!ok) { console.error('[phone] bottom navigation / touch target check failed'); failed = true; }
   await ctx.close();
 }
