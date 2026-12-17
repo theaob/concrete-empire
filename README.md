@@ -70,8 +70,8 @@ Testler: `npm install && npx playwright install chromium && npm test`.
   devam eder. Emlak müdürü 20 sn içinde masaya oturulmayan ilk ihaleyi komisyonun o anki teklifiyle (hakediş, %8)
   imzalar. Konut günlük görevleri yerine ihale görevleri gelir (`tsign`, `trate`). Yeni şirkette konut geri gelir.
 - Mega projeler: firma seviyesi 40 ve 3 teslim edilmiş ihaleyle açılır (`MEGA_LV`, `MEGA_T`; seviye 25 kuralıyla zinciri
-  başlatmış eski kayıtlar devam eder). Sekiz projelik zincir (hastane → Uluslararası Uzay Araştırmaları Merkezi, sonra II,
-  III... kademeler), her biri 3–6 aşama. Aşama peşin ödenir, fiyatı teklif anında sabitlenir: `MEGA_K`=0,5 × gerçek gelir
+  başlatmış eski kayıtlar devam eder). Sekiz projelik zincir (hastane → Uluslararası Uzay Araştırmaları Merkezi), her biri
+  3–6 aşama; son proje Uzay Araştırmaları Merkezi (II/III kademe yok, `megaDone`; eski kayıtta yarım kademenin parası iade). Aşama peşin ödenir, fiyatı teklif anında sabitlenir: `MEGA_K`=0,5 × gerçek gelir
   (`incRate`, ~10 dk ortalama) × aşama süresi. Her projede bir aşama reklamla ücretsiz başlatılabilir (hibe, `S.mega.ad`;
   geri dönen yatırıma eklenmez). Konut şantiyesinden ayrı şeritte ilerler; ilki ~15 dk, her biri ×1,35 (en çok 3 sa).
   Bitince yatırım geri döner, üstüne %50 kâr (`MEGA_PAY`, `brandMul` yok) ve kalıcı bonus kalır (`megaMul`). Kayıt: `S.mega`, `S.tDone`.
@@ -81,7 +81,7 @@ Testler: `npm install && npx playwright install chromium && npm test`.
   (uzay çağıyla aynı anda; önceden alınan teknolojilerin bonusu kalır): saniyede 1 AP, mega/terraform aşaması sürerken ×3 (`RES_RATE`, `RES_MEGA`).
   8 teknoloji istenen sırayla, her alınan sonrakini ×1,8 pahalılaştırır (`RES_C0`=600). Etkiler ılımlı (%5–20), `megaMul` üzerinden;
   sekizinden sonra "Derin uzay" seviyeleri +%2 gelir. Kayıt: `S.res` (`rp`, `got`).
-- Uzay çağı: Uluslararası Uzay Araştırmaları Merkezi (8. mega proje) bitince açılır. Gezegenler sırayla terraform edilir (Ay, Mars, Venüs, Europa, Titan,
+- Uzay çağı: ayrı bölüm yok, mega projeler panelinde. Uluslararası Uzay Araştırmaları Merkezi (son mega proje) bitince ve enstitünün tüm araştırmaları tamamlanınca açılır (`spaceOpen`; başlamış eski kayıtlar devam eder). Gezegenler sırayla terraform edilir (Ay, Mars, Venüs, Europa, Titan,
   Proxima b, sonra ötegezegenler yarım bonusla). Her aşama nakit (`TF_K`×son ~10 dk ortalama gelir `incRate`×aşama süresi) ve
   asteroit cevheri ister; gezegen bitince yatırım ×`TF_PAY`=1,25 döner (sadece kâr kazanç sayılır), kalıcı bonus (`megaMul`)
   ve yarım seviye deneyim. Ay ~1 sa, her gezegen ×1,3 (en çok 8 sa). Madenci gemileri cevher kazar; mega/araştırma hız

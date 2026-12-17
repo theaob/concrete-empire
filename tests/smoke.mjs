@@ -551,7 +551,8 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[prestige] refound points check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
-// Space era: locked until the International Space Research Centre (8th mega project) is done; then the fleet mines ore every second, a terraform
+// Space era, in the mega projects panel: the International Space Research Centre is the last mega project (no II tier,
+// no further fund button); space stays locked until every institute technology is researched; then the fleet mines ore every second, a terraform
 // phase needs both cash and ore, the finished planet returns the stake plus TF_PAY and adds its bonus, the research
 // centre speeds up during a phase, and a save from before the space era opens it without errors.
 {
@@ -565,11 +566,22 @@ for (const lang of ['tr', 'en']) {
   const r = await page.evaluate(() => {
     clearInterval(window.__kkTimer); S.auto = true; S.cash = 1e9; S.lv = 40; S.tDone = MEGA_T;
     S.mega = { n: MEGA.length - 1, st: 0, wk: 0, on: false, cost: null, paid: 0 }; render();
-    const locked = !spaceOpen() && !document.getElementById('sWrap').hidden && /Opens once the International Space Research Centre/.test(document.getElementById('space').textContent);
-    S.mega.n = MEGA.length; render();
-    const open = spaceOpen() && !!document.querySelector('[data-a="sfund"]') && !!document.querySelector('[data-a="ship"]');
+    const last = MEGA[MEGA.length - 1].k === 'uzay';
+    S.inst = { got: [], cur: null }; S.mega.n = MEGA.length; render();
+    const c0 = S.cash; megaFund(null);
+    const chainEnd = megaDone() && !S.mega.on && S.cash === c0 && !document.querySelector('[data-a="mfund"]') && !document.getElementById('sWrap') && !document.getElementById('space');
+    const locked = chainEnd && last && !spaceOpen() && resOpen() && /needs every institute technology/.test(document.getElementById('mega').textContent);
+    S.inst.got = INST.map(x => x.id); S.res = { rp: 0, got: [] }; render();
+    // institute done but no basic space technologies: still locked; a technology that needs a basic one waits for it
+    S.res.rp = 1e6; render();
+    const reqWait = !spaceOpen() && !document.querySelector('[data-a="research"][data-id="roket"]'); window.research('roket', null);
+    const baseFlat = resCostOf('motor') === RES_C0 && !S.res.got.includes('roket');
+    for (const id of RES_BASE) window.research(id, null);
+    const baseOk = RES_BASE.every(id => S.res.got.includes(id)) && Math.abs(S.res.rp - (1e6 - RES_BASE.length * RES_C0)) < 1e-6 && resCost() === RES_C0;
+    const gated = reqWait && baseFlat && baseOk; render();
+    const open = spaceOpen() && !!document.querySelector('#mega [data-a="sfund"]') && !!document.querySelector('#mega [data-a="ship"]');
     // research centre opens with the space era: a technology costs points and applies its bonus
-    S.res = { rp: 0, got: [] }; S.res.rp = resCost(); const sp0 = m2ps(); render();
+    S.res = { rp: 0, got: [...RES_BASE] }; S.res.rp = resCost(); const sp0 = m2ps(); render();
     document.querySelector('[data-a="research"][data-id="robot"]').click();
     const research = resOpen() && S.res.got.includes('robot') && S.res.rp < 1 && Math.abs(m2ps() / sp0 - 1.1) < 1e-6 && !!document.querySelector('#research .techs li.own');
     const o0 = S.space.ore; step(); const mined = S.space.ore - o0 > 0;
@@ -584,18 +596,21 @@ for (const lang of ['tr', 'en']) {
     }
     const done = spaceDone() === 1 && megaMul('ore') > 1.2;
     render();
-    const chip = /The Moon/.test(document.getElementById('space').textContent);
+    const chip = /The Moon/.test(document.getElementById('mega').textContent) && /1 planet/.test(document.getElementById('mCount').textContent);
+    const wk0 = planetDef(1).wk, mc0 = megaMul('mcost'); S.res.got.push('roket'); render();
+    const rocket = planetDef(1).wk < wk0 && megaMul('mcost') < mc0 && /Terraform time −10% · Terraform price −10%/.test(document.getElementById('research').textContent);
     const old = JSON.parse(JSON.stringify(S)); delete old.space; delete old.incR; delete old.incA;
-    return { old: JSON.stringify(old), locked, open, research, mined, noOre, heldByOre, ship, faster, done, chip };
+    old.mega = { n: MEGA.length + 1, st: 2, wk: 3, on: true, cost: null, paid: 500, ad: false, v: 2 }; old.cash = 0; old.auto = false;
+    return { old: JSON.stringify(old), locked, open, research, mined, noOre, heldByOre, ship, faster, done, chip, rocket, gated };
   });
   const ctx2 = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
   await ctx2.addInitScript(o => { localStorage.setItem('kk-tycoon-lang-v1', 'tr'); localStorage.setItem('kk-tycoon-v1', o); }, r.old);
   const page2 = await ctx2.newPage();
   page2.on('pageerror', e => errors.push(String(e)));
   await page2.goto(url); await page2.waitForTimeout(1500);
-  const old = await page2.evaluate(() => spaceOpen() && !!S.space && /Terraform|terraform/.test(document.getElementById('space').textContent));
-  const ok = r.locked && r.open && r.research && r.mined && r.noOre && r.heldByOre && r.ship && r.faster && r.done && r.chip && old && !errors.length;
-  console.log(`[space] locked before last mega=${r.locked}, opens=${r.open}, research centre=${r.research}, fleet mines=${r.mined}, phase waits for ore=${r.noOre && r.heldByOre}, ship bought=${r.ship}, research faster=${r.faster}, planet done + bonus=${r.done}, shown as done=${r.chip}, old save=${old}`);
+  const old = await page2.evaluate(() => spaceOpen() && !!S.space && !S.mega.on && !S.mega.paid && S.cash > 400 && /Terraform|terraform/.test(document.getElementById('mega').textContent));
+  const ok = r.locked && r.open && r.research && r.mined && r.noOre && r.heldByOre && r.ship && r.faster && r.done && r.chip && r.rocket && r.gated && old && !errors.length;
+  console.log(`[space] chain ends at space research centre + locked until institute done=${r.locked}, opens=${r.open}, research centre=${r.research}, fleet mines=${r.mined}, phase waits for ore=${r.noOre && r.heldByOre}, ship bought=${r.ship}, research faster=${r.faster}, planet done + bonus=${r.done}, shown as done=${r.chip}, rockets cut terraform time+price=${r.rocket}, basic space techs gate space (flat price, req)=${r.gated}, old save=${old}`);
   if (!ok) { console.error('[space] space era check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx2.close();
   await ctx.close();
@@ -674,7 +689,7 @@ for (const lang of ['tr', 'en']) {
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => {
     clearInterval(window.__kkTimer); S.auto = false; S.lv = 40; S.tDone = MEGA_T; S.cash = 1e13;
-    S.crew = { baski: 1 }; S.res = { rp: 0, got: [] }; S.mega = { n: MEGA.length, st: 0, wk: 0, on: false, cost: null, paid: 0, ad: false, v: 2 }; render();
+    S.crew = { baski: 1 }; S.res = { rp: 0, got: ['kenet'] }; S.mega = { n: MEGA.length, st: 0, wk: 0, on: false, cost: null, paid: 0, ad: false, v: 2 }; render();
     const btn = () => document.querySelector('[data-a="crew"][data-id="orbital"]');
     const lockedBtn = !!btn() && btn().disabled && /Research/.test(btn().textContent);
     buyCrew('orbital', null); const noBuy = crewN('orbital') === 0;
