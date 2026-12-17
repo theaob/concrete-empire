@@ -66,6 +66,9 @@ Testler: `npm install && npx playwright install chromium && npm test`.
 **Denge**
 - Proje büyüklüğü firma seviyesine bağlı (`blockCap`, `lvFloors`, `lvUpf`): seviye 1–3 tek blok az katlı,
   4'te ikinci blok, ~2000 daireli 10 bloklu siteler ve devlet ihaleleri 20. seviyede (`TENDER_LV=20`).
+- İhaleler açılınca konut biter (`houseOn()`): yeni parsel gelmez, süren şantiye tamamlanır, kiradakiler kira getirmeye
+  devam eder. Emlak müdürü 20 sn içinde masaya oturulmayan ilk ihaleyi komisyonun o anki teklifiyle (hakediş, %8)
+  imzalar. Konut günlük görevleri yerine ihale görevleri gelir (`tsign`, `trate`). Yeni şirkette konut geri gelir.
 - Mega projeler: firma seviyesi 40 ve 3 teslim edilmiş ihaleyle açılır (`MEGA_LV`, `MEGA_T`; seviye 25 kuralıyla zinciri
   başlatmış eski kayıtlar devam eder). Sekiz projelik zincir (hastane → Uluslararası Uzay Araştırmaları Merkezi, sonra II,
   III... kademeler), her biri 3–6 aşama. Aşama peşin ödenir, fiyatı teklif anında sabitlenir: `MEGA_K`=0,5 × gerçek gelir
