@@ -650,5 +650,42 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[upgrades] upgrades tab check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// Orbital assembly base crew: can't be bought until the research centre researches it, the 3D-printing plant until the
+// institute researches 3D concrete printing; crews already owned keep working.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.auto = false; S.lv = 40; S.tDone = MEGA_T; S.cash = 1e13;
+    S.crew = { baski: 1 }; S.res = { rp: 0, got: [] }; S.mega = { n: MEGA.length, st: 0, wk: 0, on: false, cost: null, paid: 0, ad: false, v: 2 }; render();
+    const btn = () => document.querySelector('[data-a="crew"][data-id="orbital"]');
+    const lockedBtn = !!btn() && btn().disabled && /Research/.test(btn().textContent);
+    buyCrew('orbital', null); const noBuy = crewN('orbital') === 0;
+    S.res.rp = resCost(); render(); document.querySelector('[data-a="research"][data-id="orbital"]').click();
+    const researched = S.res.got.includes('orbital') && crewOk(CREWS.find(c => c.id === 'orbital')) && /Unlocks crew/.test(document.getElementById('research').textContent);
+    render(); const open = !!btn() && !btn().disabled;
+    buyCrew('orbital', null); const bought = crewN('orbital') === 1;
+    // an old save that owns some without the research keeps their m²/s
+    S.res.got = []; const m = m2ps(); S.crew.orbital = 0; const kept = m2ps() < m;
+    // 3D-printing plant: locked until the construction technologies institute researches 3D concrete printing
+    S.crew = { robot: 1 }; S.inst = null; render();
+    const bb = () => document.querySelector('[data-a="crew"][data-id="baski"]');
+    const pLocked = !!bb() && bb().disabled && /institute researches 3D concrete printing/.test(bb().parentElement.textContent);
+    buyCrew('baski', null); const pNoBuy = crewN('baski') === 0;
+    S.inst = { got: ['baski'], cur: null, wk: 0, need: 0, c0: {} }; render();
+    const pOpen = !!bb() && !bb().disabled; buyCrew('baski', null); const pBought = crewN('baski') === 1;
+    const print = pLocked && pNoBuy && pOpen && pBought;
+    return { lockedBtn, noBuy, researched, open, bought, kept, print };
+  });
+  const ok = r.lockedBtn && r.noBuy && r.researched && r.open && r.bought && r.kept && r.print && !errors.length;
+  console.log(`[orbital] locked before research=${r.lockedBtn}, not buyable=${r.noBuy}, researched=${r.researched}, unlocked=${r.open}, bought=${r.bought}, owned keep working=${r.kept}, 3D-printing plant gated by institute=${r.print}`);
+  if (!ok) { console.error('[orbital] orbital crew gate check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);
