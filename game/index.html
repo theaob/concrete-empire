@@ -2458,21 +2458,32 @@ function megaMul(k){
    for +2 % income each. */
 const RES_RATE=1, RES_MEGA=3, RES_C0=600, RES_G=1.8;
 const RES=[
+  /* Basic space technologies (base:true): no bonus, each costs RES_C0 flat and doesn't make the others dearer;
+     the space era needs all of them, and some later technologies need one of them first (req). */
+  {id:'motor',name:T('Roket motoru','Rocket engine'),what:T('Sıfırdan roket: yakıt, itki ve fırlatma testleri.','Rockets from scratch: fuel, thrust and test launches.'),b:null,base:true},
+  {id:'yorunge',name:T('Yörünge mekaniği','Orbital mechanics'),what:T('Fırlatma pencereleri, transfer yörüngeleri, yakıt hesabı.','Launch windows, transfer orbits, fuel budgets.'),b:null,base:true},
+  {id:'kenet',name:T('Araç kenetlenme','Vehicle docking'),what:T('Modüller ve kargo gemileri yörüngede birleşir.','Modules and cargo ships join up in orbit.'),b:null,base:true},
+  {id:'radyasyon',name:T('Radyasyon koruması','Radiation shielding'),what:T('Mürettebat ve donanım kozmik ışından korunur.','Crews and hardware are shielded from cosmic rays.'),b:null,base:true},
+  {id:'yasam',name:T('Yaşam destek sistemleri','Life support systems'),what:T('Hava, su ve ısı kapalı devrede döner.','Air, water and heat run in a closed loop.'),b:null,base:true},
   {id:'uydu',name:T('Uydu haritalama','Satellite mapping'),what:T('Yörüngeden arsa ve talep analizi.','Plot and demand analysis from orbit.'),b:['sale',.05]},
   {id:'kompozit',name:T('Uzay kompozitleri','Space-grade composites'),what:T('Roket gövdesi malzemeleri inşaatta.','Rocket-hull materials on the building site.'),b:['cost',-.05]},
   {id:'robot',name:T('Uzay robotiği','Space robotics'),what:T('İstasyon montaj kolları şantiyede.','Station assembly arms on site.'),b:['spd',.10]},
   {id:'gunes',name:T('Yörünge güneş enerjisi','Orbital solar power'),what:T('Binalara uzaydan elektrik, kiracılar memnun.','Power beamed from orbit, happier tenants.'),b:['rent',.10]},
-  {id:'roket',name:T('Yeniden kullanılabilir roket','Reusable rockets'),what:T('Gezegenlere yük her seferinde daha hızlı ve ucuz gider.','Loads reach the planets faster and cheaper every time.'),b:['tf',-.10],b2:['mcost',-.10]},
-  {id:'habitat',name:T('Kapalı yaşam modülleri','Sealed habitat modules'),what:T('Mars için tasarlanan evler dünyada da satar.','Homes designed for Mars sell on Earth too.'),b:['inc',.05]},
+  {id:'roket',name:T('Yeniden kullanılabilir roket','Reusable rockets'),what:T('Gezegenlere yük her seferinde daha hızlı ve ucuz gider.','Loads reach the planets faster and cheaper every time.'),b:['tf',-.10],b2:['mcost',-.10],req:'motor'},
+  {id:'habitat',name:T('Kapalı yaşam modülleri','Sealed habitat modules'),what:T('Mars için tasarlanan evler dünyada da satar.','Homes designed for Mars sell on Earth too.'),b:['inc',.05],req:'yasam'},
   {id:'iyon',name:T('İyon itki','Ion propulsion'),what:T('Lojistik maliyeti düşer.','Logistics get cheaper.'),b:['mcost',-.10]},
   {id:'otonom',name:T('Otonom görev kontrolü','Autonomous mission control'),what:T('Sen yokken yapay zekâ şantiyeyi yönetir.','An AI runs the site while you are away.'),b:['off',.20]},
   /* no bonus: unlocks the orbital assembly base crew (CREWS[].res) */
-  {id:'orbital',name:T('Yörünge montaj üssü','Orbital assembly base'),what:T('Kuleleri yörüngede modül modül kurup indirir.','Builds towers in orbit, module by module, and lowers them down.'),b:null,crew:'orbital'}
+  {id:'orbital',name:T('Yörünge montaj üssü','Orbital assembly base'),what:T('Kuleleri yörüngede modül modül kurup indirir.','Builds towers in orbit, module by module, and lowers them down.'),b:null,crew:'orbital',req:'kenet'}
 ];
-const resTxt=d=>d.crew?T(`Ekip açılır: ${CREWS.find(c=>c.id===d.crew).name}`,`Unlocks crew: ${CREWS.find(c=>c.id===d.crew).name}`):megaBonusTxt(d.b)+(d.b2?' · '+megaBonusTxt(d.b2):'');
+const resTxt=d=>d.base?T('Uzay çağı için temel','Needed for the space era'):d.crew?T(`Ekip açılır: ${CREWS.find(c=>c.id===d.crew).name}`,`Unlocks crew: ${CREWS.find(c=>c.id===d.crew).name}`):megaBonusTxt(d.b)+(d.b2?' · '+megaBonusTxt(d.b2):'');
 const resDef=id=>RES.find(r=>r.id===id)||{id,name:T(`Derin uzay ${id.slice(4)}`,`Deep space ${id.slice(4)}`),what:T('Bir sonraki sınıra.','On to the next frontier.'),b:['inc',.02]};
 const resS=()=>S.res||(S.res={rp:0,got:[]});
-const resCost=()=>Math.round(RES_C0*Math.pow(RES_G,resS().got.length));
+const RES_BASE=RES.filter(x=>x.base).map(x=>x.id);
+const resCostOf=id=>RES_BASE.includes(id)?RES_C0:Math.round(RES_C0*Math.pow(RES_G,resS().got.filter(x=>!RES_BASE.includes(x)).length));
+const resCost=()=>resCostOf('');
+/* the cheapest technology still open: a basic one while any is left */
+const resNextCost=()=>RES_BASE.some(id=>!resS().got.includes(id))?RES_C0:resCost();
 const resRate=()=>RES_RATE*((S.mega&&S.mega.on)||(S.space&&S.space.on)?RES_MEGA:1);
 /* the next deep-space level, once all eight are known */
 const resNextDeep=()=>'deep'+(resS().got.filter(x=>x.startsWith('deep')).length+1);
@@ -2481,7 +2492,8 @@ function resStep(){ if(resOpen()) resS().rp+=resRate(); }
 function research(id,ev){
   const r=resS(); if(!resOpen()||r.got.includes(id)) return;
   if(!RES.some(x=>x.id===id)&&(id!==resNextDeep()||r.got.length<RES.length)) return;
-  const c=resCost(); if(r.rp+1e-9<c){ popAt(ev,T('Araştırma puanı yetmiyor','Not enough research points'),true); return; }
+  const q=resDef(id).req; if(q&&!r.got.includes(q)){ popAt(ev,T(`Önce ${resDef(q).name}`,`${resDef(q).name} first`),true); return; }
+  const c=resCostOf(id); if(r.rp+1e-9<c){ popAt(ev,T('Araştırma puanı yetmiyor','Not enough research points'),true); return; }
   r.rp-=c; r.got.push(id); const d=resDef(id);
   addLog(T(`Araştırma merkezi: ${d.name} tamamlandı. ${resTxt(d)}.`,`Research centre: ${d.name} complete. ${resTxt(d)}.`),'good');
   save(); render();
@@ -2489,7 +2501,7 @@ function research(id,ev){
 function resHTML(){
   if(!megaOpen()) return '';
   if(!resOpen()){ const mn=(S.mega&&S.mega.n)||0; return `<div class="locked"><b>${T('Araştırma merkezi: Uluslararası Uzay Araştırmaları Merkezi tamamlanınca açılır','Research centre: opens once the International Space Research Centre is complete')}</b><span>${T(`Uzay teknolojileri, zincirin son mega projesinden sonra araştırılır. Mega proje ${Math.min(mn,MEGA.length)}/${MEGA.length}.`,`Space technologies are researched after the last mega project of the chain. Mega project ${Math.min(mn,MEGA.length)}/${MEGA.length}.`)}</span></div>`; }
-  const r=resS(), c=resCost(), left=Math.max(0,Math.ceil((c-r.rp)/resRate()));
+  const r=resS(), c=resNextCost(), left=Math.max(0,Math.ceil((c-r.rp)/resRate()));
   const list=[...RES.map(x=>x.id),...(r.got.length>=RES.length?[resNextDeep()]:[])];
   const deepN=r.got.filter(x=>x.startsWith('deep')).length;
   return `<article class="card res"><div class="mhead"><div><small>${T(`Uzay teknolojileri · ${r.got.length-deepN}/${RES.length}`,`Space technologies · ${r.got.length-deepN}/${RES.length}`)}</small><h3>${T('Araştırma merkezi','Research centre')}</h3></div><span class="mbonus">${T(`${resRate()} AP/sn`,`${resRate()} RP/s`)}</span></div>
@@ -2497,7 +2509,7 @@ function resHTML(){
       <div class="bar thick" aria-hidden="true"><div style="width:${Math.min(100,r.rp/c*100).toFixed(1)}%"></div></div></div>
     <ul class="techs">${list.map(id=>{ const d=resDef(id), own=r.got.includes(id);
       return `<li class="${own?'own':''}"><div><b title="${esc(d.what)}">${esc(d.name)}</b><em class="${own?'pos':''}">${resTxt(d)}${id.startsWith('deep')&&deepN?T(` · şimdiye dek +%${deepN*2}`,` · so far +${deepN*2}%`):''}</em></div>
-        ${own?`<span class="chip sell">✓</span>`:`<button class="btn" data-a="research" data-id="${id}" ${r.rp<c?'disabled':''}>${T('Araştır','Research')}</button>`}</li>`; }).join('')}</ul>
+        ${own?`<span class="chip sell">✓</span>`:d.req&&!r.got.includes(d.req)?`<button class="btn" disabled>${T(`Önce ${esc(resDef(d.req).name)}`,`${esc(resDef(d.req).name)} first`)}</button>`:`<button class="btn" data-a="research" data-id="${id}" ${r.rp<resCostOf(id)?'disabled':''}>${T('Araştır','Research')}${RES_BASE.includes(id)?` · ${NUM(RES_C0)}`:''}</button>`}</li>`; }).join('')}</ul>
   </article>`;
 }
 const megaBonusTxt=([k,v])=>{ const p=Math.round(Math.abs(v)*100);
@@ -2626,7 +2638,8 @@ const AST_R={C:1,S:1.25,M:1.6};
 const astOf=i=>{ const [n,t]=ASTS[i%ASTS.length], cyc=Math.floor(i/ASTS.length); return {n:cyc?`${n} ${ROMAN[cyc+1]||cyc+1}`:n,t,r:AST_R[t]}; };
 const instAll=()=>!!(S&&S.inst&&S.inst.got.length>=INST.length);
 const spaceStarted=()=>!!(S&&S.space&&(S.space.n>0||S.space.st>0||S.space.paid>0||S.space.on));
-const spaceOpen=()=>megaDone()&&(instAll()||spaceStarted());
+const rocketOk=()=>!!(S&&S.res&&RES_BASE.every(id=>S.res.got.includes(id)));
+const spaceOpen=()=>megaDone()&&((instAll()&&rocketOk())||spaceStarted());
 const spaceS=()=>S.space||(S.space={n:0,st:0,wk:0,on:false,cost:null,ore0:null,paid:0,ships:1,ore:0,ast:0,astLeft:null});
 const spaceDone=()=>(S&&S.space&&S.space.n)||0;
 /* Ore a second, before the ad boost: ships × the asteroid's richness × build-speed and ore bonuses. */
@@ -2697,8 +2710,8 @@ function beltSvg(s){
 function spaceHTML(){
   if(!megaOpen()) return '';
   const mn=(S.mega&&S.mega.n)||0;
-  if(!spaceOpen()){ const ig=(S.inst&&S.inst.got.length)||0;
-    return `<div class="locked"><b>${T('Uzay çağı: enstitü araştırmaları tamamlanınca başlar','Space era: starts once the institute has researched everything')}</b><span>${T(`İnşaat teknolojileri ${ig}/${INST.length}`,`Construction technologies ${ig}/${INST.length}`)}</span></div>`; }
+  if(!spaceOpen()){ const ig=(S.inst&&S.inst.got.length)||0, bg=RES_BASE.filter(id=>S.res&&S.res.got.includes(id)).length;
+    return `<div class="locked"><b>${T('Uzay çağı: enstitü araştırmaları ve temel uzay teknolojileri gerekir','Space era: needs every institute technology and the basic space technologies')}</b><span>${T(`İnşaat teknolojileri ${ig}/${INST.length} · Temel uzay ${bg}/${RES_BASE.length}`,`Construction technologies ${ig}/${INST.length} · Basic space ${bg}/${RES_BASE.length}`)}</span></div>`; }
   const s=spaceOffer(), d=planetDef(s.n), f=Math.min(1,(s.st+(s.on?s.wk/d.wk:0))/d.n), pct=Math.floor(f*100);
   const left=Math.ceil((d.wk-s.wk)/boostMul('speed')), cashShort=!s.on&&S.cash<s.cost, oreShort=!s.on&&s.ore<s.ore0, rate=oreRate()*boostMul('speed');
   const doneL=Array.from({length:s.n},(_,i)=>planetDef(i));
@@ -2859,7 +2872,7 @@ function render(){
   out['#foot']=`<span>${T('Bu şirketin toplam kârı','Total profit this firm')}: <b class="num">${fmt(S.profit)}</b></span>${S.debt>0.05?`·<span>${T('Banka borcu','Bank debt')}: <b class="num">${fmt(S.debt)}</b></span><button class="link" data-a="paydebt">${T('Kasadan öde','Pay from cash')}</button>`:''}`;
   if(D){ out['#daily']=dailyHTML(); const rdy=D.list.filter(c=>c.done&&!c.claimed).length+(D.full&&!D.bonusClaimed?1:0);
     $('#dayBadge').hidden=!rdy; $('#dayBadge').textContent=rdy; }
-  const canBuy=UPG.filter(u=>upgOn(u)&&!upMax(u)&&S.cash>=upCost(u,up(u.id))).length+(megaOpen()&&resS().rp>=resCost()?1:0)+(instCanAct()?1:0);
+  const canBuy=UPG.filter(u=>upgOn(u)&&!upMax(u)&&S.cash>=upCost(u,up(u.id))).length+(megaOpen()&&resS().rp>=resNextCost()?1:0)+(instCanAct()?1:0);
   $('#upBadge').hidden=!canBuy; $('#upBadge').textContent=canBuy;
   /* crews store: show what you own plus the next two to unlock */
   const top=CREWS.reduce((a,c,i)=>crewN(c.id)>0?i:a,-1);
