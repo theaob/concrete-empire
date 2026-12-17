@@ -2445,7 +2445,7 @@ function megaMul(k){
   const n=(S&&S.mega&&S.mega.n)||0, got=(S&&S.res&&S.res.got)||[], pl=spaceDone(), key=n+'|'+got.length+'|'+pl;
   if(MM.key!==key){ MM={key}; const add=([bk,v])=>{ MM[bk]=(MM[bk]||1)*(1+v); };
     for(let i=0;i<n;i++) add(megaDef(i).b);
-    for(const id of got){ const b=resDef(id).b; if(b) add(b); }
+    for(const id of got){ const d=resDef(id); if(d.b) add(d.b); if(d.b2) add(d.b2); }
     for(let i=0;i<pl;i++) add(planetDef(i).b); }
   return (MM[k]||1)*instF(k);
 }
@@ -2462,14 +2462,14 @@ const RES=[
   {id:'kompozit',name:T('Uzay kompozitleri','Space-grade composites'),what:T('Roket gövdesi malzemeleri inşaatta.','Rocket-hull materials on the building site.'),b:['cost',-.05]},
   {id:'robot',name:T('Uzay robotiği','Space robotics'),what:T('İstasyon montaj kolları şantiyede.','Station assembly arms on site.'),b:['spd',.10]},
   {id:'gunes',name:T('Yörünge güneş enerjisi','Orbital solar power'),what:T('Binalara uzaydan elektrik, kiracılar memnun.','Power beamed from orbit, happier tenants.'),b:['rent',.10]},
-  {id:'roket',name:T('Yeniden kullanılabilir roket','Reusable rockets'),what:T('Ağır yük her seferinde daha hızlı gelir.','Heavy loads arrive faster every time.'),b:['mwk',-.10]},
+  {id:'roket',name:T('Yeniden kullanılabilir roket','Reusable rockets'),what:T('Gezegenlere yük her seferinde daha hızlı ve ucuz gider.','Loads reach the planets faster and cheaper every time.'),b:['tf',-.10],b2:['mcost',-.10]},
   {id:'habitat',name:T('Kapalı yaşam modülleri','Sealed habitat modules'),what:T('Mars için tasarlanan evler dünyada da satar.','Homes designed for Mars sell on Earth too.'),b:['inc',.05]},
   {id:'iyon',name:T('İyon itki','Ion propulsion'),what:T('Lojistik maliyeti düşer.','Logistics get cheaper.'),b:['mcost',-.10]},
   {id:'otonom',name:T('Otonom görev kontrolü','Autonomous mission control'),what:T('Sen yokken yapay zekâ şantiyeyi yönetir.','An AI runs the site while you are away.'),b:['off',.20]},
   /* no bonus: unlocks the orbital assembly base crew (CREWS[].res) */
   {id:'orbital',name:T('Yörünge montaj üssü','Orbital assembly base'),what:T('Kuleleri yörüngede modül modül kurup indirir.','Builds towers in orbit, module by module, and lowers them down.'),b:null,crew:'orbital'}
 ];
-const resTxt=d=>d.crew?T(`Ekip açılır: ${CREWS.find(c=>c.id===d.crew).name}`,`Unlocks crew: ${CREWS.find(c=>c.id===d.crew).name}`):megaBonusTxt(d.b);
+const resTxt=d=>d.crew?T(`Ekip açılır: ${CREWS.find(c=>c.id===d.crew).name}`,`Unlocks crew: ${CREWS.find(c=>c.id===d.crew).name}`):megaBonusTxt(d.b)+(d.b2?' · '+megaBonusTxt(d.b2):'');
 const resDef=id=>RES.find(r=>r.id===id)||{id,name:T(`Derin uzay ${id.slice(4)}`,`Deep space ${id.slice(4)}`),what:T('Bir sonraki sınıra.','On to the next frontier.'),b:['inc',.02]};
 const resS=()=>S.res||(S.res={rp:0,got:[]});
 const resCost=()=>Math.round(RES_C0*Math.pow(RES_G,resS().got.length));
@@ -2501,7 +2501,7 @@ function resHTML(){
   </article>`;
 }
 const megaBonusTxt=([k,v])=>{ const p=Math.round(Math.abs(v)*100);
-  return ({ore:T(`Madencilik +%${p}`,`Mining +${p}%`),tf:T(`Terraform süresi −%${p}`,`Terraform time −${p}%`),cost:T(`İnşaat maliyeti −%${p}`,`Build cost −${p}%`),mwk:T(`Mega aşama süresi −%${p}`,`Mega stage time −${p}%`),mcost:T(`Mega aşama fiyatı −%${p}`,`Mega stage price −${p}%`),off:T(`Kapalıyken çalışma hızı +%${p}`,`Speed while away +${p}%`),
+  return ({ore:T(`Madencilik +%${p}`,`Mining +${p}%`),tf:T(`Terraform süresi −%${p}`,`Terraform time −${p}%`),cost:T(`İnşaat maliyeti −%${p}`,`Build cost −${p}%`),mwk:T(`Mega aşama süresi −%${p}`,`Mega stage time −${p}%`),mcost:T(`Terraform fiyatı −%${p}`,`Terraform price −${p}%`),off:T(`Kapalıyken çalışma hızı +%${p}`,`Speed while away +${p}%`),
     inc:T(`Tüm gelirler +%${p}`,`All income +${p}%`),sale:T(`Daire fiyatları +%${p}`,`Unit prices +${p}%`),spd:T(`İnşaat hızı +%${p}`,`Build speed +${p}%`),
     rent:T(`Kira gelirleri +%${p}`,`Rent income +${p}%`),ten:T(`İhale gelirleri +%${p}`,`Tender income +${p}%`)})[k]; };
 /* Housing's cautious profit per second: the floor under incRate (and what mega stages used to be priced from). */

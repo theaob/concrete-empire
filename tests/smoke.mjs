@@ -578,9 +578,11 @@ for (const lang of ['tr', 'en']) {
     const done = spaceDone() === 1 && megaMul('ore') > 1.2;
     render();
     const chip = /The Moon/.test(document.getElementById('mega').textContent) && /1 planet/.test(document.getElementById('mCount').textContent);
+    const wk0 = planetDef(1).wk, mc0 = megaMul('mcost'); S.res.got.push('roket'); render();
+    const rocket = planetDef(1).wk < wk0 && megaMul('mcost') < mc0 && /Terraform time −10% · Terraform price −10%/.test(document.getElementById('research').textContent);
     const old = JSON.parse(JSON.stringify(S)); delete old.space; delete old.incR; delete old.incA;
     old.mega = { n: MEGA.length + 1, st: 2, wk: 3, on: true, cost: null, paid: 500, ad: false, v: 2 }; old.cash = 0; old.auto = false;
-    return { old: JSON.stringify(old), locked, open, research, mined, noOre, heldByOre, ship, faster, done, chip };
+    return { old: JSON.stringify(old), locked, open, research, mined, noOre, heldByOre, ship, faster, done, chip, rocket };
   });
   const ctx2 = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
   await ctx2.addInitScript(o => { localStorage.setItem('kk-tycoon-lang-v1', 'tr'); localStorage.setItem('kk-tycoon-v1', o); }, r.old);
@@ -588,8 +590,8 @@ for (const lang of ['tr', 'en']) {
   page2.on('pageerror', e => errors.push(String(e)));
   await page2.goto(url); await page2.waitForTimeout(1500);
   const old = await page2.evaluate(() => spaceOpen() && !!S.space && !S.mega.on && !S.mega.paid && S.cash > 400 && /Terraform|terraform/.test(document.getElementById('mega').textContent));
-  const ok = r.locked && r.open && r.research && r.mined && r.noOre && r.heldByOre && r.ship && r.faster && r.done && r.chip && old && !errors.length;
-  console.log(`[space] chain ends at space research centre + locked until institute done=${r.locked}, opens=${r.open}, research centre=${r.research}, fleet mines=${r.mined}, phase waits for ore=${r.noOre && r.heldByOre}, ship bought=${r.ship}, research faster=${r.faster}, planet done + bonus=${r.done}, shown as done=${r.chip}, old save=${old}`);
+  const ok = r.locked && r.open && r.research && r.mined && r.noOre && r.heldByOre && r.ship && r.faster && r.done && r.chip && r.rocket && old && !errors.length;
+  console.log(`[space] chain ends at space research centre + locked until institute done=${r.locked}, opens=${r.open}, research centre=${r.research}, fleet mines=${r.mined}, phase waits for ore=${r.noOre && r.heldByOre}, ship bought=${r.ship}, research faster=${r.faster}, planet done + bonus=${r.done}, shown as done=${r.chip}, rockets cut terraform time+price=${r.rocket}, old save=${old}`);
   if (!ok) { console.error('[space] space era check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx2.close();
   await ctx.close();
