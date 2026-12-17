@@ -764,6 +764,10 @@ body *{text-transform:none!important}
 .sethead .setx{min-width:44px;min-height:44px;padding:0 12px;font-size:18px}
 /* Phones: the gear sits beside the stats grid; columns take only what their values need so the widest money still fits */
 @media (max-width:640px){ .hud-in{flex-wrap:nowrap;align-items:flex-start;gap:8px} .stats{flex:1 1 0;grid-template-columns:repeat(3,minmax(max-content,1fr));column-gap:6px} .setbtn{width:40px;height:40px;border-radius:12px} }
+.statbtn{appearance:none;border:0;font:inherit;text-align:left;cursor:pointer}
+.statbtn b::after{content:" ›";letter-spacing:0}
+.statbtn[aria-pressed="true"] b{color:var(--hiviz)}
+.statbtn:focus-visible{outline:2px solid var(--hiviz);outline-offset:2px}
 .brandc .brand-top{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .brandc .brand-top b{font-size:26px}
 .brandc .brand-top>div{background:var(--chip);border-radius:14px;padding:8px 10px}
@@ -805,12 +809,6 @@ body *{text-transform:none!important}
       <p class="lede tut" data-en="The landowner provides the plot; you build out of your own pocket and hand over the agreed number of units to them. The remaining units are yours to sell. When the site is done, one plot comes up next; if the owner walks away from the table, a new one arrives right away.">Ev sahibi arsayı verir; sen kendi cebinden inşa eder, anlaşılan sayıda daireyi ona teslim edersin. Kalan daireler senin, satarsın. Şantiye bitince sıraya tek bir parsel gelir; ev sahibi masadan kalkarsa yenisi hemen gelir.</p>
       <div class="grid" id="listings"></div>
     </section>
-    <section id="projWrap">
-      <h2><span data-en="Your buildings">Binaların</span> <span class="num" id="pCount"></span></h2>
-      <p class="lede tut" data-en="The rule you pick is applied automatically to handed-over buildings. Units for sale sell every week; rented units pay rent every month.">Teslim edilen binalarda seçtiğin kural otomatik uygulanır. Satıştaki daireler her hafta satılır, kiradakiler her ay kira getirir.</p>
-      <div id="policyBar"></div>
-      <div class="plist" id="projects"></div>
-    </section>
   </div>
 </main>
 <main class="yard" lang="tr" id="tenView" role="tabpanel" aria-labelledby="tab-ten" hidden>
@@ -851,6 +849,14 @@ body *{text-transform:none!important}
   </section>
 </main>
 
+<main class="upview bldview" lang="tr" id="bldView" role="region" aria-labelledby="bldTitle" hidden>
+  <div class="sethead"><h2 id="bldTitle"><span data-en="Your buildings">Binaların</span> <span class="num" id="pCount"></span></h2><button class="btn ghostb setx" data-a="setx" aria-label="Kapat" data-en-aria-label="Close">✕</button></div>
+  <section id="projWrap">
+    <p class="lede tut" data-en="The rule you pick is applied automatically to handed-over buildings. Units for sale sell every week; rented units pay rent every month.">Teslim edilen binalarda seçtiğin kural otomatik uygulanır. Satıştaki daireler her hafta satılır, kiradakiler her ay kira getirir.</p>
+    <div id="policyBar"></div>
+    <div class="plist" id="projects"></div>
+  </section>
+</main>
 <main class="upview setview" lang="tr" id="setView" role="region" aria-labelledby="setTitle" hidden>
   <div class="sethead"><h2 id="setTitle" data-en="Settings">Ayarlar</h2><button class="btn ghostb setx" data-a="setx" aria-label="Kapat" data-en-aria-label="Close">✕</button></div>
   <section>
@@ -1235,11 +1241,17 @@ const CREWS=[
   {id:'santral',name:T('Beton santrali','Concrete plant'),m2:8000,c0:222000,what:T('Kendi betonunu üretirsin.','Make your own concrete.')},
   {id:'prefab',name:T('Prefabrik fabrikası','Prefab factory'),m2:45000,c0:2700000,what:T('Duvarlar fabrikada hazırlanır.','Walls are made in the factory.')},
   {id:'robot',name:T('Robot inşaat hattı','Robotic build line'),m2:250000,c0:33500000,what:T('Gece gündüz durmadan çalışır.','Works day and night, nonstop.')},
-  {id:'baski',name:T('3B baskı fabrikası','3D-printing plant'),m2:1400000,c0:413000000,what:T('Binaları katman katman basar.','Prints buildings layer by layer.')},
-  {id:'orbital',name:T('Yörünge montaj üssü','Orbital assembly base'),m2:8000000,c0:5200000000,what:T('Kuleleri modüller hâlinde gökten indirir.','Drops towers from the sky in modules.')}
+  {id:'baski',name:T('3B baskı fabrikası','3D-printing plant'),m2:1400000,c0:413000000,inst:'baski',what:T('Binaları katman katman basar.','Prints buildings layer by layer.')},
+  {id:'orbital',name:T('Yörünge montaj üssü','Orbital assembly base'),m2:8000000,c0:5200000000,res:'orbital',what:T('Kuleleri modüller hâlinde gökten indirir.','Drops towers from the sky in modules.')}
 ];
 const CREW_G=1.2;
 const crewN=id=>(S.crew&&S.crew[id])||0;
+/* c.res / c.inst: the crew can only be bought once the research centre (space technologies) or the construction
+   technologies institute has researched that technology. Crews already owned keep working. */
+const crewOk=c=>(!c.res||((S.res&&S.res.got)||[]).includes(c.res))&&(!c.inst||instHas(c.inst));
+const crewLockTxt=c=>c.inst?T(`Enstitüde ${INST.find(x=>x.id===c.inst).name} araştırılınca açılır`,`Unlocks once the institute researches ${INST.find(x=>x.id===c.inst).name}`)
+  :T('Araştırma merkezinde araştırılınca açılır','Unlocks once researched at the research centre');
+const instCrew=id=>CREWS.find(c=>c.inst===id);
 const crewCost=c=>Math.round(c.c0*Math.pow(CREW_G,crewN(c.id))*100)/100;
 const BKEY='kk-tycoon-brand-v1';
 let P={brand:0,all:0,m2All:0,resets:0};
@@ -1300,6 +1312,8 @@ function boostsHTML(){
       <button class="btn${on?' ghost':''}" data-a="boost" data-c="${k}" ${full?'disabled':''}><span class="adtag">${T('REKLAM','AD')}</span> ${on?T(`+${BOOST_MIN} dk`,`+${BOOST_MIN} min`):T(`${BOOST_MIN} dk aç`,`${BOOST_MIN} min`)}</button></div>`; };
   return `<div class="boosts">${one('rent','🏠',T('Kira ×2','Rent ×2'),T('Tüm kira gelirin iki katı','Doubles all rent income'))}${one('speed','⚡',T('Hız ×2','Speed ×2'),T('İnşaat iki kat hızlı','Builds go twice as fast'))}</div>`;
 }
+/* Build-operate-transfer income per second: monthly takings over the WEEKS ticks of a month. */
+const yidRate=()=>S.projects.reduce((t,p)=>t+(p.kind==='tender'&&p.status==='operate'?p.total*p.rate/12*tenMul()/WEEKS:0),0);
 const rentRate=()=>boostMul('rent')*S.projects.reduce((t,p)=>t+((p.status==='sell'||p.status==='rent')&&p.rentN>0?rentOf(p)/WEEKS:0),0);
 { const v=document.getElementById('appVer'); if(v) v.textContent=`${GAME_NAME} · ${T('Sürüm','Version')} ${APP_VERSION}`; }
 function earn(amt){ S.cash+=amt; S.runEarned=(S.runEarned||0)+amt; P.all=(P.all||0)+amt; }
@@ -1316,6 +1330,7 @@ function saveBrand(){ try{ localStorage.setItem(BKEY,JSON.stringify(P)); }catch(
 function loadBrand(){ try{ const v=localStorage.getItem(BKEY); return v?JSON.parse(v):null; }catch(e){ return null; } }
 function buyCrew(id,ev){
   const c=CREWS.find(x=>x.id===id); if(!c) return; const cost=crewCost(c);
+  if(!crewOk(c)){ popAt(ev,c.inst?T('Önce enstitüde araştır','Research it at the institute first'):T('Önce araştırma merkezinde araştır','Research it at the research centre first'),true); return; }
   if(S.cash<cost){ popAt(ev,T('Nakit yok','No cash'),true); return; }
   S.cash-=cost; S.crew=S.crew||{}; S.crew[id]=crewN(id)+1; emit('upgrade');
   popAt(ev,`+${fmtM2(c.m2*brandSpd()/(1-E('crew')))} ${T('m²/sn','m²/s')}`,false); save(); render();
@@ -2361,7 +2376,8 @@ function instStep(){
   const d=INST.find(x=>x.id===s.cur), u=UPG.find(x=>x.id===d.up);
   s.got.push(s.cur); s.c0[d.up]=Math.max(1,Math.round(INST_UPC*megaRate()*2)/2); s.cur=null; s.wk=0; s.need=0;
   if(S.up[d.up]==null) S.up[d.up]=0;
-  addLog(T(`Enstitü: ${d.name} tamamlandı. Geliştirmeler sekmesinde yeni: ${u.name}.`,`Institute: ${d.name} complete. New in the upgrades tab: ${u.name}.`),'good');
+  const cr=instCrew(d.id);
+  addLog(T(`Enstitü: ${d.name} tamamlandı. Geliştirmeler sekmesinde yeni: ${u.name}.${cr?` Yeni ekip: ${cr.name}.`:''}`,`Institute: ${d.name} complete. New in the upgrades tab: ${u.name}.${cr?` New crew: ${cr.name}.`:''}`),'good');
 }
 function instHTML(){
   if(firmLv()<TENDER_LV) return '';
@@ -2383,7 +2399,7 @@ function instHTML(){
   return `<article class="card res inst"><div class="mhead"><div><small>${T(`İnşaat teknolojileri · ${s.got.length}/${INST.length}`,`Construction technologies · ${s.got.length}/${INST.length}`)}</small><h3>${name}</h3></div></div>
     ${now}
     <ul class="techs">${INST.map(x=>{ const own=s.got.includes(x.id), on=s.cur===x.id, u=UPG.find(y=>y.id===x.up);
-      return `<li class="${own?'own':''}${on?' on':''}" title="${esc(x.what)} ${T('Açar','Unlocks')}: ${esc(u.name)}"><div><b>${esc(x.name)}</b></div>
+      return `<li class="${own?'own':''}${on?' on':''}" title="${esc(x.what)} ${T('Açar','Unlocks')}: ${esc(u.name)}${instCrew(x.id)?', '+esc(instCrew(x.id).name):''}"><div><b>${esc(x.name)}</b></div>
         ${own?`<span class="chip sell">✓</span>`:on?`<span class="chip">${T('Sürüyor','Running')}</span>`:!instLvOk(x)?`<span class="chip" title="${T('Firma seviyesi','Firm level')}">${T('Sv','Lv')} ${x.lv}</span>`:`<button class="btn" data-a="istart" data-id="${x.id}" ${s.cur||S.cash<c?'disabled':''}>${T('Araştır','Research')}</button>`}</li>`; }).join('')}</ul>
   </article>`;
 }
@@ -2438,7 +2454,7 @@ function megaMul(k){
   const n=(S&&S.mega&&S.mega.n)||0, got=(S&&S.res&&S.res.got)||[], pl=spaceDone(), key=n+'|'+got.length+'|'+pl;
   if(MM.key!==key){ MM={key}; const add=([bk,v])=>{ MM[bk]=(MM[bk]||1)*(1+v); };
     for(let i=0;i<n;i++) add(megaDef(i).b);
-    for(const id of got) add(resDef(id).b);
+    for(const id of got){ const b=resDef(id).b; if(b) add(b); }
     for(let i=0;i<pl;i++) add(planetDef(i).b); }
   return (MM[k]||1)*instF(k);
 }
@@ -2458,8 +2474,11 @@ const RES=[
   {id:'roket',name:T('Yeniden kullanılabilir roket','Reusable rockets'),what:T('Ağır yük her seferinde daha hızlı gelir.','Heavy loads arrive faster every time.'),b:['mwk',-.10]},
   {id:'habitat',name:T('Kapalı yaşam modülleri','Sealed habitat modules'),what:T('Mars için tasarlanan evler dünyada da satar.','Homes designed for Mars sell on Earth too.'),b:['inc',.05]},
   {id:'iyon',name:T('İyon itki','Ion propulsion'),what:T('Lojistik maliyeti düşer.','Logistics get cheaper.'),b:['mcost',-.10]},
-  {id:'otonom',name:T('Otonom görev kontrolü','Autonomous mission control'),what:T('Sen yokken yapay zekâ şantiyeyi yönetir.','An AI runs the site while you are away.'),b:['off',.20]}
+  {id:'otonom',name:T('Otonom görev kontrolü','Autonomous mission control'),what:T('Sen yokken yapay zekâ şantiyeyi yönetir.','An AI runs the site while you are away.'),b:['off',.20]},
+  /* no bonus: unlocks the orbital assembly base crew (CREWS[].res) */
+  {id:'orbital',name:T('Yörünge montaj üssü','Orbital assembly base'),what:T('Kuleleri yörüngede modül modül kurup indirir.','Builds towers in orbit, module by module, and lowers them down.'),b:null,crew:'orbital'}
 ];
+const resTxt=d=>d.crew?T(`Ekip açılır: ${CREWS.find(c=>c.id===d.crew).name}`,`Unlocks crew: ${CREWS.find(c=>c.id===d.crew).name}`):megaBonusTxt(d.b);
 const resDef=id=>RES.find(r=>r.id===id)||{id,name:T(`Derin uzay ${id.slice(4)}`,`Deep space ${id.slice(4)}`),what:T('Bir sonraki sınıra.','On to the next frontier.'),b:['inc',.02]};
 const resS=()=>S.res||(S.res={rp:0,got:[]});
 const resCost=()=>Math.round(RES_C0*Math.pow(RES_G,resS().got.length));
@@ -2473,7 +2492,7 @@ function research(id,ev){
   if(!RES.some(x=>x.id===id)&&(id!==resNextDeep()||r.got.length<RES.length)) return;
   const c=resCost(); if(r.rp+1e-9<c){ popAt(ev,T('Araştırma puanı yetmiyor','Not enough research points'),true); return; }
   r.rp-=c; r.got.push(id); const d=resDef(id);
-  addLog(T(`Araştırma merkezi: ${d.name} tamamlandı. ${megaBonusTxt(d.b)}.`,`Research centre: ${d.name} complete. ${megaBonusTxt(d.b)}.`),'good');
+  addLog(T(`Araştırma merkezi: ${d.name} tamamlandı. ${resTxt(d)}.`,`Research centre: ${d.name} complete. ${resTxt(d)}.`),'good');
   save(); render();
 }
 function resHTML(){
@@ -2486,7 +2505,7 @@ function resHTML(){
     <div class="inow"><small>${T('Araştırma puanı','Research points')}</small><div class="mstat"><b>${NUM(Math.floor(r.rp))} / ${NUM(c)} ${T('AP','RP')}</b><span>${left?`~${fmtDur(left)}`:T('Hazır','Ready')}</span></div>
       <div class="bar thick" aria-hidden="true"><div style="width:${Math.min(100,r.rp/c*100).toFixed(1)}%"></div></div></div>
     <ul class="techs">${list.map(id=>{ const d=resDef(id), own=r.got.includes(id);
-      return `<li class="${own?'own':''}"><div><b title="${esc(d.what)}">${esc(d.name)}</b><em class="${own?'pos':''}">${megaBonusTxt(d.b)}${id.startsWith('deep')&&deepN?T(` · şimdiye dek +%${deepN*2}`,` · so far +${deepN*2}%`):''}</em></div>
+      return `<li class="${own?'own':''}"><div><b title="${esc(d.what)}">${esc(d.name)}</b><em class="${own?'pos':''}">${resTxt(d)}${id.startsWith('deep')&&deepN?T(` · şimdiye dek +%${deepN*2}`,` · so far +${deepN*2}%`):''}</em></div>
         ${own?`<span class="chip sell">✓</span>`:`<button class="btn" data-a="research" data-id="${id}" ${r.rp<c?'disabled':''}>${T('Araştır','Research')}</button>`}</li>`; }).join('')}</ul>
   </article>`;
 }
@@ -2765,11 +2784,11 @@ function render(){
   const out={};
   const nw=netWorth(), m=S.market, prev=S.mHist[S.mHist.length-2]??m;
   const ri_=rankOf(nw);
+  const bldN=S.projects.filter(p=>p.id!==S.stageId).length, inc=rentRate()+yidRate();
   out['#stats']=`
     <div class="stat"><b>${T('Nakit','Cash')}</b><span>${fmt(S.cash)}</span></div>
-    ${rentRate()>0?`<div class="stat" title="${T('Kiradaki dairelerin şu anki toplam geliri (1 sn = 1 hafta).','Current total income from rented units (1 s = 1 week).')}"><b>${T('Kira','Rent')}${boostMul('rent')>1?' ×2':''}</b><span class="up">${fmt(rentRate())} <small>/${T('sn','s')}</small></span></div>`:''}
+    ${bldN?`<button class="stat statbtn" data-a="tab" data-c="bld" aria-pressed="${TAB==='bld'}" title="${T('Kira ve yap-işlet-devret gelirinin saniyelik toplamı (1 sn = 1 hafta). Dokun: binaların.','Rent plus build-operate-transfer income per second (1 s = 1 week). Tap: your buildings.')}">${inc>0?`<b>${T('Kira','Rent')}${boostMul('rent')>1?' ×2':''}</b><span class="up">${fmt(inc)} <small>/${T('sn','s')}</small></span>`:`<b>${T('Binalar','Buildings')}</b><span>${NUM(bldN)}</span>`}</button>`:''}
     <div class="stat" title="${T(`Teslim edilen her daire firmaya deneyim kazandırır. Sonraki seviyeye ${lvlNeed(firmLv())-Math.floor(S.xp||0)} daire kaldı.`,`Every unit handed over earns the firm XP. ${lvlNeed(firmLv())-Math.floor(S.xp||0)} more units to the next level.`)}"><b>${T('Firma','Firm')}</b><span>${T('Sv.','Lv.')} ${firmLv()} <small class="xp">${T(`%${Math.floor((S.xp||0)/lvlNeed(firmLv())*100)}`,`${Math.floor((S.xp||0)/lvlNeed(firmLv())*100)}%`)}</small></span></div>
-    ${brand()?`<div class="stat" title="${T(`Marka: inşaat hızı +%${Math.round(BR_SPD*100*brEff())}, tüm gelirler +%${Math.round(BR_INC*100*brEff())}, firma deneyimi +%${Math.round(BR_XP*100*brEff())}. Her yeni puan biraz daha az ekler.`,`Brand: build speed +${Math.round(BR_SPD*100*brEff())}%, all income +${Math.round(BR_INC*100*brEff())}%, firm experience +${Math.round(BR_XP*100*brEff())}%. Each new point adds a little less.`)}"><b>${T('Marka','Brand')}</b><span>${brand()}</span></div>`:''}
     <div class="stat" title="${LANG==='en'?`Owners ask ${itiPts()>=0?DEC(String(itiPts()))+' pts less':DEC(String(-itiPts()))+' pts more'} when haggling${itiPat()>0?', patience +'+itiPat():itiPat()<0?', patience '+itiPat():''}. Sale prices ${((itiMul()-1)*100>=0?'+':'−')}${Math.abs(Math.round((itiMul()-1)*100))}%.`:`Pazarlıkta ev sahipleri ${itiPts()>=0?DEC(String(itiPts()))+' puan daha az':DEC(String(-itiPts()))+' puan daha fazla'} ister${itiPat()>0?', sabırları +'+itiPat():itiPat()<0?', sabırları '+itiPat():''}. Satış fiyatları ${((itiMul()-1)*100>=0?'+':'−')}%${Math.abs(Math.round((itiMul()-1)*100))}.`}"><b>${T('İtibar','Reputation')}</b><span class="${iti()>=50?'up':'down'}">${Math.floor(iti())}</span></div>
     ${S.debt>0.05?`<div class="stat"><b>${T('Borç','Debt')}</b><span class="down">${fmt(S.debt)}</span></div>`:''}`;
 
@@ -2850,10 +2869,11 @@ function render(){
   /* crews store: show what you own plus the next two to unlock */
   const top=CREWS.reduce((a,c,i)=>crewN(c.id)>0?i:a,-1);
   out['#crews']=CREWS.map((c,i)=>{ if(i>top+2) return '';
-    const n=crewN(c.id), cost=crewCost(c), each=c.m2*brandSpd()/(1-E('crew')), hidden=i>top+1&&S.cash<cost*0.5;
+    const n=crewN(c.id), cost=crewCost(c), each=c.m2*brandSpd()/(1-E('crew')), hidden=i>top+1&&S.cash<cost*0.5, ok=crewOk(c);
     return `<div class="crew${hidden?' veil':''}"><div class="crew-n"><b>${hidden?'???':c.name}</b>
-      <em>${T(`${n} adet · her biri ${fmtM2(each)} m²/sn${n?` · toplam ${fmtM2(each*n)}`:''}`,`${n} owned · ${fmtM2(each)} m²/s each${n?` · total ${fmtM2(each*n)}`:''}`)}</em></div>
-      <button class="btn" data-a="crew" data-id="${c.id}" ${S.cash<cost||hidden?'disabled':''}>${fmt(cost)}</button></div>`; }).join('');
+      <em>${ok||hidden?T(`${n} adet · her biri ${fmtM2(each)} m²/sn${n?` · toplam ${fmtM2(each*n)}`:''}`,`${n} owned · ${fmtM2(each)} m²/s each${n?` · total ${fmtM2(each*n)}`:''}`)
+        :(n?T(`${n} adet · `,`${n} owned · `):'')+crewLockTxt(c)}</em></div>
+      <button class="btn" data-a="crew" data-id="${c.id}" ${S.cash<cost||hidden||!ok?'disabled':''}>${ok||hidden?fmt(cost):'🔒 '+T('Araştırma','Research')}</button></div>`; }).join('');
   { const sp=S.projects.find(p=>p.status==='build'&&siteCapped(p));
     if(sp) out['#crews']=`<p class="note" style="grid-column:1/-1;margin:0">${T(`Şantiye tam hızda: ${fmtM2(siteM2(sp))} m²/sn kullanılıyor.`,`Site at full speed: using ${fmtM2(siteM2(sp))} m²/s.`)}</p>`+out['#crews']; }
   $('#m2tot').textContent=`${fmtM2(m2ps())} ${T('M²/SN','M²/S')}`;
@@ -3320,10 +3340,11 @@ function monthly(){
 }
 let TAB='game', BACK='game';   // BACK: the tab to return to when settings (opened from the gear button) closes
 function setTab(t){
-  if(t==='set'&&TAB==='set') t=BACK; else if(t==='set') BACK=TAB;
-  TAB=t; for(const [k,v] of [['game','gameView'],['up','upView'],['day','dayView'],['ten','tenView'],['set','setView']]){ $('#'+v).hidden=t!==k; const tb=$('#tab-'+k); if(tb) tb.setAttribute('aria-selected',t===k); }
+  const ov=x=>x==='set'||x==='bld';   // overlays: settings (gear) and buildings (rent pill) close back to BACK
+  if(ov(t)&&TAB===t) t=BACK; else if(ov(t)&&!ov(TAB)) BACK=TAB;
+  TAB=t; for(const [k,v] of [['game','gameView'],['up','upView'],['day','dayView'],['ten','tenView'],['set','setView'],['bld','bldView']]){ $('#'+v).hidden=t!==k; const tb=$('#tab-'+k); if(tb) tb.setAttribute('aria-selected',t===k); }
   $('#setBtn').setAttribute('aria-pressed',t==='set');
-  if(t==='set') render();
+  if(ov(t)) render();
   scrollTo({top:0});
 }
 /* Bank credit: draw against net worth or unsold flats, 1,5% interest a month, repaid automatically from spare cash. */
