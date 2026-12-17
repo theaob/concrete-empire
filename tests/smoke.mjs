@@ -720,5 +720,33 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[buildings] rent pill / buildings view check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// Multi-touch: two fingers tapping the site at the same time each count as a tap.
+{
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true, locale: 'tr-TR' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(500);
+  const c = await page.evaluate(() => {
+    let p; for (let i = 0; i < 300 && !(p = S.projects.find(x => x.status === 'build')); i++) step();
+    S.cash = 1e15; p.pend = null; render();
+    const r = document.querySelector('.stage-pic.tap').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, id: p.id, prog: p.prog };
+  });
+  const cdp = await ctx.newCDPSession(page);
+  const T = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const A = { x: c.x - 40, y: c.y, id: 1 }, B = { x: c.x + 40, y: c.y, id: 2 };
+  let n = 0;
+  await page.exposeFunction('__tap', () => n++);
+  await page.evaluate(() => { const o = rush; rush = (...a) => { __tap(); return o(...a); }; });
+  for (let i = 0; i < 10; i++) { await T('touchStart', [A]); await T('touchStart', [A, B]); await T('touchEnd', [B]); await T('touchEnd', []); }
+  await page.waitForTimeout(300);
+  const ok = n === 20 && !errors.length;
+  console.log(`[multitap] 10 two-finger taps counted ${n}/20`);
+  if (!ok) { console.error('[multitap] multi-touch check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);

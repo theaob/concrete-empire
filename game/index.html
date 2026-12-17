@@ -169,7 +169,7 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 .stage-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
 @media (max-width:700px){.stage-body{grid-template-columns:minmax(0,1fr)}}
 .stage-pic{background:var(--bg);border-radius:4px;padding:12px 10px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
-.stage-pic.tap{cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;outline-offset:3px}
+.stage-pic.tap{cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:pan-y;-webkit-tap-highlight-color:transparent;outline-offset:3px}
 .stage-pic.tap:hover{box-shadow:inset 0 0 0 2px var(--hiviz)}
 .stage-pic.hit .bsvg{animation:thump .18s ease-out}
 @keyframes thump{0%{transform:scale(.985)}100%{transform:none}}
@@ -3413,19 +3413,20 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
 function load(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):null}catch(e){return null}}
 
 /* Site taps: the site picture redraws every second, so a press that starts on one drawing and ends on the
-   next never becomes a "click". Track the press ourselves: down on the site, up within 12px = one tap. */
-let RUSHP=null;
+   next never becomes a "click". Track each press ourselves: down on the site, up within 12px = one tap.
+   Every finger is tracked on its own, so several fingers tapping at once all count. */
+const RUSHP=new Map();
 document.addEventListener('pointerdown',e=>{
   if(e.button>0) return;
-  const b=e.target.closest?.('[data-a="rush"]'); if(!b){ RUSHP=null; return; }
-  RUSHP={pid:e.pointerId,x:e.clientX,y:e.clientY,id:+b.dataset.id};
+  const b=e.target.closest?.('[data-a="rush"]'); if(!b){ RUSHP.delete(e.pointerId); return; }
+  RUSHP.set(e.pointerId,{x:e.clientX,y:e.clientY,id:+b.dataset.id});
 },true);
 document.addEventListener('pointerup',e=>{
-  const t=RUSHP; RUSHP=null;
-  if(!t||t.pid!==e.pointerId||Math.hypot(e.clientX-t.x,e.clientY-t.y)>12) return;
+  const t=RUSHP.get(e.pointerId); RUSHP.delete(e.pointerId);
+  if(!t||Math.hypot(e.clientX-t.x,e.clientY-t.y)>12) return;
   rush(t.id,e);
 },true);
-document.addEventListener('pointercancel',()=>{ RUSHP=null; },true);
+document.addEventListener('pointercancel',e=>{ RUSHP.delete(e.pointerId); },true);
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');
   if(!b){ if(e.target.id==='neg') closeNeg(); return; }
