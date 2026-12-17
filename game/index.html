@@ -764,6 +764,10 @@ body *{text-transform:none!important}
 .sethead .setx{min-width:44px;min-height:44px;padding:0 12px;font-size:18px}
 /* Phones: the gear sits beside the stats grid; columns take only what their values need so the widest money still fits */
 @media (max-width:640px){ .hud-in{flex-wrap:nowrap;align-items:flex-start;gap:8px} .stats{flex:1 1 0;grid-template-columns:repeat(3,minmax(max-content,1fr));column-gap:6px} .setbtn{width:40px;height:40px;border-radius:12px} }
+.statbtn{appearance:none;border:0;font:inherit;text-align:left;cursor:pointer}
+.statbtn b::after{content:" ›";letter-spacing:0}
+.statbtn[aria-pressed="true"] b{color:var(--hiviz)}
+.statbtn:focus-visible{outline:2px solid var(--hiviz);outline-offset:2px}
 .brandc .brand-top{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .brandc .brand-top b{font-size:26px}
 .brandc .brand-top>div{background:var(--chip);border-radius:14px;padding:8px 10px}
@@ -805,12 +809,6 @@ body *{text-transform:none!important}
       <p class="lede tut" data-en="The landowner provides the plot; you build out of your own pocket and hand over the agreed number of units to them. The remaining units are yours to sell. When the site is done, one plot comes up next; if the owner walks away from the table, a new one arrives right away.">Ev sahibi arsayı verir; sen kendi cebinden inşa eder, anlaşılan sayıda daireyi ona teslim edersin. Kalan daireler senin, satarsın. Şantiye bitince sıraya tek bir parsel gelir; ev sahibi masadan kalkarsa yenisi hemen gelir.</p>
       <div class="grid" id="listings"></div>
     </section>
-    <section id="projWrap">
-      <h2><span data-en="Your buildings">Binaların</span> <span class="num" id="pCount"></span></h2>
-      <p class="lede tut" data-en="The rule you pick is applied automatically to handed-over buildings. Units for sale sell every week; rented units pay rent every month.">Teslim edilen binalarda seçtiğin kural otomatik uygulanır. Satıştaki daireler her hafta satılır, kiradakiler her ay kira getirir.</p>
-      <div id="policyBar"></div>
-      <div class="plist" id="projects"></div>
-    </section>
   </div>
 </main>
 <main class="yard" lang="tr" id="tenView" role="tabpanel" aria-labelledby="tab-ten" hidden>
@@ -851,6 +849,14 @@ body *{text-transform:none!important}
   </section>
 </main>
 
+<main class="upview bldview" lang="tr" id="bldView" role="region" aria-labelledby="bldTitle" hidden>
+  <div class="sethead"><h2 id="bldTitle"><span data-en="Your buildings">Binaların</span> <span class="num" id="pCount"></span></h2><button class="btn ghostb setx" data-a="setx" aria-label="Kapat" data-en-aria-label="Close">✕</button></div>
+  <section id="projWrap">
+    <p class="lede tut" data-en="The rule you pick is applied automatically to handed-over buildings. Units for sale sell every week; rented units pay rent every month.">Teslim edilen binalarda seçtiğin kural otomatik uygulanır. Satıştaki daireler her hafta satılır, kiradakiler her ay kira getirir.</p>
+    <div id="policyBar"></div>
+    <div class="plist" id="projects"></div>
+  </section>
+</main>
 <main class="upview setview" lang="tr" id="setView" role="region" aria-labelledby="setTitle" hidden>
   <div class="sethead"><h2 id="setTitle" data-en="Settings">Ayarlar</h2><button class="btn ghostb setx" data-a="setx" aria-label="Kapat" data-en-aria-label="Close">✕</button></div>
   <section>
@@ -1306,6 +1312,8 @@ function boostsHTML(){
       <button class="btn${on?' ghost':''}" data-a="boost" data-c="${k}" ${full?'disabled':''}><span class="adtag">${T('REKLAM','AD')}</span> ${on?T(`+${BOOST_MIN} dk`,`+${BOOST_MIN} min`):T(`${BOOST_MIN} dk aç`,`${BOOST_MIN} min`)}</button></div>`; };
   return `<div class="boosts">${one('rent','🏠',T('Kira ×2','Rent ×2'),T('Tüm kira gelirin iki katı','Doubles all rent income'))}${one('speed','⚡',T('Hız ×2','Speed ×2'),T('İnşaat iki kat hızlı','Builds go twice as fast'))}</div>`;
 }
+/* Build-operate-transfer income per second: monthly takings over the WEEKS ticks of a month. */
+const yidRate=()=>S.projects.reduce((t,p)=>t+(p.kind==='tender'&&p.status==='operate'?p.total*p.rate/12*tenMul()/WEEKS:0),0);
 const rentRate=()=>boostMul('rent')*S.projects.reduce((t,p)=>t+((p.status==='sell'||p.status==='rent')&&p.rentN>0?rentOf(p)/WEEKS:0),0);
 { const v=document.getElementById('appVer'); if(v) v.textContent=`${GAME_NAME} · ${T('Sürüm','Version')} ${APP_VERSION}`; }
 function earn(amt){ S.cash+=amt; S.runEarned=(S.runEarned||0)+amt; P.all=(P.all||0)+amt; }
@@ -2776,11 +2784,11 @@ function render(){
   const out={};
   const nw=netWorth(), m=S.market, prev=S.mHist[S.mHist.length-2]??m;
   const ri_=rankOf(nw);
+  const bldN=S.projects.filter(p=>p.id!==S.stageId).length, inc=rentRate()+yidRate();
   out['#stats']=`
     <div class="stat"><b>${T('Nakit','Cash')}</b><span>${fmt(S.cash)}</span></div>
-    ${rentRate()>0?`<div class="stat" title="${T('Kiradaki dairelerin şu anki toplam geliri (1 sn = 1 hafta).','Current total income from rented units (1 s = 1 week).')}"><b>${T('Kira','Rent')}${boostMul('rent')>1?' ×2':''}</b><span class="up">${fmt(rentRate())} <small>/${T('sn','s')}</small></span></div>`:''}
+    ${bldN?`<button class="stat statbtn" data-a="tab" data-c="bld" aria-pressed="${TAB==='bld'}" title="${T('Kira ve yap-işlet-devret gelirinin saniyelik toplamı (1 sn = 1 hafta). Dokun: binaların.','Rent plus build-operate-transfer income per second (1 s = 1 week). Tap: your buildings.')}">${inc>0?`<b>${T('Kira','Rent')}${boostMul('rent')>1?' ×2':''}</b><span class="up">${fmt(inc)} <small>/${T('sn','s')}</small></span>`:`<b>${T('Binalar','Buildings')}</b><span>${NUM(bldN)}</span>`}</button>`:''}
     <div class="stat" title="${T(`Teslim edilen her daire firmaya deneyim kazandırır. Sonraki seviyeye ${lvlNeed(firmLv())-Math.floor(S.xp||0)} daire kaldı.`,`Every unit handed over earns the firm XP. ${lvlNeed(firmLv())-Math.floor(S.xp||0)} more units to the next level.`)}"><b>${T('Firma','Firm')}</b><span>${T('Sv.','Lv.')} ${firmLv()} <small class="xp">${T(`%${Math.floor((S.xp||0)/lvlNeed(firmLv())*100)}`,`${Math.floor((S.xp||0)/lvlNeed(firmLv())*100)}%`)}</small></span></div>
-    ${brand()?`<div class="stat" title="${T(`Marka: inşaat hızı +%${Math.round(BR_SPD*100*brEff())}, tüm gelirler +%${Math.round(BR_INC*100*brEff())}, firma deneyimi +%${Math.round(BR_XP*100*brEff())}. Her yeni puan biraz daha az ekler.`,`Brand: build speed +${Math.round(BR_SPD*100*brEff())}%, all income +${Math.round(BR_INC*100*brEff())}%, firm experience +${Math.round(BR_XP*100*brEff())}%. Each new point adds a little less.`)}"><b>${T('Marka','Brand')}</b><span>${brand()}</span></div>`:''}
     <div class="stat" title="${LANG==='en'?`Owners ask ${itiPts()>=0?DEC(String(itiPts()))+' pts less':DEC(String(-itiPts()))+' pts more'} when haggling${itiPat()>0?', patience +'+itiPat():itiPat()<0?', patience '+itiPat():''}. Sale prices ${((itiMul()-1)*100>=0?'+':'−')}${Math.abs(Math.round((itiMul()-1)*100))}%.`:`Pazarlıkta ev sahipleri ${itiPts()>=0?DEC(String(itiPts()))+' puan daha az':DEC(String(-itiPts()))+' puan daha fazla'} ister${itiPat()>0?', sabırları +'+itiPat():itiPat()<0?', sabırları '+itiPat():''}. Satış fiyatları ${((itiMul()-1)*100>=0?'+':'−')}%${Math.abs(Math.round((itiMul()-1)*100))}.`}"><b>${T('İtibar','Reputation')}</b><span class="${iti()>=50?'up':'down'}">${Math.floor(iti())}</span></div>
     ${S.debt>0.05?`<div class="stat"><b>${T('Borç','Debt')}</b><span class="down">${fmt(S.debt)}</span></div>`:''}`;
 
@@ -3332,10 +3340,11 @@ function monthly(){
 }
 let TAB='game', BACK='game';   // BACK: the tab to return to when settings (opened from the gear button) closes
 function setTab(t){
-  if(t==='set'&&TAB==='set') t=BACK; else if(t==='set') BACK=TAB;
-  TAB=t; for(const [k,v] of [['game','gameView'],['up','upView'],['day','dayView'],['ten','tenView'],['set','setView']]){ $('#'+v).hidden=t!==k; const tb=$('#tab-'+k); if(tb) tb.setAttribute('aria-selected',t===k); }
+  const ov=x=>x==='set'||x==='bld';   // overlays: settings (gear) and buildings (rent pill) close back to BACK
+  if(ov(t)&&TAB===t) t=BACK; else if(ov(t)&&!ov(TAB)) BACK=TAB;
+  TAB=t; for(const [k,v] of [['game','gameView'],['up','upView'],['day','dayView'],['ten','tenView'],['set','setView'],['bld','bldView']]){ $('#'+v).hidden=t!==k; const tb=$('#tab-'+k); if(tb) tb.setAttribute('aria-selected',t===k); }
   $('#setBtn').setAttribute('aria-pressed',t==='set');
-  if(t==='set') render();
+  if(ov(t)) render();
   scrollTo({top:0});
 }
 /* Bank credit: draw against net worth or unsold flats, 1,5% interest a month, repaid automatically from spare cash. */
