@@ -12,7 +12,7 @@ içerik derecelendirmesi cevapları, kapalı test adımları.
 | CI'daki **aab** artifact'i | Test › Kapalı test › Yeni sürüm oluştur |
 
 Ekran görüntüleri (v3.0 arayüzü) Playwright ile oyunun kendisinden alındı (400×800, ×2,7): 1 şantiye, 2 pazarlık, 3 ekipler,
-4 ihale masası, 5 araştırma enstitüsü, 6 mega proje, 7 araştırma merkezi. 1–4 gündüz, 5–7 gece teması. Yeniden üretmek için:
+4 ihale masası, 5 araştırma enstitüsü, 6 mega proje, 7 uzay çağı. 1–4 gündüz, 5–7 gece teması. Yeniden üretmek için:
 `node tools/store-shots/gen-saves.mjs 0.08 0.5 4 12 21 32 && node tools/store-shots/shoot.mjs docs/play-store/screenshots`
 (bot, sabit tohumla oynar ve o saatlerdeki kaydı alır).
 
@@ -75,8 +75,8 @@ Okul, üniversite, köprü, tünel, otoyol, baraj ve havalimanı. Hakediş ya da
 🏟️ MEGA PROJELER
 Şehir hastanesi, olimpiyat stadyumu, hızlı tren hattı, bin metrelik kule, yapay ada, kanal, akıllı şehir ve Uluslararası Uzay Araştırmaları Merkezi. Her biri firmana kalıcı bir bonus kazandırır.
 
-🚀 ARAŞTIRMA MERKEZİ
-Uzay Araştırmaları Merkezi'ni bitir, araştırma merkezinde uzay teknolojileri geliştir.
+🚀 UZAY ÇAĞI
+Araştırma merkezinde uzay teknolojileri geliştir, asteroit kuşağına maden gemileri gönder; Ay'ı, Mars'ı, Venüs'ü ve ötesini terraform et.
 
 ⭐ MARKA DEĞERİ
 Firmayı yeniden kur, bu şirkette kazandığın tüm marka puanlarını al ve daha güçlü başla.
@@ -124,8 +124,8 @@ Found the Construction Technologies Research Institute: self-compacting concrete
 🏟️ MEGA PROJECTS
 City hospital, Olympic stadium, high-speed rail line, kilometre-high tower, artificial island, ship canal, smart city and the International Space Research Centre. Each gives your firm a permanent bonus.
 
-🚀 RESEARCH CENTRE
-Complete the International Space Research Centre and develop space technologies in the research centre.
+🚀 SPACE ERA
+Develop space technologies in the research centre, send mining ships to the asteroid belt, and terraform the Moon, Mars, Venus and beyond.
 
 ⭐ BRAND VALUE
 Refound your firm, keep every brand point this company earned and start stronger.

@@ -13,7 +13,7 @@ const SHOTS = [
   { n: 4, save: '14400', theme: 'light', js: `clearInterval(window.__kkTimer); const R=window.render; window.render=()=>{}; const adv=(c,m)=>{for(let i=0;i<m&&!c();i++) step();}; S.auto=false; adv(()=>!busy()&&S.tenders.length,3000); window.render=R; render(); setTab('ten'); render(); openTender(S.tenders[0].id); document.querySelector('[data-a="tmodel"][data-c="hak"]')?.click()` },
   { n: 5, save: '43200', theme: 'dark', js: `setTab('game'); render(); document.getElementById('iWrap').scrollIntoView()` },
   { n: 6, save: '115200', theme: 'dark', js: `setTab('game'); render(); document.getElementById('mWrap').scrollIntoView()` },
-  { n: 7, save: '115200', theme: 'dark', js: `setTab('up'); render(); document.getElementById('resWrap').scrollIntoView()` },
+  { n: 7, save: '115200', theme: 'dark', js: `setTab('game'); render(); document.getElementById('mWrap').scrollIntoView()` },
 ];
 const browser = await chromium.launch();
 for (const lang of ['tr', 'en']) {

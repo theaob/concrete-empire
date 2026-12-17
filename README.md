@@ -68,17 +68,22 @@ Testler: `npm install && npx playwright install chromium && npm test`.
   4'te ikinci blok, ~2000 daireli 10 bloklu siteler ve devlet ihaleleri 20. seviyede (`TENDER_LV=20`).
 - Mega projeler: firma seviyesi 40 ve 3 teslim edilmiş ihaleyle açılır (`MEGA_LV`, `MEGA_T`; seviye 25 kuralıyla zinciri
   başlatmış eski kayıtlar devam eder). Sekiz projelik zincir (hastane → Uluslararası Uzay Araştırmaları Merkezi), her biri
-  3–6 aşama; son proje Uzay Araştırmaları Merkezi, ardından yeni mega proje gelmez ("Zincir tamamlandı" kartı, `megaDone`). Aşama peşin ödenir, fiyatı teklif anında sabitlenir: `MEGA_K`=0,5 × gerçek gelir
+  3–6 aşama; son proje Uzay Araştırmaları Merkezi (II/III kademe yok, `megaDone`; eski kayıtta yarım kademenin parası iade). Aşama peşin ödenir, fiyatı teklif anında sabitlenir: `MEGA_K`=0,5 × gerçek gelir
   (`incRate`, ~10 dk ortalama) × aşama süresi. Her projede bir aşama reklamla ücretsiz başlatılabilir (hibe, `S.mega.ad`;
   geri dönen yatırıma eklenmez). Konut şantiyesinden ayrı şeritte ilerler; ilki ~15 dk, her biri ×1,35 (en çok 3 sa).
   Bitince yatırım geri döner, üstüne %50 kâr (`MEGA_PAY`, `brandMul` yok) ve kalıcı bonus kalır (`megaMul`). Kayıt: `S.mega`, `S.tDone`.
-- Kamu etkisi (`S.pub`) itibardan ayrı ölçülür: teslim edilen her ihale +10, mega proje +100. Mega projeler panelinde gösterilir; şimdilik başka bir etkisi yok.
+- Kamu etkisi (`S.pub`) itibardan ayrı ölçülür: teslim edilen her ihale +10, mega proje +100 (II+ kademe +50), gezegen +150
+  (ötegezegen +75). Mega projeler panelinde gösterilir; şimdilik başka bir etkisi yok.
 - Araştırma merkezi (uzay teknolojileri) zincirin son mega projesi Uluslararası Uzay Araştırmaları Merkezi bitince açılır, Geliştirmeler sekmesinde
-  (önceden alınan teknolojilerin bonusu kalır): saniyede 1 AP, mega aşaması sürerken ×3 (`RES_RATE`, `RES_MEGA`).
+  (uzay çağıyla aynı anda; önceden alınan teknolojilerin bonusu kalır): saniyede 1 AP, mega/terraform aşaması sürerken ×3 (`RES_RATE`, `RES_MEGA`).
   8 teknoloji istenen sırayla, her alınan sonrakini ×1,8 pahalılaştırır (`RES_C0`=600). Etkiler ılımlı (%5–20), `megaMul` üzerinden;
   sekizinden sonra "Derin uzay" seviyeleri +%2 gelir. Kayıt: `S.res` (`rp`, `got`).
-- Ayrı uzay çağı ekranı (gezegen terraformu, asteroit gemileri) kaldırıldı. Eski kayıtlarda yarım kalan gezegen veya
-  II/III kademe mega projeye yatırılan nakit geri verilir; bitmiş II/III kademelerin bonusu kalır, gezegen bonusları düşer.
+- Uzay çağı: ayrı bölüm yok, mega projeler panelinde. Uluslararası Uzay Araştırmaları Merkezi (son mega proje) bitince ve enstitünün tüm araştırmaları tamamlanınca açılır (`spaceOpen`; başlamış eski kayıtlar devam eder). Gezegenler sırayla terraform edilir (Ay, Mars, Venüs, Europa, Titan,
+  Proxima b, sonra ötegezegenler yarım bonusla). Her aşama nakit (`TF_K`×son ~10 dk ortalama gelir `incRate`×aşama süresi) ve
+  asteroit cevheri ister; gezegen bitince yatırım ×`TF_PAY`=1,25 döner (sadece kâr kazanç sayılır), kalıcı bonus (`megaMul`)
+  ve yarım seviye deneyim. Ay ~1 sa, her gezegen ×1,3 (en çok 8 sa). Madenci gemileri cevher kazar; mega/araştırma hız
+  bonusları ve Hız ×2 reklamı filoyu hızlandırır. Cevher satılmaz. Terraform sürerken araştırma ×3. Kayıt: `S.space`, `S.incR`.
+  Bot (`node tests/bot-sim.mjs 60`): uzay ~13,5 sa'te açılır, 60 sa'te 10 gezegen; seviye hızı uzaysız koşuyla aynı, gelir ~%60–75 fazla.
 - Seviye eşiği `20·L²·1,07^(L−1)` (bot: sv. 10 ≈ 45 dk, 20 ≈ 3 sa, 25/mega ≈ 6 sa). Konut şantiyesi en az `MIN_BUILD=30` sn sürer;
   ihale ve mega proje boyutu da seviyenin kullanabileceği hızla (`lvRate`, `useM2`) sınırlı, fazla ekip hızı birikmez.
   Teslim edilen ihale ~1/40 seviye deneyim verir (`TENDER_XP`). Eski kayıtlar bir kez yarı seviyeye çevrildi (`lvMig2`).
