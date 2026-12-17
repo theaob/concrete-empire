@@ -650,5 +650,38 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[upgrades] upgrades tab check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// Buildings overlay: the rent pill opens "Your buildings" (rented flats and operating build-operate-transfer tenders),
+// its value includes BOT income, tapping it again or ✕ goes back, and brand points stay out of the top bar.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.brand = 5; render();
+    const noPill = !document.querySelector('#stats [data-c="bld"]');
+    const onGame = !document.querySelector('#gameView #projects');
+    S.projects.push({ id: S.nextId++, status: 'rent', d: 'sub', q: 'std', U: 4, fl: 2, upf: 2, o: 0, rentN: 4, dev: 4, sold: 0, income: 0, spent: 0 });
+    S.projects.push({ id: S.nextId++, kind: 'tender', type: 'okul', model: 'yid', apt: 'Test school', status: 'operate', total: 1e6, rate: .2, prog: 10, months: 10, opLeft: 100, opInc: 0, income: 0, spent: 0 });
+    render();
+    const pill = document.querySelector('#stats [data-c="bld"]');
+    const inc = Math.abs(rentRate() + yidRate() - (rentRate() + 1e6 * .2 / 12 * tenMul() / WEEKS)) < 1e-6 && yidRate() > 0;
+    pill.click();
+    const open = !document.getElementById('bldView').hidden && document.getElementById('gameView').hidden && document.querySelectorAll('#bldView .prow').length === 2;
+    document.querySelector('#stats [data-c="bld"]').click();
+    const back = document.getElementById('bldView').hidden && !document.getElementById('gameView').hidden;
+    document.querySelector('#stats [data-c="bld"]').click(); document.querySelector('#bldView [data-a="setx"]').click();
+    const closed = document.getElementById('bldView').hidden && TAB === 'game';
+    const noBrand = !/Brand/.test(document.querySelector('#stats').innerText);
+    return { noPill, onGame, inc, open, back, closed, noBrand };
+  });
+  const ok = Object.values(r).every(Boolean) && !errors.length;
+  console.log(`[buildings] ${Object.entries(r).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+  if (!ok) { console.error('[buildings] rent pill / buildings view check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);
