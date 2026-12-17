@@ -291,8 +291,10 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[symbolic] big-site drawing check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
-// Government tenders: a well-haggled contract beats housing on the same site time, the estate manager doesn't sign
-// housing while you're at the tender table, and a signed progress-pay contract is paid weekly and ends in profit.
+// Government tenders: a well-haggled contract beats housing on the same site time, housing is over once tenders open
+// (no plots; a site already running is finished), the estate manager doesn't sign while you're at the tender table but
+// signs the first tender at the commission's offer when you leave it, and a signed progress-pay contract is paid weekly
+// and ends in profit. Daily housing tasks are swapped for tender ones.
 {
   const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
   await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
@@ -308,14 +310,24 @@ for (const lang of ['tr', 'en']) {
     const t = S.tenders[0], beats = tProfit(t, 'hak', t.maxHak) / t.m2Tot > 1.4 * housingM2();
     openTender(t.id); document.querySelector('[data-a="tmodel"][data-c="hak"]').click();
     for (let i = 0; i < AUTO_SECS + 5; i++) step();
-    const held = !busy() && S.listings.length > 0;
+    const held = !busy() && S.listings.length === 0 && S.projects.every(x => x.kind === 'tender' || x.status !== 'build');
+    const noPlot = /Next tender|Sıradaki ihale/.test(document.getElementById('lTitle').textContent);
+    // the manager: leave the table, wait, and the first tender gets signed at the opening offer
+    closeNeg(); S.autoT = 0; const offs = S.tenders.map(x => x.offHak);
+    for (let i = 0; i < AUTO_SECS + 2 && !busy(); i++) step();
+    const ap = S.projects.find(x => x.kind === 'tender'), auto = !!ap && offs.some(o => Math.abs(ap.rate - o) < 1e-9);
+    S.projects = S.projects.filter(x => x !== ap); S.stageId = null; S.auto = false;
+    if (!S.tenders.includes(t)) S.tenders.unshift(t); t.model = null; t.deal = null; t.pat = t.patMax;
+    newDay(dayKey());
+    const daily = D.list.every(c => !CH[c.k].avail || CH[c.k].avail()) && !D.list.some(c => ['sign', 'sell', 'presell'].includes(c.k));
+    openTender(t.id); document.querySelector('[data-a="tmodel"][data-c="hak"]').click();
     t.deal = { rate: t.maxHak }; renderTender(); document.querySelector('[data-a="tsign"]').click();
     const p = S.projects.find(x => x.kind === 'tender'); let bills = 0, last = 0;
     for (let i = 0; i < 2000 && p.status === 'build'; i++) { step(); if (p.income > last) { bills++; last = p.income; } }
-    return { beats, held, signed: !!p, bills, prof: p.income - p.spent, done: p.status !== 'build' };
+    return { beats, held, noPlot, auto, daily, signed: !!p, bills, prof: p.income - p.spent, done: p.status !== 'build' };
   });
-  const ok = r.beats && r.held && r.signed && r.done && r.bills > 10 && r.prof > 0 && !errors.length;
-  console.log(`[tender] max margin beats housing=${r.beats}, manager held at table=${r.held}, weekly payments=${r.bills}, profit>0=${r.prof > 0}, finished=${r.done}`);
+  const ok = r.beats && r.held && r.noPlot && r.auto && r.daily && r.signed && r.done && r.bills > 10 && r.prof > 0 && !errors.length;
+  console.log(`[tender] max margin beats housing=${r.beats}, no housing + manager held at table=${r.held}, next tender shown=${r.noPlot}, manager signs tender=${r.auto}, daily tasks=${r.daily}, weekly payments=${r.bills}, profit>0=${r.prof > 0}, finished=${r.done}`);
   if (!ok) { console.error('[tender] government tender check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
@@ -396,14 +408,14 @@ for (const lang of ['tr', 'en']) {
     const priced = Math.abs(cost - MEGA_K * 5000 * d.wk) < 1 && cost > MEGA_K * megaRate() * d.wk;
     btn.click();
     const paid = Math.abs(cash0 - S.cash - cost) < 1e-6 && S.mega.on;
-    const pub0 = S.pub, prof0 = S.profit; let stake = 0;
+    const pub0 = S.pub, td0 = S.tDone || 0, prof0 = S.profit; let stake = 0;
     let parallel = false;
     for (let st = 0; st < d.n; st++) {
       if (!S.mega.on) { S.cash += S.mega.cost; megaFund(null); }
       stake = S.mega.paid;
       for (let i = 0; i < d.wk + 2 && S.mega.n === 0; i++) { step(); if (busy() && S.mega.on) parallel = true; }
     }
-    const pubOk = S.pub - pub0 === PUB_M;
+    const pubOk = S.pub - pub0 - PUB_T * ((S.tDone || 0) - td0) === PUB_M;   // the estate manager may deliver tenders meanwhile
     const p0 = estSale('sub', 'std') / megaMul('sale'), income0 = brandMul() / megaMul('inc');
     const finished = S.mega.n === 1, bonus = megaMul('inc') > 1.09 && brandMul() > income0;
     render();
