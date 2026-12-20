@@ -1334,7 +1334,7 @@ function buyCrew(id,ev){
 function rebuildCompany(){
   const gain=brandPending();
   P.brand=brand()+gain; P.resets=(P.resets||0)+1; saveBrand();
-  S=null; newGame(); TN=null; N=null; $('#neg').hidden=true;
+  S=null; newGame(); dailyRestart(); TN=null; N=null; $('#neg').hidden=true;
   addLog(gain?T(`Şirket yeniden kuruldu. Marka değeri +${gain}: inşaat hızı +%${Math.round(BR_SPD*100*brEff())}, tüm gelirler +%${Math.round(BR_INC*100*brEff())}.`,`Company refounded. Brand value +${gain}: build speed +${Math.round(BR_SPD*100*brEff())}%, all income +${Math.round(BR_INC*100*brEff())}%.`):T('Şirket yeniden kuruldu.','Company refounded.'),'good');
   save(); setTab('game'); render();
 }
@@ -1607,6 +1607,15 @@ function swap(i){
 function dailyRefit(){ if(!D) return; let ch=false;
   D.list.forEach((c,i)=>{ const C=CH[c.k]; if(!C||(!c.done&&C.avail&&!C.avail())){ D.list[i]=makeChallenge(C?C.b:i,seeded('kk|'+D.date+'|refit|'+i),[]); ch=true; } });
   if(ch) saveDaily(); }
+/* A new company (refound or full wipe) is far smaller than the old one, and its rank starts again at 0: tasks made for
+   the old firm would keep its huge targets and rewards. Unfinished tasks are drawn again for the new firm; a finished
+   but unclaimed one keeps its place but pays at most the new firm's rate. Claimed tasks, the streak and swaps stay. */
+function dailyRestart(){ if(!D) return;
+  D.list.forEach((c,i)=>{ const C=CH[c.k];
+    if(c.claimed) return;
+    if(c.done&&C){ c.reward=Math.min(c.reward,Math.round(rewardScale()*C.w*2)/2); return; }
+    D.list[i]=makeChallenge(C?C.b:i,seeded('kk|'+D.date+'|new|'+(P.resets||0)+'|'+i),[]); });
+  saveDaily(); }
 function saveDaily(){try{localStorage.setItem(DKEY,JSON.stringify(D))}catch(e){}}
 function loadDaily(){try{const s=localStorage.getItem(DKEY);return s?JSON.parse(s):null}catch(e){return null}}
 function untilMidnight(){const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);const s=Math.max(0,(m-n)/1000);const h=Math.floor(s/3600),mi=Math.floor(s%3600/60);return h?T(`${h} sa ${mi} dk`,`${h}h ${mi}m`):T(`${mi} dk`,`${mi}m`)}
@@ -3502,10 +3511,10 @@ document.addEventListener('click',e=>{
       render(); break; }
     case 'notifset': try{ Notify.bridge().openSettings(); }catch(e){} break;
     case 'notifask': SET.notifAsked=true; saveSet(); try{ Notify.bridge().requestPermission(); }catch(e){} break;
-    case 'snew': if(CONF!=='new'){ CONF='new'; render(); break; } CONF=null; N=null; TN=null; $('#neg').hidden=true; S=null; newGame(); save(); OPEN.clear(); addLog(T('Yeni şirket kuruldu. Marka değerin korundu.','New company founded. Your brand value carries over.'),'good'); setTab('game'); render(); break;
+    case 'snew': if(CONF!=='new'){ CONF='new'; render(); break; } CONF=null; N=null; TN=null; $('#neg').hidden=true; S=null; newGame(); dailyRestart(); save(); OPEN.clear(); addLog(T('Yeni şirket kuruldu. Marka değerin korundu.','New company founded. Your brand value carries over.'),'good'); setTab('game'); render(); break;
     case 'swipe': if(CONF!=='wipe'){ CONF='wipe'; render(); break; } CONF=null; N=null; TN=null; $('#neg').hidden=true;
-      P={brand:0,all:0,m2All:0,resets:0}; saveBrand(); try{ localStorage.removeItem(DKEY); }catch(e){} D=null; dailyRollover(); saveDaily();
-      S=null; newGame(); save(); OPEN.clear(); NEWS.length=0; setTab('game'); render(); break;
+      P={brand:0,all:0,m2All:0,resets:0}; saveBrand(); try{ localStorage.removeItem(DKEY); }catch(e){} D=null;
+      S=null; newGame(); dailyRollover(); saveDaily(); save(); OPEN.clear(); NEWS.length=0; setTab('game'); render(); break;
     case 'prow': { const k=+id; OPEN.has(k)?OPEN.delete(k):OPEN.add(k); render(); break; }
     case 'awayok': S.away=null; save(); render(); break;
     case 'finepay': payFine(); save(); render(); break;
