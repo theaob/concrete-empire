@@ -775,5 +775,32 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[multitap] multi-touch check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// Daily tasks after a new company: a full wipe and a refound draw tasks and rewards for the new, small firm.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer);
+    const big = () => { S.cash = 1e9; S.rank = 8; localStorage.removeItem(DKEY); D = null; dailyRollover(); };
+    const small = () => D.list.every(c => c.reward <= rewardScale() * CH[c.k].w + 1) && netWorth() < 100;
+    big(); const bigR = D.list[0].reward;
+    CONF = 'wipe'; document.body.insertAdjacentHTML('beforeend', '<button id="__w" data-a="swipe"></button>'); document.getElementById('__w').click();
+    const wipe = small() && bigR > 1e6;
+    big(); D.list[0].done = true; D.list[0].p = D.list[0].goal; D.list[1].claimed = true; D.list[1].done = true; const claimedK = D.list[1].k;
+    rebuildCompany();
+    const refound = D.list[0].done && D.list[0].reward <= rewardScale() * CH[D.list[0].k].w + 1 && D.list[1].claimed && D.list[1].k === claimedK
+      && D.list[2].reward <= rewardScale() * CH[D.list[2].k].w + 1;
+    return { wipe, refound };
+  });
+  const ok = r.wipe && r.refound && !errors.length;
+  console.log(`[dailyreset] full wipe rescales tasks=${r.wipe}, refound rescales unclaimed=${r.refound}`);
+  if (!ok) { console.error('[dailyreset] daily task reset check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);
