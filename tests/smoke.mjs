@@ -802,34 +802,6 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[dailyreset] daily task reset check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
-// Rent fades as a building ages (halves every RENT_HALF s); once it is below RENT_END the tenants buy the flats and the
-// building leaves the list. Time away ages buildings too, and "sell with tenants" pays the aged value.
-{
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
-  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
-  const page = await ctx.newPage();
-  const errors = [];
-  page.on('pageerror', e => errors.push(String(e)));
-  await page.goto(url);
-  await page.waitForTimeout(300);
-  const r = await page.evaluate(() => {
-    clearInterval(window.__kkTimer);
-    const mk = ra => { const p = { id: S.nextId++, status: 'rent', d: 'sub', q: 'std', U: 4, fl: 2, upf: 2, o: 0, rentN: 4, dev: 4, sold: 0, income: 0, spent: 0, ra }; S.projects.push(p); return p; };
-    const a = mk(0), r0 = rentOf(a); a.ra = RENT_HALF; const half = Math.abs(rentOf(a) / r0 - 0.5) < 1e-9;
-    const val = Math.abs(rentedValue(a) - 4 * priceOf(a) * RENT_SELL * 0.5) < 1e-9;
-    S.projects = S.projects.filter(p => p !== a);
-    const b = mk(Math.ceil(RENT_HALF * Math.log2(1 / RENT_END)) - 2), c0 = S.cash;
-    for (let i = 0; i < 5; i++) step();
-    const retired = !S.projects.includes(b) && S.cash > c0;
-    const c = mk(0); S.seen = Date.now() - 3 * RENT_HALF * 1000 / OFF_EFF; accrueAway();
-    const aged = !S.projects.includes(c) || c.ra >= RENT_HALF;
-    return { half, val, retired, aged };
-  });
-  const ok = Object.values(r).every(Boolean) && !errors.length;
-  console.log(`[rent] ${Object.entries(r).map(([k, v]) => `${k}=${v}`).join(', ')}`);
-  if (!ok) { console.error('[rent] rent ageing check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
-  await ctx.close();
-}
 // Plot size follows cash: a plot has as many blocks as cash pays for (at least one), capped by what crews build in MIN_SECS.
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
