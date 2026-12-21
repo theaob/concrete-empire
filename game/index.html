@@ -474,6 +474,25 @@ td:first-child{font-family:var(--f-body)}
 .zleg span{display:inline-flex;align-items:center;gap:5px} .zleg b{color:var(--ink);font-family:var(--f-mono);font-weight:500}
 .zleg i{width:10px;height:6px;border-radius:2px;background:var(--ok)} .zleg i.ask{width:3px;height:12px;background:var(--ink)} .zleg i.last{width:3px;height:12px;background:var(--hiviz);box-shadow:0 0 0 1px var(--ink)}
 .ctl .cashv{font-size:12px;color:var(--muted);margin:0}
+/* Owner slider: the track itself is the profit map (green = you profit, red = you lose), the thumb takes the colour
+   of where it sits, the owner's ask and your last offer are ticks on the track, and the verdict reads right under it. */
+.oslide{position:relative;--tw:26px;margin-top:12px}
+.oslide input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:36px;margin:0;display:block}
+.oslide input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:var(--trk)}
+.oslide input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:var(--trk)}
+.oslide input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:var(--tw);height:var(--tw);margin-top:calc(6px - var(--tw)/2);border-radius:50%;background:var(--panel);border:5px solid var(--thc);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.oslide input[type=range]::-moz-range-thumb{width:calc(var(--tw) - 10px);height:calc(var(--tw) - 10px);border-radius:50%;background:var(--panel);border:5px solid var(--thc);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.oslide input[type=range]:focus-visible{outline:none}
+.oslide input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px var(--hiviz),0 1px 4px rgba(0,0,0,.35)}
+.oslide input[type=range]:focus-visible::-moz-range-thumb{box-shadow:0 0 0 3px var(--hiviz),0 1px 4px rgba(0,0,0,.35)}
+.oslide .t{position:absolute;top:50%;width:3px;height:22px;margin:-11px 0 0 -1.5px;border-radius:1px;background:var(--ink);pointer-events:none;left:calc(var(--tw)/2 + (100% - var(--tw))*var(--p))}
+.oslide .t.last{background:var(--hiviz);box-shadow:0 0 0 1px var(--ink)}
+.oslide .t b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:600 10px/1.2 var(--f-mono);color:var(--muted);white-space:nowrap;margin-bottom:1px}
+.oends{display:flex;justify-content:space-between;margin:0;font-size:11.5px;color:var(--muted)}
+.oends span:first-child{color:var(--ok)} .oends span:last-child{color:var(--bad)}
+.verdict{display:flex;align-items:baseline;gap:8px;margin:6px 0 0;padding:8px 12px;border-radius:6px;font-size:14px;background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.verdict b{font:700 20px/1 var(--f-mono)} .verdict em{font-style:normal;margin-left:auto;font-size:12px;color:var(--muted);text-align:right}
+.verdict.neg{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
 /* tender table: what you know about the commission's limit (sure zone, then the band it lies in) */
 .zone.tz{background:color-mix(in srgb,var(--bad) 40%,transparent)} .zone .mb{position:absolute;top:0;bottom:0;background:var(--hiviz)}
 .zleg i.mb{background:var(--hiviz)} .bribe{display:flex;flex-direction:column;gap:4px} .bribe .note{margin:0}
@@ -489,8 +508,7 @@ td:first-child{font-family:var(--f-body)}
   .askbox b{font-size:30px}
   .askbox{padding:8px 12px}
   .chat{min-height:96px;max-height:24vh}
-  .neg-grid:not(.step2) .proj>div:not(.tot){display:none}
-  .neg-grid:not(.step2) .proj .tot{border-top:0;padding-top:0;margin-top:0}
+  .neg-grid:not(.step2) .proj{display:none}
   .negs .ctl{gap:2px}
 }
 .negs .neg-r>.row:last-child{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom,0px));background:var(--panel);padding-block:10px calc(10px + env(safe-area-inset-bottom,0px));margin-bottom:calc(-18px - env(safe-area-inset-bottom,0px));box-shadow:0 -1px 0 var(--line);z-index:1}
@@ -2980,14 +2998,16 @@ function renderNeg(){
         :short>0.5?`<div class="note">${T(`Kasan inşaatın tamamını karşılamıyor (${fmt(short)} eksik). Farkı inşaat sürerken maketten satışla kapatırsın; maketten satış piyasa fiyatının ${pc(presellK())} kadarını getirir${pl>0.005?` ve beklenen kârdan ${fmt(pl)} düşülmüştür`:''}.`,`Your cash doesn't cover the whole build (${fmt(short)} short). You'll bridge it with off-plan sales during the build, which bring in ${pc(presellK())} of the market price${pl>0.005?`; the expected profit already counts that ${fmt(pl)} discount`:''}.`)}</div>`:''}
       <div class="row"><button class="btn" data-a="sign">${N.sure2?T('Zararına imzala: emin misin?','Sign at a loss: are you sure?'):T('İmzala ve temeli at','Sign & break ground')}</button><button class="link" data-a="undeal">${T('Anlaşmayı boz (1 sabır)','Call the deal off (1 patience)')}</button></div>`;
   } else {
-    const last=l.last, pct=n=>(clamp(n/U,0,1)*100).toFixed(2);
+    const last=l.last, frac=n=>clamp(n/U,0,1).toFixed(4), stop=(clamp((be+0.5)/U,0,1)*100).toFixed(2);
     const cp=cashPts(l,1)*U/100;   /* flats one unit of cash is worth to this owner */
     body=`
       <div class="ctl">
         <label for="sO" class="split"><span>${T('Arsa sahibine','To owner')} <b class="num" id="oOwn"></b> ${T('daire','units')}</span><span>${T('Firmaya','To firm')} <b class="num" id="oMe"></b> ${T('daire','units')}</span></label>
-        <input type="range" id="sO" min="0" max="${U}" step="1" value="${N.o}" aria-label="${T('Arsa sahibine verilecek daire','Units for the owner')}">
-        <div class="zone" aria-hidden="true"><i class="ok" style="width:${pct(be)}%"></i><i class="t ask" style="left:${pct(askUnits)}%"></i>${last?`<i class="t last" style="left:${pct(last.o)}%"></i>`:''}</div>
-        <p class="zleg"><span><i></i>${T('Kârlı: en çok','Profitable: up to')} <b>${be}</b></span><span><i class="ask"></i>${T('Talep','Ask')} <b>${askUnits}</b></span>${last?`<span><i class="last"></i>${T('Son teklifin','Your last offer')} <b>${last.o}</b></span>`:''}</p>
+        <div class="oslide" id="oSl" style="--trk:linear-gradient(90deg,var(--ok) 0 ${stop}%,var(--bad) ${stop}% 100%)">
+          <input type="range" id="sO" min="0" max="${U}" step="1" value="${N.o}" aria-label="${T('Arsa sahibine verilecek daire','Units for the owner')}">
+          <i class="t ask" style="--p:${frac(askUnits)}" aria-hidden="true"><b>${T('Talep','Ask')} ${askUnits}</b></i>${last&&last.o!==askUnits?`<i class="t last" style="--p:${frac(last.o)}" aria-hidden="true"><b>${T('Son','Last')} ${last.o}</b></i>`:''}</div>
+        <p class="oends" aria-hidden="true"><span>◀ ${T(`sana kâr (en çok ${be})`,`you profit (up to ${be})`)}</span><span>${T('sana zarar','you lose')} ▶</span></p>
+        <p class="verdict" id="oRes" aria-live="polite"></p>
         <div class="stepper">${U>=40?`<button data-a="ostep" data-c="${-Math.max(2,Math.round(U*.05))}" aria-label="${T('Yüzde 5 azalt','Down 5 percent')}">${T('−%5','−5%')}</button><button data-a="ostep" data-c="${-Math.max(1,Math.round(U*.01))}" aria-label="${T('Yüzde 1 azalt','Down 1 percent')}">${T('−%1','−1%')}</button>`:''}<button data-a="ostep" data-c="-1" aria-label="${T('Bir daire azalt','One unit less')}">−1</button>
           <input type="number" id="oN" inputmode="numeric" min="0" max="${U}" step="1" value="${N.o}" aria-label="${T('Arsa sahibine daire sayısı','Number of units for the owner')}">
           <button data-a="ostep" data-c="1" aria-label="${T('Bir daire artır','One unit more')}">+1</button>${U>=40?`<button data-a="ostep" data-c="${Math.max(1,Math.round(U*.01))}" aria-label="${T('Yüzde 1 artır','Up 1 percent')}">${T('+%1','+1%')}</button><button data-a="ostep" data-c="${Math.max(2,Math.round(U*.05))}" aria-label="${T('Yüzde 5 artır','Up 5 percent')}">${T('+%5','+5%')}</button>`:''}
@@ -2997,7 +3017,6 @@ function renderNeg(){
         <input type="range" id="sC" min="0" max="${mc}" step="0.5" value="${N.c}" data-cp="${up('scout')>=1?cp:''}">
         <p class="cashv" id="cVal"></p></div>`:''}
       <div class="proj" id="projBox"></div>
-      <div class="note warn" id="lossN" hidden></div>
       ${full?`<div class="note warn">${T('Şantiyende inşaat sürüyor. Bina bitince yeni anlaşma yapabilirsin.','Your site is busy. You can make a new deal once the building is done.')}</div>`:''}
       <div class="row">
         <button class="btn" data-a="offer" ${full?'disabled':''}>${T('Teklif ver','Make offer')}</button>
@@ -3053,9 +3072,11 @@ function updatePreview(){
       :N.c?T(`Bu nakit ev sahibi için yaklaşık ${nr(f)} daire eder; sana maliyeti ${nr(N.c/estSale(l.d,'std'))} daire.`,`To this owner the cash is worth about ${nr(f)} units; it costs you ${nr(N.c/estSale(l.d,'std'))}.`)
       :T('Nakit eklersen ev sahibi daha az daireye razı olur.','Add cash and the owner settles for fewer units.'); }
   $('#projBox').innerHTML=`<div><span>${T('Senin satışın','Your sales')}</span><b class="num">${fmt(rev)}</b></div><div><span>${T('İnşaat maliyeti','Build cost')}</span><b class="num">${fmt(total)}</b></div>
-    <div><span>${T('Ek ödeme','Sweetener')}</span><b class="num">${N.c?fmt(N.c):'—'}</b></div><div><span>${T('Süre','Duration')}</span><b class="num">${buildMonths(fl)} ${T('ay','mo')}</b></div>
-    <div class="tot"><span>${T('Beklenen kâr','Expected profit')}</span><b class="num ${prof>=0?'pos':'neg'}">${fmt(prof)}</b></div>`;
-  const ln=$('#lossN'); if(ln){ ln.hidden=prof>=0; if(prof<0) ln.textContent=T(`Bu teklif kabul edilirse zarar edersin. Standart kalitede kâr eşiği: ev sahibine en çok ${beF(l)} daire.`,`You lose money if this offer is accepted. Break-even at standard quality: ${beF(l)} units to the owner at most.`); }
+    <div><span>${T('Ek ödeme','Sweetener')}</span><b class="num">${N.c?fmt(N.c):'—'}</b></div><div><span>${T('Süre','Duration')}</span><b class="num">${buildMonths(fl)} ${T('ay','mo')}</b></div>`;
+  const sl=$('#oSl'); if(sl) sl.style.setProperty('--thc',prof>=0?'var(--ok)':'var(--bad)');
+  const vr=$('#oRes'); if(vr){ vr.className='verdict'+(prof<0?' neg':'');
+    vr.innerHTML=prof>=0?`${T('Kârın','Your profit')} <b class="num">${fmt(prof)}</b>`
+      :`${T('Zarar','Loss')} <b class="num">${fmt(prof)}</b><em>${T(`kâr için en çok ${beF(l)} daire ver`,`give ${beF(l)} ${beF(l)===1?'unit':'units'} at most to profit`)}</em>`; }
 }
 function ownerLeaves(l){
   l.chat.push({w:'them',t:line(l,'leave')});

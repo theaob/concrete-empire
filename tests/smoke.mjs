@@ -153,7 +153,9 @@ for (const lang of ['tr', 'en']) {
       for (let i = 0; i < 100; i++) { S.listings = []; const l = genListing(); if (Math.max(1, resF(l)) > beF(l)) bad++; } }
     S.rep = 0; S.lv = 1; S.listings = []; refill();
     const l = S.listings[0], U = unitsOf(l); l.ask = 90; openNeg(l.id);
-    const zone = !!document.querySelector('#neg .zone .ok');
+    N.o = 0; updatePreview(); const profOk = $('#oRes').className === 'verdict';
+    N.o = U; updatePreview(); const lossShown = $('#oRes').classList.contains('neg') && /Zarar|Loss/.test($('#oRes').textContent);
+    const zone = !!document.querySelector('#neg #oSl .t.ask') && profOk && lossShown;
     agreeAsk(); const needsSecondTap = N.sure === true && !N.deal;
     l.ask = beF(l) / U * 100; N.sure = false; N.o = U; makeOffer();
     const capped = !!N.deal && N.deal.o === askF(l);
