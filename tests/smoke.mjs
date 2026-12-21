@@ -826,5 +826,31 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[cashplot] plot size by cash check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// Rented buildings make new housing builds dearer: +RENT_COST each, capped at RENT_COST_MAX; rent itself is unchanged.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.projects = S.projects.filter(p => !(p.rentN > 0));
+    const c0 = unitCost('sub'), h0 = housingM2();
+    const mk = () => S.projects.push({ id: S.nextId++, status: 'rent', d: 'sub', q: 'std', U: 4, fl: 2, upf: 2, o: 0, rentN: 4, dev: 4, sold: 0, income: 0, spent: 0 });
+    for (let i = 0; i < 10; i++) mk();
+    const ten = Math.abs(unitCost('sub') / c0 - (1 + 10 * RENT_COST)) < 1e-9;
+    const p = S.projects[S.projects.length - 1], rentSame = Math.abs(rentOf(p) - 4 * priceOf(p) * RENT_M * (1 + E('rentm')) * megaMul('rent')) < 1e-9;
+    const tenderSame = Math.abs(housingM2() - h0) < 1e-12;
+    for (let i = 0; i < 500; i++) mk();
+    const cap = Math.abs(unitCost('sub') / c0 - RENT_COST_MAX) < 1e-9 && /rent \+200%/.test(rentCostTag());
+    return { ten, rentSame, tenderSame, cap };
+  });
+  const ok = Object.values(r).every(Boolean) && !errors.length;
+  console.log(`[rentcost] ${Object.entries(r).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+  if (!ok) { console.error('[rentcost] rent portfolio build cost check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);

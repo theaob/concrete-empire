@@ -1343,7 +1343,14 @@ const COST_K=1.15;   // global build-cost level (difficulty)
    while costs stayed flat, so a plot brought ~9× its build cost. Now ~1.7× early, ~3–4.5× later.
    Tender and mega prices still read the flat cost (housingM2). */
 const HOUSE_CM=0.7;
-const costMkt=()=>Math.pow(Math.max(1,S.market),HOUSE_CM);
+/* Onur (2026-12): rent stays as it is; new builds get dearer instead. Every rented building in the portfolio makes
+   the next housing builds RENT_COST (2 %) dearer, up to RENT_COST_MAX (×3), so a big rent portfolio no longer funds
+   the site for free. Selling buildings or a refound brings costs back down. */
+const RENT_COST=0.02, RENT_COST_MAX=3;
+const rentedN=()=>S.projects.reduce((n,p)=>n+(p.rentN>0&&p.kind!=='tender'?1:0),0);
+const costRent=()=>Math.min(RENT_COST_MAX,1+RENT_COST*rentedN());
+const rentCostTag=()=>{ const k=costRent(); return k>1.005?` <small title="${T('Kiradaki binaların yeni inşaatları pahalılaştırıyor','Your rented buildings make new builds dearer')}">${T(`kira +%${Math.round((k-1)*100)}`,`rent +${Math.round((k-1)*100)}%`)}</small>`:''; };
+const costMkt=()=>Math.pow(Math.max(1,S.market),HOUSE_CM)*costRent();
 const unitCost=d=>DISTRICTS[d].cost*COST_K*(1-E('supp'))*matF()*megaMul('cost')*costMkt();
 const floorsOf=l=>l.fl+Math.floor(E('arch')+1e-9);
 const MIN_SECS=45;
@@ -2985,7 +2992,7 @@ function renderNeg(){
     body=`<div class="note">${LANG==='en'?`Deal shaken on. ${esc(l.name)} gets <b>${N.deal.o}</b> ${N.deal.o===1?'unit':'units'}, you get <b>${dev}</b>${N.deal.c?`, plus ${fmt(N.deal.c)} cash today`:''}. The build takes ${buildMonths(fl)} mo at ${fmt(total/buildMonths(fl))} a month.`:`El sıkışıldı. ${esc(l.name)} <b>${N.deal.o}</b> daire alıyor, sen <b>${dev}</b> daire${N.deal.c?`, artı bugün ${fmt(N.deal.c)} nakit`:''}. İnşaat ${buildMonths(fl)} ay sürer, ayda ${fmt(total/buildMonths(fl))}.`}</div>
       <div class="qsel" role="radiogroup" aria-label="${T('İnşaat kalitesi','Build quality')}"><span class="qsel-l">${T('İnşaat kalitesi','Build quality')}</span>
         ${Object.entries(QUAL).map(([k,x])=>{ const pk=dealProfit(l,N.deal.o,N.deal.c,k); return `<button class="qopt${N.q===k?' on':''}" role="radio" aria-checked="${N.q===k}" data-a="qual" data-c="${k}"><b>${x.name}</b><span>${x.fx}</span><em class="${pk>=0?'pos':'neg'}">${T('Beklenen kâr','Expected profit')} ${fmt(pk)}</em></button>`; }).join('')}</div>
-      <div class="proj"><div><span>${T('Senin satışın','Your sales')}</span><b class="num">${fmt(rev)}</b></div><div><span>${T('İnşaat maliyeti','Build cost')}</span><b class="num">${fmt(total)}</b></div>
+      <div class="proj"><div><span>${T('Senin satışın','Your sales')}</span><b class="num">${fmt(rev)}</b></div><div><span>${T('İnşaat maliyeti','Build cost')}${rentCostTag()}</span><b class="num">${fmt(total)}</b></div>
       <div class="tot"><span>${T('Beklenen kâr','Expected profit')}</span><b class="num ${prof>=0?'pos':'neg'}">${fmt(prof)}</b></div></div>
       ${prof<0?`<div class="note warn">${Object.keys(QUAL).some(k=>dealProfit(l,N.deal.o,N.deal.c,k)>=0)?T('Bu kaliteyle zarar edersin. Kârlı bir kalite seç ya da anlaşmayı bozup pazarlığa dön.','You lose money at this quality. Pick one that pays, or call the deal off and go back to haggling.'):T('Bu anlaşma hiçbir kalitede kâr bırakmıyor. Anlaşmayı bozup pazarlığa dönebilirsin.','This deal makes no money at any quality. You can call it off and go back to haggling.')}</div>`
         :short>0.5?`<div class="note">${T(`Kasan inşaatın tamamını karşılamıyor (${fmt(short)} eksik). Farkı inşaat sürerken maketten satışla kapatırsın; maketten satış piyasa fiyatının ${pc(presellK())} kadarını getirir${pl>0.005?` ve beklenen kârdan ${fmt(pl)} düşülmüştür`:''}.`,`Your cash doesn't cover the whole build (${fmt(short)} short). You'll bridge it with off-plan sales during the build, which bring in ${pc(presellK())} of the market price${pl>0.005?`; the expected profit already counts that ${fmt(pl)} discount`:''}.`)}</div>`:''}
@@ -3063,7 +3070,7 @@ function updatePreview(){
     cv.textContent=f==null?T('Nakdin kaç daire ettiği ev sahibinin mizacına bağlı (mahalle gözcüsü gösterir).','How many units cash is worth depends on the owner\'s temper (a scout reveals it).')
       :N.c?T(`Bu nakit ev sahibi için yaklaşık ${nr(f)} daire eder; sana maliyeti ${nr(N.c/estSale(l.d,'std'))} daire.`,`To this owner the cash is worth about ${nr(f)} units; it costs you ${nr(N.c/estSale(l.d,'std'))}.`)
       :T('Nakit eklersen ev sahibi daha az daireye razı olur.','Add cash and the owner settles for fewer units.'); }
-  $('#projBox').innerHTML=`<div><span>${T('Senin satışın','Your sales')}</span><b class="num">${fmt(rev)}</b></div><div><span>${T('İnşaat maliyeti','Build cost')}</span><b class="num">${fmt(total)}</b></div>
+  $('#projBox').innerHTML=`<div><span>${T('Senin satışın','Your sales')}</span><b class="num">${fmt(rev)}</b></div><div><span>${T('İnşaat maliyeti','Build cost')}${rentCostTag()}</span><b class="num">${fmt(total)}</b></div>
     <div><span>${T('Ek ödeme','Sweetener')}</span><b class="num">${N.c?fmt(N.c):'—'}</b></div><div><span>${T('Süre','Duration')}</span><b class="num">${buildMonths(fl)} ${T('ay','mo')}</b></div>
     <div class="tot"><span>${T('Beklenen kâr','Expected profit')}</span><b class="num ${prof>=0?'pos':'neg'}">${fmt(prof)}</b></div>`;
   const ln=$('#lossN'); if(ln){ ln.hidden=prof>=0; if(prof<0) ln.textContent=T(`Bu teklif kabul edilirse zarar edersin. Standart kalitede kâr eşiği: ev sahibine en çok ${beF(l)} daire.`,`You lose money if this offer is accepted. Break-even at standard quality: ${beF(l)} units to the owner at most.`); }
