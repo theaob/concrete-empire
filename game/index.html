@@ -1074,6 +1074,8 @@ const pc=v=>LANG==='en'?(Math.round(v*1000)/10)+'%':'%'+DEC((Math.round(v*1000)/
 const nr=v=>DEC((Math.round(v*10)/10).toString());
 /* Hours the firm keeps working while the game is closed, by Night watchman level. */
 const OFF_H=[1,2,3,4,6,8,10,12,16,24];
+/* Firm level needed to buy each Night watchman level (index = level being bought), so long absences come late. */
+const WATCH_LV=[0,3,6,10,14,18,23,28,34,40];
 const UPG=[
   {id:'talk',cat:'neg',name:T('Tatlı dilli emlakçı','Smooth-talking agent'),c0:3,g:2.8,what:T('Ev sahipleri daha düşük orana razı olur; ihale komisyonu da daha cömert kâr payı verir.','Owners settle for a lower share, and the tender commission allows a fatter margin.'),eff:L=>dim(L,1,6),show:v=>v?T(`−${nr(v)} puan`,`−${nr(v)} pts`):T('yok','none')},
   {id:'scout',house:1,cat:'neg',name:T('Mahalle gözcüsü','Neighbourhood scout'),c0:2,g:2.9,what:T('1. seviye ev sahibinin mizacını, 2. seviye alt sınırını gösterir; sonraki her seviye ev sahiplerine +1 sabır kazandırır.','Lv. 1 reveals the owner\'s temper, Lv. 2 their bottom line; each level after gives owners +1 patience.'),eff:L=>L,show:v=>v<1?T('yok','none'):v<2?T('mizaç','temper'):v<3?T('mizaç, alt sınır','temper, bottom line'):T(`mizaç, alt sınır, +${v-2} sabır`,`temper, bottom line, +${v-2} patience`)},
@@ -1088,7 +1090,7 @@ const UPG=[
   {id:'presale',house:1,cat:'sale',name:T('Maket ve ön satış ekibi','Model & pre-sales team'),c0:2,g:2.9,what:T('Maketten satış fiyatı piyasa fiyatına yaklaşır (başlangıç %70).','Off-plan sale price gets closer to market price (starts at 70%).'),eff:L=>dim(L,.05,.25),show:v=>T(`maketten ${pc(.7+v)}`,`off-plan ${pc(.7+v)}`)},
   {id:'rentm',house:2,cat:'sale',name:T('Kira yönetim şirketi','Letting agency'),c0:4,g:2.9,what:T('Kira gelirleri artar.','Rent income goes up.'),eff:L=>dim(L,.06,.6),show:v=>T(`+${pc(v)} kira`,`+${pc(v)} rent`)},
   {id:'pr',cat:'fin',name:T('Halkla ilişkiler','Public relations'),c0:5,g:3.0,what:T('Her anahtar tesliminde ek itibar.','Extra Reputation on every handover.'),eff:L=>L,show:v=>T(`teslimde +${v} itibar`,`+${v} Reputation on handover`)},
-  {id:'watch',cat:'fin',max:OFF_H.length-1,name:T('Gece bekçisi','Night watchman'),c0:4,g:2.9,what:T('Oyun kapalıyken firma daha uzun süre çalışır ve kazanır.','The firm keeps working and earning for longer while the game is closed.'),eff:L=>OFF_H[Math.min(L,OFF_H.length-1)],show:v=>T(`kapalıyken ${v} saat`,`${v} ${v===1?'hour':'hours'} away`)}
+  {id:'watch',cat:'fin',max:OFF_H.length-1,lvReq:L=>WATCH_LV[Math.min(L+1,WATCH_LV.length-1)],name:T('Gece bekçisi','Night watchman'),c0:4,g:3.4,what:T('Oyun kapalıyken firma daha uzun süre çalışır ve kazanır.','The firm keeps working and earning for longer while the game is closed.'),eff:L=>OFF_H[Math.min(L,OFF_H.length-1)],show:v=>T(`kapalıyken ${v} saat`,`${v} ${v===1?'hour':'hours'} away`)}
   /* Construction technologies: locked until the institute researches them (u.inst), priced from when they unlock (instC0),
      effects through megaMul (mk, sg = sign) except i_prefab (taps) and i_deprem (off-plan price). */
   ,{id:'i_beton',cat:'tech',inst:'scc',mk:'cost',sg:-1,name:T('Akıllı beton santrali','Smart batching plant'),get c0(){return instC0(this.id);},g:2.6,what:T('İnşaat maliyeti düşer.','Build cost goes down.'),eff:L=>dim(L,.02,.10),show:v=>T(`−${pc(v)} maliyet`,`−${pc(v)} cost`)},
@@ -1121,6 +1123,8 @@ const upMax=u=>upLocked(u)||(u.max!=null&&up(u.id)>=u.max);
    at lv 20–25) and the crews already run 4–18× faster than any site can use. So the upgrades that only help housing
    haggling, off-plan sales, material swings or raw crew speed leave the list (levels bought keep working, and they
    come back after a refound drops the firm below TENDER_LV). The letting agency stays while rent comes in. */
+/* Firm level the next level of u waits for (0 = none). */
+const upWait=u=>{ const n=u.lvReq&&!upMax(u)?u.lvReq(up(u.id)):0; return n>firmLv()?n:0; };
 const upgOn=u=>!upLocked(u)&&(!u.house||firmLv()<TENDER_LV||(u.house===2&&rentRate()>0));
 const presellK=()=>Math.min(0.95,0.7+E('presale')+E('i_deprem'));
 const RANKS=[[0,T('Mahalle müteahhidi','Neighbourhood developer')],[50,T('İlçe müteahhidi','District developer')],[150,T('Şehir müteahhidi','City developer')],[500,T('Silüet kralı','Skyline king')],[1500,T('Holding baronu','Holding baron')]];
@@ -2902,22 +2906,22 @@ function render(){
   /* upgrades */
   { const groups=UPG_CATS.map(([cat])=>[cat,UPG.filter(u=>u.cat===cat&&upgOn(u))]).filter(([,l])=>l.length);
     if(!groups.some(([c])=>c===UPCAT)) UPCAT=groups.length?groups[0][0]:null;
-    const ready=l=>l.filter(u=>!upMax(u)&&S.cash>=upCost(u,up(u.id))).length;
+    const ready=l=>l.filter(u=>!upMax(u)&&!upWait(u)&&S.cash>=upCost(u,up(u.id))).length;
     // one category at a time (chips on top); the other groups stay in the page, hidden, so counts and badges keep working
     out['#upgrades']=(firmLv()>=TENDER_LV?`<p class="note upnote">${T('İhaleler açıldı: yalnızca konuta yarayanlar gizlendi.','Tenders are open: housing-only upgrades are hidden.')}</p>`:'')+`<div class="upchips" role="tablist">${groups.map(([cat,l])=>{ const r=ready(l);
       return `<button class="upchip" role="tab" aria-selected="${cat===UPCAT}" data-a="upcat" data-c="${cat}">${UPG_SHORT[cat]}${r&&cat!==UPCAT?`<i>${r}</i>`:''}</button>`; }).join('')}</div>`
       +groups.map(([cat,list])=>`<div class="upgrp" data-c="${cat}"${cat===UPCAT?'':' hidden'}>`+list.map(u=>{
-      const lvl=up(u.id), c=upCost(u,lvl), mx=upMax(u);
+      const lvl=up(u.id), c=upCost(u,lvl), mx=upMax(u), wt=upWait(u);
       return `<div class="uitem c-${u.cat}${mx?' maxed':''}" title="${esc(u.what)}"><div class="uic" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${UPG_IC[u.id]||UPG_IC[u.cat]}"/></svg></div>
         <div class="ubody"><h4>${u.name}</h4>
         <p class="fx"><span class="lv">${T('Sv','Lv')} ${lvl}</span> ${u.show(u.eff(lvl),lvl)}${mx?'':` <span class="nx">→ ${u.show(u.eff(lvl+1),lvl+1)}</span>`}</p></div>
-        <button class="btn ubuy" data-a="buy" data-id="${u.id}" ${mx||S.cash<c?'disabled':''}>${mx?T('En yüksek','Max'):`<small>${T('Sv','Lv')} ${lvl+1}</small>${fmt(c)}`}</button></div>`}).join('')+'</div>').join(''); }
+        <button class="btn ubuy" data-a="buy" data-id="${u.id}" ${mx||wt||S.cash<c?'disabled':''}>${mx?T('En yüksek','Max'):wt?`<small>${T('Firma','Firm')}</small>${T('Sv','Lv')} ${wt}`:`<small>${T('Sv','Lv')} ${lvl+1}</small>${fmt(c)}`}</button></div>`}).join('')+'</div>').join(''); }
 
   /* log */
   out['#foot']=`<span>${T('Bu şirketin toplam kârı','Total profit this firm')}: <b class="num">${fmt(S.profit)}</b></span>${S.debt>0.05?`·<span>${T('Banka borcu','Bank debt')}: <b class="num">${fmt(S.debt)}</b></span><button class="link" data-a="paydebt">${T('Kasadan öde','Pay from cash')}</button>`:''}`;
   if(D){ out['#daily']=dailyHTML(); const rdy=D.list.filter(c=>c.done&&!c.claimed).length+(D.full&&!D.bonusClaimed?1:0);
     $('#dayBadge').hidden=!rdy; $('#dayBadge').textContent=rdy; }
-  const canBuy=UPG.filter(u=>upgOn(u)&&!upMax(u)&&S.cash>=upCost(u,up(u.id))).length+(megaOpen()&&resS().rp>=resNextCost()?1:0)+(instCanAct()?1:0);
+  const canBuy=UPG.filter(u=>upgOn(u)&&!upMax(u)&&!upWait(u)&&S.cash>=upCost(u,up(u.id))).length+(megaOpen()&&resS().rp>=resNextCost()?1:0)+(instCanAct()?1:0);
   $('#upBadge').hidden=!canBuy; $('#upBadge').textContent=canBuy;
   /* crews store: show what you own plus the next two to unlock */
   const top=CREWS.reduce((a,c,i)=>crewN(c.id)>0?i:a,-1);
@@ -3552,7 +3556,7 @@ document.addEventListener('click',e=>{
     case 'tstep':{ const r=$('#tB'); if(r){ r.value=+r.value+(+b.dataset.c)*0.5; r.dispatchEvent(new Event('input',{bubbles:true})); } break; }
     case 'upcat': UPCAT=b.dataset.c; render(); break;
     case 'buy':{ const u=UPG.find(x=>x.id===id), lvl=up(id), c=upCost(u,lvl);
-      if(upgOn(u)&&!upMax(u)&&S.cash>=c){S.cash-=c;S.up[id]=lvl+1;emit('upgrade');addLog(T(`Alındı: ${u.name} (seviye ${S.up[id]}).`,`Bought: ${u.name} (level ${S.up[id]}).`),'good');if(false)refill();save();render();} break; }
+      if(upgOn(u)&&!upMax(u)&&!upWait(u)&&S.cash>=c){S.cash-=c;S.up[id]=lvl+1;emit('upgrade');addLog(T(`Alındı: ${u.name} (seviye ${S.up[id]}).`,`Bought: ${u.name} (level ${S.up[id]}).`),'good');if(false)refill();save();render();} break; }
     case 'rush': if(!e.detail) rush(+id,e); break; /* pointer taps are handled by the pointer handler below */
     case 'dec': decide(+id,b.dataset.c,e); break;
     case 'qual': if(N){ N.q=b.dataset.c; N.sure2=false; renderNeg(); } break;
