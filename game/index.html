@@ -1187,10 +1187,16 @@ const DEC_ORDER=['found','frame','wall','facade','fin'];
 const Q_EXTRA=.25, SKIM_GAIN=.30, CAUGHT_LOSS=8;
 const nextDec=p=>DEC_ORDER.find(k=>!(p.dec||{})[k]);
 const priceOf=p=>saleMul()*price(p.d)*QUAL[p.q||'std'].price*(1+0.03*(p.qs||0))*(1+E('design'));
-/* Rent: each rented flat earns a share of its sale value every month. */
-const RENT_M=0.008;
+/* Rent: each rented flat earns a share of its sale value every month, and the building ages: rent halves every
+   RENT_HALF seconds of renting. Once it is down to RENT_END the tenants buy the flats at their aged value and the
+   building leaves the portfolio. Before, rent never faded (0.8 % a month, paid the sale price back in 500 s) and
+   stacked up forever: with "Rent out all" rent paid for the running site 90 times over by hour 3 and the firm
+   made ~10× what selling made. Now a rented flat brings ~1.5× its sale price over ~50 min. */
+const RENT_M=0.0045, RENT_HALF=900, RENT_END=0.1, RENT_SELL=0.9;
+const rentAge=p=>Math.pow(0.5,(p.ra||0)/RENT_HALF);
 const rentPerFlat=p=>priceOf(p)*RENT_M*(1+E('rentm'))*megaMul('rent');
-const rentOf=p=>p.rentN?p.rentN*rentPerFlat(p):0;
+const rentOf=p=>p.rentN?p.rentN*rentPerFlat(p)*rentAge(p):0;
+const rentedValue=p=>(p.rentN||0)*priceOf(p)*RENT_SELL*rentAge(p);
 const toSell=p=>p.dev-(p.rentN||0);
 /* Apartment names the way they read on Turkish building signs. */
 const APT_TR={
@@ -2799,14 +2805,14 @@ function projRow(p){
       actions=`<button class="btn ghost" data-a="outcome" data-id="${p.id}" data-c="sell">${T('Hepsini sat','Sell all')}</button>${p.dev-p.sold>=2?`<button class="btn ghost" data-a="outcome" data-id="${p.id}" data-c="half">${T('Yarısını kirala','Rent out half')}</button>`:''}<button class="btn ghost" data-a="outcome" data-id="${p.id}" data-c="rent">${T('Hepsini kirala','Rent out all')}</button>`;
     } else if(p.status==='rent'){
       stat=`<span class="chip sell">${T('Kirada','Rented')}</span>`; key=T(`${fmtM2(p.rentN)} daire · ${fmt(rentOf(p))}/ay`,`${fmtM2(p.rentN)} ${p.rentN===1?'unit':'units'} · ${fmt(rentOf(p))}/mo`);
-      actions=`<button class="btn ghost" data-a="sellrent" data-id="${p.id}">${T('Kiracılı sat','Sell with tenants')} · ${fmt(p.rentN*P*0.9)}</button>`;
+      actions=`<button class="btn ghost" data-a="sellrent" data-id="${p.id}">${T('Kiracılı sat','Sell with tenants')} · ${fmt(rentedValue(p))}</button>`;
     } else {
       const inv=toSell(p)-p.sold;
       stat=`<span class="chip sell">${T('Satışta','On sale')}</span>`; key=T(`${fmtM2(p.sold)}/${fmtM2(toSell(p))} satıldı${p.rentN?` · ${fmtM2(p.rentN)} kirada`:''}`,`${fmtM2(p.sold)}/${fmtM2(toSell(p))} sold${p.rentN?` · ${fmtM2(p.rentN)} rented`:''}`);
       actions=`<button class="btn ghost" data-a="dump" data-id="${p.id}">${T(`${fmtM2(inv)} dairenin hepsini sat`,`Sell all ${fmtM2(inv)} ${inv===1?'unit':'units'}`)} · ${fmt(inv*P*0.85)}</button>`;
     }
     kv=`<dt>${T('Bina','Building')}</dt><dd>${(p.blocks||1)>1?T(`${fmtM2(p.blocks)} blok × `,`${fmtM2(p.blocks)} blocks × `):''}${T(`${p.fl} kat`,`${p.fl} fl`)} × ${p.upf}</dd><dt>${T('Senin daireler','Your units')}</dt><dd>${T(`${fmtM2(p.dev-p.sold)} elde / ${fmtM2(p.dev)}`,`${fmtM2(p.dev-p.sold)} held / ${fmtM2(p.dev)}`)}</dd><dt>${T('Ev sahibine','To owner')}</dt><dd>${fmtM2(p.o)} ${T('daire',p.o===1?'unit':'units')}</dd><dt>${T('Daire fiyatı','Unit price')}</dt><dd>${fmt(P)}</dd>
-      ${p.rentN?`<dt>${T('Kira','Rent')}</dt><dd>${fmt(rentOf(p))}/${T('ay','mo')}</dd><dt>${T('Toplam kira','Total rent')}</dt><dd>${fmt(p.rentInc||0)}</dd>`:''}<dt>${T('Giren / çıkan','In / out')}</dt><dd>${fmt(p.income)} / ${fmt(p.spent)}</dd>`;
+      ${p.rentN?`<dt>${T('Kira','Rent')}</dt><dd>${fmt(rentOf(p))}/${T('ay','mo')} · %${Math.round(rentAge(p)*100)}</dd><dt>${T('Toplam kira','Total rent')}</dt><dd>${fmt(p.rentInc||0)}</dd>`:''}<dt>${T('Giren / çıkan','In / out')}</dt><dd>${fmt(p.income)} / ${fmt(p.spent)}</dd>`;
   }
   return `<div class="prow${open?' open':''}">
     <button class="prow-h" data-a="prow" data-id="${p.id}" aria-expanded="${open}"><span class="prow-n"><b>${esc(aptOf(p))}</b><small>${type}</small></span>${stat}<span class="prow-k num">${key}</span><span class="chev" aria-hidden="true">›</span></button>
@@ -3284,9 +3290,14 @@ function settle(p){
     addLog(T(`${aptOf(p)} portföyüne girdi: ${p.rentN} daire kirada, ayda ${fmt(rentOf(p))}.`,`${aptOf(p)} joins your portfolio: ${p.rentN} ${p.rentN===1?'unit':'units'} rented, ${fmt(rentOf(p))} a month.`),'good');
   } else finalize(p);
 }
+/* An old rented building: the tenants buy their flats at the aged value. Callers drop 'done' projects. */
+function retireRented(p){
+  const n=p.rentN, amt=rentedValue(p); earn(amt); p.income+=amt; S.profit+=amt; p.sold+=n; p.rentN=0; p.status='done';
+  if(!SIM) addLog(T(`${aptOf(p)} eskidi: kiracılar ${n} daireyi ${fmt(amt)} karşılığında satın aldı.`,`${aptOf(p)} has aged: the tenants bought ${n} ${n===1?'unit':'units'} for ${fmt(amt)}.`));
+}
 function sellRented(id){
   const p=S.projects.find(x=>x.id===id); if(!p||p.status!=='rent'||!p.rentN) return;
-  const n=p.rentN, amt=n*priceOf(p)*0.9; earn(amt); p.income+=amt; S.profit+=amt; p.sold+=n; p.rentN=0;
+  const n=p.rentN, amt=rentedValue(p); earn(amt); p.income+=amt; S.profit+=amt; p.sold+=n; p.rentN=0;
   emit('sale',{n,amt}); p.status='done';
   addLog(T(`${aptOf(p)}: ${n} kiracılı daire ${fmt(amt)} karşılığında satıldı.`,`${aptOf(p)}: ${n} tenanted ${n===1?'unit':'units'} sold for ${fmt(amt)}.`),'good');
   S.projects=S.projects.filter(x=>x.status!=='done'); save(); render();
@@ -3352,7 +3363,8 @@ function step(){
       if(work(p,siteM2(p)*boostMul('speed'))===false){ p.dry=(p.dry||0)+1; if(p.dry>=3&&!p.stalled){ p.stalled=true; emit('stall'); addLog(T(`${aptOf(p)} taksiti için nakit yok. Şantiye durdu.`,`No cash for the ${aptOf(p)} instalment. Site stopped.`),'badt'); } }
       else p.dry=0;
     } else if(p.status==='sell'||p.status==='rent'){
-      if(p.rentN>0){ const r=rentOf(p)/WEEKS*boostMul('rent'); earn(r); p.income+=r; p.rentInc=(p.rentInc||0)+r; if(p.booked) S.profit+=r; }
+      if(p.rentN>0){ const r=rentOf(p)/WEEKS*boostMul('rent'); earn(r); p.income+=r; p.rentInc=(p.rentInc||0)+r; if(p.booked) S.profit+=r; p.ra=(p.ra||0)+1;
+        if(p.status==='rent'&&rentAge(p)<RENT_END){ retireRented(p); continue; } }
       if(p.status==='sell'){
         const rate=Math.max(0.5,1+up('sales')+(S.bonus||0)+(S.market>1.1?1:0)+p.dev*0.15);
         p.acc=(p.acc||0)+rate/WEEKS*(0.6+Math.random()*0.8);
@@ -3462,10 +3474,14 @@ function accrueAway(){
     finally{ done=SIM.done; SIM=null; }
   }
   const rest=secs-ran;
+  /* the rent-only part ages buildings too: sum of the fading rent over `rest` seconds */
+  const tau=RENT_HALF/Math.LN2;
   for(const p of S.projects){
-    if((p.status==='sell'||p.status==='rent')&&p.rentN>0){
-      const r=rentOf(p)/WEEKS*rest; earn(r); p.income+=r; p.rentInc=(p.rentInc||0)+r; if(p.booked) S.profit+=r; }
+    if((p.status==='sell'||p.status==='rent')&&p.rentN>0&&rest>0){
+      const r=rentOf(p)/WEEKS*tau*(1-Math.exp(-rest/tau)); earn(r); p.income+=r; p.rentInc=(p.rentInc||0)+r; if(p.booked) S.profit+=r;
+      p.ra=(p.ra||0)+rest; if(p.status==='rent'&&rentAge(p)<RENT_END) retireRented(p); }
   }
+  S.projects=S.projects.filter(p=>p.status!=='done');
   S.seen=Date.now();
   const total=(P.all||0)-all0;
   if(total>0||done>0){ S.away={amt:total,secs,capH:gap>offCap()?E('watch'):0,done};
