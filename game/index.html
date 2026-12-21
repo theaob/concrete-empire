@@ -367,7 +367,7 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 .stepper{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:2px}
 .stepper button{font:inherit;font-family:var(--f-mono);font-size:13px;min-width:40px;height:34px;padding:0 8px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:3px;cursor:pointer;touch-action:manipulation}
 .stepper button:active{background:var(--hiviz);color:var(--on-hiviz)}
-.stepper button.ask{font-family:var(--f-body);margin-left:auto}
+.stepper button.ask{font-family:var(--f-body);margin-left:auto} .stepper.two i.br{flex-basis:100%;height:0} .stepper.two button.ask{flex:1 1 40%;margin:2px 0 0}
 .stepper input{width:84px;height:34px;font-family:var(--f-mono);font-size:16px;text-align:center;border:1.5px solid var(--ink);border-radius:3px;background:var(--bg);color:var(--ink);padding:0 4px}
 .setc{display:flex;flex-direction:column;gap:14px}
 .srow{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -487,6 +487,8 @@ td:first-child{font-family:var(--f-body)}
 .oslide input[type=range]:focus-visible::-moz-range-thumb{box-shadow:0 0 0 3px var(--hiviz),0 1px 4px rgba(0,0,0,.35)}
 .oslide .t{position:absolute;top:50%;width:3px;height:22px;margin:-11px 0 0 -1.5px;border-radius:1px;background:var(--ink);pointer-events:none;left:calc(var(--tw)/2 + (100% - var(--tw))*var(--p))}
 .oslide .t.last{background:var(--hiviz);box-shadow:0 0 0 1px var(--ink)}
+.oslide .t.sc{background:var(--panel);box-shadow:0 0 0 1.5px var(--ink)}
+.oslide .t.sc b{bottom:auto;top:100%;margin:1px 0 0} .oslide.sc{margin-bottom:12px}
 .oslide .t b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:600 10px/1.2 var(--f-mono);color:var(--muted);white-space:nowrap;margin-bottom:1px}
 .oends{display:flex;justify-content:space-between;margin:0;font-size:11.5px;color:var(--muted)}
 .oends span:first-child{color:var(--ok)} .oends span:last-child{color:var(--bad)}
@@ -1436,6 +1438,8 @@ function addLog(t,cls){ if(!cls||SIM) return; NEWS.unshift({t,c:cls,id:++newsId}
 /* What the owner is asking for, in whole flats. */
 const askF=l=>Math.min(unitsOf(l),Math.ceil(l.ask/100*unitsOf(l)-1e-9));
 const resF=l=>Math.ceil(effRes(l)/100*unitsOf(l)-1e-9);
+/* The scout's suggestion: top of the range it shows (resF±1), never above the ask. The owner takes it. */
+const scoutF=l=>Math.max(1,Math.min(askF(l),resF(l)+1));
 const flatsFromPts=(pts,U)=>Math.round(Math.abs(pts)/100*U);
 /* What one of your flats is expected to sell for: the same factors priceOf() books at handover. */
 const estSale=(d,q)=>saleMul()*price(d)*QUAL[q||'std'].price*(1+E('design'));
@@ -3003,15 +3007,15 @@ function renderNeg(){
     body=`
       <div class="ctl">
         <label for="sO" class="split"><span>${T('Arsa sahibine','To owner')} <b class="num" id="oOwn"></b> ${T('daire','units')}</span><span>${T('Firmaya','To firm')} <b class="num" id="oMe"></b> ${T('daire','units')}</span></label>
-        <div class="oslide" id="oSl" style="--trk:linear-gradient(90deg,var(--ok) 0 ${stop}%,var(--bad) ${stop}% 100%)">
+        <div class="oslide${up('scout')>=2&&scoutF(l)<askUnits?' sc':''}" id="oSl" style="--trk:linear-gradient(90deg,var(--ok) 0 ${stop}%,var(--bad) ${stop}% 100%)">
           <input type="range" id="sO" min="0" max="${U}" step="1" value="${N.o}" aria-label="${T('Arsa sahibine verilecek daire','Units for the owner')}">
-          <i class="t ask" style="--p:${frac(askUnits)}" aria-hidden="true"><b>${T('Talep','Ask')} ${askUnits}</b></i>${last&&last.o!==askUnits?`<i class="t last" style="--p:${frac(last.o)}" aria-hidden="true"><b>${T('Son','Last')} ${last.o}</b></i>`:''}</div>
+          <i class="t ask" style="--p:${frac(askUnits)}" aria-hidden="true"><b>${T('Talep','Ask')} ${askUnits}</b></i>${up('scout')>=2&&scoutF(l)<askUnits?`<i class="t sc" style="--p:${frac(scoutF(l))}" aria-hidden="true"><b>${T('Gözcü','Scout')} ${scoutF(l)}</b></i>`:''}${last&&last.o!==askUnits?`<i class="t last" style="--p:${frac(last.o)}" aria-hidden="true"><b>${T('Son','Last')} ${last.o}</b></i>`:''}</div>
         <p class="oends" aria-hidden="true"><span>◀ ${T(`sana kâr (en çok ${be})`,`you profit (up to ${be})`)}</span><span>${T('sana zarar','you lose')} ▶</span></p>
         <p class="verdict" id="oRes" aria-live="polite"></p>
-        <div class="stepper">${U>=40?`<button data-a="ostep" data-c="${-Math.max(2,Math.round(U*.05))}" aria-label="${T('Yüzde 5 azalt','Down 5 percent')}">${T('−%5','−5%')}</button><button data-a="ostep" data-c="${-Math.max(1,Math.round(U*.01))}" aria-label="${T('Yüzde 1 azalt','Down 1 percent')}">${T('−%1','−1%')}</button>`:''}<button data-a="ostep" data-c="-1" aria-label="${T('Bir daire azalt','One unit less')}">−1</button>
+        <div class="stepper${up('scout')>=2?' two':''}">${U>=40?`<button data-a="ostep" data-c="${-Math.max(2,Math.round(U*.05))}" aria-label="${T('Yüzde 5 azalt','Down 5 percent')}">${T('−%5','−5%')}</button><button data-a="ostep" data-c="${-Math.max(1,Math.round(U*.01))}" aria-label="${T('Yüzde 1 azalt','Down 1 percent')}">${T('−%1','−1%')}</button>`:''}<button data-a="ostep" data-c="-1" aria-label="${T('Bir daire azalt','One unit less')}">−1</button>
           <input type="number" id="oN" inputmode="numeric" min="0" max="${U}" step="1" value="${N.o}" aria-label="${T('Arsa sahibine daire sayısı','Number of units for the owner')}">
           <button data-a="ostep" data-c="1" aria-label="${T('Bir daire artır','One unit more')}">+1</button>${U>=40?`<button data-a="ostep" data-c="${Math.max(1,Math.round(U*.01))}" aria-label="${T('Yüzde 1 artır','Up 1 percent')}">${T('+%1','+1%')}</button><button data-a="ostep" data-c="${Math.max(2,Math.round(U*.05))}" aria-label="${T('Yüzde 5 artır','Up 5 percent')}">${T('+%5','+5%')}</button>`:''}
-          <button class="ask" data-a="ostep" data-c="ask">${T('Talebe eşitle','Match ask')}</button></div>
+          ${up('scout')>=2?'<i class="br"></i>':''}<button class="ask" data-a="ostep" data-c="ask">${up('scout')>=2?T(`Talebe eşitle (${askUnits})`,`Match ask (${askUnits})`):T('Talebe eşitle','Match ask')}</button>${up('scout')>=2?`<button class="ask" data-a="ostep" data-c="scout" title="${T('Gözcünün aralığının üst ucu: bu teklifi kabul eder','Top of the scout\'s range: they will take this')}">${T(`Gözcüye eşitle (${scoutF(l)})`,`Match scout (${scoutF(l)})`)}</button>`:''}</div>
       </div>
       ${mc>=0.5?`<div class="ctl"><label for="sC"><span>${T('Nakit ek ödeme, imzada ödenir','Cash sweetener, paid at signing')}</span><b class="num" id="cLbl"></b></label>
         <input type="range" id="sC" min="0" max="${mc}" step="0.5" value="${N.c}" data-cp="${up('scout')>=1?cp:''}">
@@ -3525,7 +3529,7 @@ document.addEventListener('click',e=>{
     case 'pgsach': PGS.call('showAchievements'); break;
     case 'pgslb': PGS.call('showLeaderboards'); break;
     case 'adprivacy': try{ window.AndroidAds.showPrivacyOptions(); }catch(e){} break;
-    case 'ostep': { const l=N&&negListing(); if(!l) break; const U=unitsOf(l); N.o=b.dataset.c==='ask'?askF(l):clamp(N.o+(+b.dataset.c),0,U); updatePreview(); break; }
+    case 'ostep': { const l=N&&negListing(); if(!l) break; const U=unitsOf(l); N.o=b.dataset.c==='ask'?askF(l):b.dataset.c==='scout'?scoutF(l):clamp(N.o+(+b.dataset.c),0,U); updatePreview(); break; }
     case 'policy': S.policy=b.dataset.c; save(); render(); break;
     case 'auto': S.auto=b.dataset.c==='on'; S.listings.forEach(l=>l.auto=0); S.autoT=0; save(); render(); break;
     case 'set': { const k=b.dataset.k, c=b.dataset.c; SET[k]=k==='theme'?c:c==='on'; saveSet(); if(k==='notif'){ if(SET.notif&&Notify.perm()==='ask'){ SET.notifAsked=true; saveSet(); try{ Notify.bridge().requestPermission(); }catch(e){} } Notify.sync(true); }

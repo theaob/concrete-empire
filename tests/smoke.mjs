@@ -162,10 +162,16 @@ for (const lang of ['tr', 'en']) {
     closeNeg(); openNeg(l.id); const kept = !!N.deal && N.deal.o === askF(l);
     const pat = l.pat; undoDeal(); const undone = !N.deal && !l.deal && l.pat === pat - 1;
     closeNeg(); skipPlot(l.id); const skipped = S.listings.length === 1 && S.listings[0].id !== l.id;
-    return { bad, zone, needsSecondTap, capped, kept, undone, skipped };
+    S.up.scout = 2; let scout = true;
+    for (let i = 0; i < 40; i++) { S.listings = []; refill(); const m = S.listings[0]; openNeg(m.id); N.o = 0; N.c = 0;
+      const btn = document.querySelector('#neg [data-c="scout"]'); if (!btn) { scout = false; break; }
+      btn.click(); if (N.o !== scoutF(m)) { scout = false; break; }
+      if (N.o < askF(m)) { makeOffer(); if (!N.deal) { scout = false; break; } } closeNeg(); }
+    S.up.scout = 0;
+    return { bad, zone, needsSecondTap, capped, kept, undone, skipped, scout };
   });
-  const ok = r.bad === 0 && r.zone && r.needsSecondTap && r.capped && r.kept && r.undone && r.skipped && !errors.length;
-  console.log(`[haggle] unwinnable plots=${r.bad}/1200, range bar=${r.zone}, loss needs 2nd tap=${r.needsSecondTap}, over-ask capped=${r.capped}, handshake kept=${r.kept}, called off=${r.undone}, skipped=${r.skipped}`);
+  const ok = r.bad === 0 && r.zone && r.needsSecondTap && r.capped && r.kept && r.undone && r.skipped && r.scout && !errors.length;
+  console.log(`[haggle] unwinnable plots=${r.bad}/1200, range bar=${r.zone}, loss needs 2nd tap=${r.needsSecondTap}, over-ask capped=${r.capped}, handshake kept=${r.kept}, called off=${r.undone}, skipped=${r.skipped}, match scout accepted=${r.scout}`);
   if (!ok) { console.error('[haggle] negotiation check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
