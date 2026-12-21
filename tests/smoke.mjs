@@ -830,5 +830,29 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[rent] rent ageing check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// Plot size follows cash: a plot has as many blocks as cash pays for (at least one), capped by what crews build in MIN_SECS.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.lv = 8; S.crew = { kalfa: 6, usta: 4, kalip: 3, pompa: 60 };
+    const cost = l => unitsOf(l) * unitCost(l.d), bU = l => floorsOf(l) * l.upf;
+    S.cash = 0.01; const poor = Array.from({ length: 20 }, genListing).every(l => l.blocks === 1);
+    S.cash = 1e5; const mid = Array.from({ length: 20 }, genListing);
+    const fits = mid.every(l => l.blocks === 1 || cost(l) <= S.cash + 1e-6) && mid.some(l => l.blocks > 1);
+    S.cash = 1e12; const rich = Array.from({ length: 20 }, genListing);
+    const crewCap = rich.every(l => l.blocks === Math.max(1, Math.ceil(m2ps() * MIN_SECS / (bU(l) * 100))));
+    return { poor, fits, crewCap };
+  });
+  const ok = Object.values(r).every(Boolean) && !errors.length;
+  console.log(`[cashplot] ${Object.entries(r).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+  if (!ok) { console.error('[cashplot] plot size by cash check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);

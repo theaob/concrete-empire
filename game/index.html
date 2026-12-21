@@ -1345,7 +1345,12 @@ function rebuildCompany(){
   save(); setTab('game'); render();
 }
 const COST_K=1.15;   // global build-cost level (difficulty)
-const unitCost=d=>DISTRICTS[d].cost*COST_K*(1-E('supp'))*matF()*megaMul('cost');
+/* Housing build costs follow the market most of the way (market^0.7): before, sale prices tripled with the market
+   while costs stayed flat, so a plot brought ~9× its build cost. Now ~1.7× early, ~3–4.5× later.
+   Tender and mega prices still read the flat cost (housingM2). */
+const HOUSE_CM=0.7;
+const costMkt=()=>Math.pow(Math.max(1,S.market),HOUSE_CM);
+const unitCost=d=>DISTRICTS[d].cost*COST_K*(1-E('supp'))*matF()*megaMul('cost')*costMkt();
 const floorsOf=l=>l.fl+Math.floor(E('arch')+1e-9);
 const MIN_SECS=45;
 const unitsOf=l=>floorsOf(l)*l.upf*(l.blocks||1);
@@ -1374,13 +1379,18 @@ function pickDistrict(){
 /* Company level: every delivered flat is experience. Higher levels bring bigger parcels — endlessly. */
 /* Experience to the next level grows faster than project size (~L²), so each level takes a little longer than the
    last. v3.1 raised it 15 % so ad boosts matter more: a no-ad bot reaches level 10 at ~52 min, 20 at ~3.4 h,
-   40 at ~23 h; one Speed ×2 ad every 15 min gets to 40 ~35 % sooner (v2.6: 33 min, 61 min, 77 min). */
-const lvlNeed=L=>Math.round(23*L*L*Math.pow(1.07,L-1));
+   40 at ~23 h; one Speed ×2 ad every 15 min gets to 40 ~35 % sooner (v2.6: 33 min, 61 min, 77 min).
+   Plots sized by cash (v3.3): 23 → 26, bot reaches level 10 at ~1.1 h and 20 at ~2.9 h (cash-bound early, crew-bound later). */
+const lvlNeed=L=>Math.round(26*L*L*Math.pow(1.07,L-1));
 const firmLv=()=>S.lv||1;
 const lvFloors=L=>Math.floor((L-1)*1.65);
 const lvUpf=L=>Math.floor((L-1)/2);
 /* Block count is gated by firm level, not by build speed: levels 1–3 are a single low-rise block,
    a second block arrives at level 4, and ~2000-flat sites (around 10 blocks) only appear near level 20. */
+/* Plot size follows your cash (Onur, 2026-12): a plot has as many blocks as your cash pays for (at least one), and
+   no more than your crews build in MIN_SECS. Level sets the floors and flats per floor. Before, blocks were gated by
+   level (blockCap), so cash piled up and never mattered. blockCap still sizes tenders and mega projects (lvRate). */
+const CASH_K=1;
 const blockCap=L=>Math.max(1,Math.floor(1+(L-2)/2));
 function sizeClass(U){ return U<=12?T('Apartman','Apartment block'):U<=30?T('Büyük apartman','Large block'):U<=60?T('Site','Complex'):U<=120?T('Rezidans','Residence'):U<=250?T('Kule','Tower'):U<=1000?T('Gökdelen','Skyscraper'):U<=10000?T('Toplu konut','Housing estate'):U<=100000?T('Uydu kent','Satellite town'):T('Yeni şehir','New city'); }
 const BIG_FLAVOR=T(['Eski fabrika arazisi','Kentsel dönüşüm adası, altı eski bina','Boşaltılmış eski otogar arsası','Kooperatif arazisi, tapular hazır','Sanayi sitesinin taşındığı parsel','Eski askeri lojman alanı','Ana cadde üzerinde köşe ada','Yıkılmış sinema ve pasaj arsası'],['Old factory grounds','Urban renewal block, six old buildings','Vacated old bus terminal plot','Co-op land, deeds ready','Plot left by a relocated industrial park','Former military housing site','Corner block on the main street','Demolished cinema and arcade plot']);
@@ -1389,11 +1399,12 @@ function gainXp(n){
   while(S.xp>=lvlNeed(firmLv())){ S.xp-=lvlNeed(firmLv()); S.lv=firmLv()+1;
     if(S.inst){ const nx=INST.find(x=>x.lv===S.lv&&!S.inst.got.includes(x.id)); if(nx) addLog(T(`Enstitüde yeni araştırma açıldı: ${nx.name}.`,`New research at the institute: ${nx.name}.`),'good'); }
     if(S.lv===TENDER_LV){ addLog(T('Devlet ihaleleri açıldı! Konut dönemi bitti: yeni parsel gelmeyecek, şantiyen artık okul, köprü, baraj, havalimanı gibi kamu projelerine çalışacak.','Government tenders unlocked! Housing is over: no more plots, your site now builds public works: schools, bridges, dams, airports.'),'good'); refillTenders(); dailyRefit(); }
-    const L=S.lv, D=DISTRICTS.sub; if(!houseOn()){ addLog(T(`Firma seviyesi ${L}! İhaleler büyüyor.`,`Firm level ${L}! Tenders get bigger.`),'good'); continue; } addLog(T(`Firma seviyesi ${L}! Artık daha büyük projeler geliyor: ${D.fl[0]+lvFloors(L)}–${D.fl[1]+lvFloors(L)} kat, kat başına ${Math.min(6,D.upf[0]+lvUpf(L))}–${Math.min(6,D.upf[1]+lvUpf(L))} daire${blockCap(L)>1?`, en fazla ${blockCap(L)} blok`:''}.`,`Firm level ${L}! Bigger projects incoming: ${D.fl[0]+lvFloors(L)}–${D.fl[1]+lvFloors(L)} floors, ${Math.min(6,D.upf[0]+lvUpf(L))}–${Math.min(6,D.upf[1]+lvUpf(L))} units per floor${blockCap(L)>1?`, up to ${blockCap(L)} blocks`:''}.`),'good'); }
+    const L=S.lv, D=DISTRICTS.sub; if(!houseOn()){ addLog(T(`Firma seviyesi ${L}! İhaleler büyüyor.`,`Firm level ${L}! Tenders get bigger.`),'good'); continue; } addLog(T(`Firma seviyesi ${L}! Artık daha büyük projeler geliyor: ${D.fl[0]+lvFloors(L)}–${D.fl[1]+lvFloors(L)} kat, kat başına ${Math.min(6,D.upf[0]+lvUpf(L))}–${Math.min(6,D.upf[1]+lvUpf(L))} daire. Blok sayısı kasana bağlı.`,`Firm level ${L}! Bigger projects incoming: ${D.fl[0]+lvFloors(L)}–${D.fl[1]+lvFloors(L)} floors, ${Math.min(6,D.upf[0]+lvUpf(L))}–${Math.min(6,D.upf[1]+lvUpf(L))} units per floor. Block count depends on your cash.`),'good'); }
 }
 function genListing(){
   const d=pickDistrict(),D=DISTRICTS[d],type=pick(Object.keys(TYPES)),T=TYPES[type];
-  const L=firmLv(), fl=ri(D.fl)+lvFloors(L), upf=Math.min(6,ri(D.upf)+lvUpf(L)), blocks=Math.max(1,Math.min(blockCap(L),Math.ceil(m2ps()*MIN_SECS/((fl+Math.floor(E('arch')+1e-9))*upf*100))));
+  const L=firmLv(), fl=ri(D.fl)+lvFloors(L), upf=Math.min(6,ri(D.upf)+lvUpf(L)), bU=(fl+Math.floor(E('arch')+1e-9))*upf,
+    blocks=Math.max(1,Math.min(Math.ceil(m2ps()*MIN_SECS/(bU*100)),Math.floor(S.cash*CASH_K/(bU*unitCost(d))+1e-9)));
   /* The owner's bottom line is a share, but deals are struck in whole flats (rounded up). Keep it at or below
      the last flat count that still leaves a profit of ~3 points, so no plot is a guaranteed loss. */
   const U=(fl+Math.floor(E('arch')+1e-9))*upf*blocks, Pr=estSale(d,'std');
@@ -1978,7 +1989,7 @@ function tenderName(t){
    BOT asks a small investment (YID_K of the contract, payable from cash on hand) and pays back for YID_MONTHS while
    the site is free for housing again: ~1.5–2× housing in total, but spread over ~12 minutes. */
 const TENDER_K=18, YID_K=0.07;
-const housingM2=()=>Math.max(0.002,(0.5*estSale('sub','std')-unitCost('sub'))/100);
+const housingM2=()=>Math.max(0.002,(0.5*estSale('sub','std')-unitCost('sub')/costMkt())/100);
 const tCostM2=()=>Math.max(0.02,housingM2()*TENDER_K);
 const tInv=(t,m)=>m==='yid'?(t.totY||t.total):t.total;
 /* Saved games keep names in the language they were made in. On load, swap landowner, building and tender
