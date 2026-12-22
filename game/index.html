@@ -1152,7 +1152,8 @@ const upMax=u=>upLocked(u)||(u.max!=null&&up(u.id)>=u.max);
    come back after a refound drops the firm below TENDER_LV). The letting agency stays while rent comes in. */
 /* Firm level the next level of u waits for (0 = none). */
 const upWait=u=>{ const n=u.lvReq&&!upMax(u)?u.lvReq(up(u.id)):0; return n>firmLv()?n:0; };
-const upgOn=u=>!upLocked(u)&&(!u.house||firmLv()<TENDER_LV||(u.house===2&&rentRate()>0));
+/* Housing runs all game now; only the night shift (raw crew speed) is hidden once plots build at the level rate. */
+const upgOn=u=>!upLocked(u)&&(u.id!=='crew'||firmLv()<TENDER_LV);
 const presellK=()=>Math.min(0.95,0.7+E('presale'));
 const RANKS=[[0,T('Mahalle müteahhidi','Neighbourhood developer')],[50,T('İlçe müteahhidi','District developer')],[150,T('Şehir müteahhidi','City developer')],[500,T('Silüet kralı','Skyline king')],[1500,T('Holding baronu','Holding baron')]];
 /* Endless: past the last title, every ×3 of net worth adds a new tier. */
@@ -1217,7 +1218,7 @@ const DECS={
 const DEC_ORDER=['found','frame','wall','facade','fin'];
 const Q_EXTRA=.25, SKIM_GAIN=.30, CAUGHT_LOSS=8;
 const nextDec=p=>DEC_ORDER.find(k=>!(p.dec||{})[k]);
-const priceOf=p=>saleMul()*price(p.d)*QUAL[p.q||'std'].price*(1+0.03*(p.qs||0))*(1+E('design'));
+const priceOf=p=>saleMul()*price(p.d)*QUAL[p.q||'std'].price*(1+0.03*(p.qs||0))*(1+E('design'))*(p.big?BIG_P:1);
 /* Rent: each rented flat earns a share of its sale value every month. */
 const RENT_M=0.008;
 const rentPerFlat=p=>priceOf(p)*RENT_M*(1+E('rentm'))*megaMul('rent');
@@ -1311,10 +1312,10 @@ function lvRate(){ const L=firmLv(), a=Math.floor(E('arch')+1e-9);
   return Math.max(...Object.values(DISTRICTS).map(D=>(D.fl[1]+lvFloors(L)+a)*Math.min(6,D.upf[1]+lvUpf(L))))*blockCap(L)*100/MIN_BUILD; }
 const useM2=()=>Math.min(m2ps(),lvRate());
 /* Tenders build at the level rate; a contract signed before this cap (sized from raw speed) still ends within 4 min. */
-const siteM2=p=>!p||!p.m2Tot?m2ps():Math.min(m2ps(),p.kind==='tender'?Math.max(lvRate(),p.m2Tot/240):p.m2Tot/MIN_BUILD);
+const siteM2=p=>!p||!p.m2Tot?m2ps():Math.min(m2ps(),p.kind==='tender'||p.big?Math.max(lvRate(),p.m2Tot/240):p.m2Tot/MIN_BUILD);   // big plots build like tenders
 /* The most m²/s a tender site can put to work, and whether the crews already exceed it with housing over. */
 const tenCap=()=>Math.max(1e-9,lvRate());
-const crewFull=()=>!houseOn()&&m2ps()>=tenCap();
+const crewFull=()=>bigOn()&&m2ps()>=tenCap();
 const siteCapped=p=>!!p&&p.m2Tot>0&&m2ps()>siteM2(p)+1e-9;
 const weeklyCost=p=>costPerM2(p)*siteM2(p);
 const m2Left=p=>Math.max(0,(p.m2Tot||0)-(p.m2Done||0));
@@ -1437,32 +1438,37 @@ function gainXp(n){
   S.xp=(S.xp||0)+n;
   while(S.xp>=lvlNeed(firmLv())){ S.xp-=lvlNeed(firmLv()); S.lv=firmLv()+1;
     if(S.inst){ const nx=INST.find(x=>x.lv===S.lv&&!S.inst.got.includes(x.id)); if(nx) addLog(T(`Enstitüde yeni araştırma açıldı: ${nx.name}.`,`New research at the institute: ${nx.name}.`),'good'); }
-    if(S.lv===TENDER_LV){ addLog(T('Devlet ihaleleri açıldı! Konut dönemi bitti: yeni parsel gelmeyecek, şantiyen artık okul, köprü, baraj, havalimanı gibi kamu projelerine çalışacak.','Government tenders unlocked! Housing is over: no more plots, your site now builds public works: schools, bridges, dams, airports.'),'good'); refillTenders(); dailyRefit(); }
-    const L=S.lv, D=DISTRICTS.sub; if(!houseOn()){ addLog(T(`Firma seviyesi ${L}! İhaleler büyüyor.`,`Firm level ${L}! Tenders get bigger.`),'good'); continue; } addLog(T(`Firma seviyesi ${L}! Artık daha büyük projeler geliyor: ${D.fl[0]+lvFloors(L)}–${D.fl[1]+lvFloors(L)} kat, kat başına ${Math.min(6,D.upf[0]+lvUpf(L))}–${Math.min(6,D.upf[1]+lvUpf(L))} daire. Blok sayısı kasana bağlı.`,`Firm level ${L}! Bigger projects incoming: ${D.fl[0]+lvFloors(L)}–${D.fl[1]+lvFloors(L)} floors, ${Math.min(6,D.upf[0]+lvUpf(L))}–${Math.min(6,D.upf[1]+lvUpf(L))} units per floor. Block count depends on your cash.`),'good'); }
+    if(S.lv===TENDER_LV){ addLog(T('Devlet ihaleleri açıldı! Parseller de büyüdü: artık site, rezidans ve karma projeler geliyor. Şantiye boşalınca parsel ya da ihale, hangisini imzalarsan.','Government tenders unlocked! Plots grow too: complexes, residences and mixed-use estates. When the site is free, sign a plot or a tender, your pick.'),'good'); refillTenders(); dailyRefit(); }
+    const L=S.lv, D=DISTRICTS.sub; if(bigOn()){ addLog(T(`Firma seviyesi ${L}! Parseller ve ihaleler büyüyor.`,`Firm level ${L}! Plots and tenders get bigger.`),'good'); continue; } addLog(T(`Firma seviyesi ${L}! Artık daha büyük projeler geliyor: ${D.fl[0]+lvFloors(L)}–${D.fl[1]+lvFloors(L)} kat, kat başına ${Math.min(6,D.upf[0]+lvUpf(L))}–${Math.min(6,D.upf[1]+lvUpf(L))} daire. Blok sayısı kasana bağlı.`,`Firm level ${L}! Bigger projects incoming: ${D.fl[0]+lvFloors(L)}–${D.fl[1]+lvFloors(L)} floors, ${Math.min(6,D.upf[0]+lvUpf(L))}–${Math.min(6,D.upf[1]+lvUpf(L))} units per floor. Block count depends on your cash.`),'good'); }
 }
 function genListing(){
   const d=pickDistrict(),D=DISTRICTS[d],type=pick(Object.keys(TYPES)),T=TYPES[type];
-  const L=firmLv(), fl=ri(D.fl)+lvFloors(L), upf=Math.min(6,ri(D.upf)+lvUpf(L)), bU=(fl+Math.floor(E('arch')+1e-9))*upf,
-    blocks=Math.max(1,Math.min(Math.ceil(m2ps()*MIN_SECS/(bU*100)),Math.floor(S.cash*CASH_K/(bU*unitCost(d))+1e-9)));
+  const L=firmLv(), fl=ri(D.fl)+lvFloors(L), upf=Math.min(6,ri(D.upf)+lvUpf(L)), bU=(fl+Math.floor(E('arch')+1e-9))*upf, big=bigOn(),
+    blocks=Math.max(1,Math.min(big?Math.round(lvRate()*ri(BIG_SECS)/(bU*100)):Math.ceil(m2ps()*MIN_SECS/(bU*100)),Math.floor(S.cash*CASH_K/(bU*unitCost(d))+1e-9)));
   /* The owner's bottom line is a share, but deals are struck in whole flats (rounded up). Keep it at or below
      the last flat count that still leaves a profit of ~3 points, so no plot is a guaranteed loss. */
-  const U=(fl+Math.floor(E('arch')+1e-9))*upf*blocks, Pr=estSale(d,'std');
+  const U=(fl+Math.floor(E('arch')+1e-9))*upf*blocks, Pr=estSale(d,'std',big);
   /* When your cash can't cover the build, the off-plan discount comes out of the margin too, so the cap counts it. */
   let capF=Math.floor(((1-unitCost(d)/Pr)*100-3)/100*U+1e-9);
-  { const pl={d,fl,upf,blocks}, ok=o=>dealProfit(pl,o,0,'std')>=0.03*U*Pr;
+  { const pl={d,fl,upf,blocks,big}, ok=o=>dealProfit(pl,o,0,'std')>=0.03*U*Pr;
     if(capF>1&&!ok(capF)){ let lo=1, hi=capF; while(lo<hi){ const m=Math.ceil((lo+hi)/2); if(ok(m)) lo=m; else hi=m-1; } capF=lo; } }
   const b=itiPts(), res=Math.min(Math.max(20,rf(T.res)-b),Math.max(1,capF)/U*100), ask=Math.max(res+2,Math.min(85,res+rf(T.gap))), pat=Math.max(2,T.pat+itiPat()+Math.max(0,up('scout')-2));
   const used=new Set(S.listings.map(l=>l.name));
   let name=pick(NAMES); for(let i=0;i<5&&used.has(name);i++) name=pick(NAMES);
-  return {id:S.nextId++,d,type,name,flav:fl*upf*blocks>30?pick(BIG_FLAVOR):pick(FLAVOR),fl,upf,blocks,res,ask,ask0:ask,itiB:b,pat,patMax:pat,ttl:ri([6,10]),talked:false,chat:[]};
+  return {id:S.nextId++,d,type,name,flav:fl*upf*blocks>30?pick(BIG_FLAVOR):pick(FLAVOR),fl,upf,blocks,res,ask,ask0:ask,itiB:b,pat,patMax:pat,ttl:ri([6,10]),talked:false,chat:[],...(big?{big:1}:{})};
 }
-/* Onur (2026-12): once government tenders open, housing is over. No new plots come; a site already under way is
-   finished and its flats sold or let as usual, and rented buildings keep paying. From then on the one site works for
-   the state (tenders, then mega projects). A refound drops the firm to level 1, so housing comes back with it. */
-const houseOn=()=>firmLv()<TENDER_LV;
+/* Onur (2026-12-22): housing no longer ends at TENDER_LV. From then on plots are big projects (sites, residences,
+   mixed-use estates): sized like tenders, from what the firm can build at its level (lvRate) for BIG_SECS seconds,
+   not from raw crew speed, and they build at that rate too, so crews bought past it still buy nothing. When the site
+   is free the next plot and the tender table are both open; the one site takes whichever you sign. */
+const houseOn=()=>true;
+const bigOn=()=>firmLv()>=TENDER_LV;
+const BIG_SECS=[60,120];
+/* Big projects sell at a premium (prestige sites, amenities): without it a plot made ~40 % of a tender's profit per second. */
+const BIG_P=1.6;
 /* The queue holds exactly one parcel, and it shows up only when the site is free. */
 function refill(){
-  if(!houseOn()){ if(S.listings.length&&!(N&&!SIM)) S.listings=[]; if(!busy()&&!(S.tenders||[]).length) refillTenders(); return; }
+  if(bigOn()&&!busy()&&!(S.tenders||[]).length) refillTenders();
   if(S.listings.length>1) S.listings=S.listings.slice(0,1);
   if(!S.listings.length&&!busy()) S.listings.push(genListing());
 }
@@ -1478,13 +1484,13 @@ const resF=l=>Math.ceil(effRes(l)/100*unitsOf(l)-1e-9);
 const scoutF=l=>Math.max(1,Math.min(askF(l),resF(l)+1));
 const flatsFromPts=(pts,U)=>Math.round(Math.abs(pts)/100*U);
 /* What one of your flats is expected to sell for: the same factors priceOf() books at handover. */
-const estSale=(d,q)=>saleMul()*price(d)*QUAL[q||'std'].price*(1+E('design'));
+const estSale=(d,q,big)=>saleMul()*price(d)*QUAL[q||'std'].price*(1+E('design'))*(big?BIG_P:1);
 /* Break-even: the most flats the owner can take while a standard-quality build still makes money. */
 /* Building past your cash is financed by selling flats off-plan at presellK() of the price. Returns the sales
    that discount costs on a build of `cost`, given the cash on hand and dev flats of your own (P each). */
 const preLoss=(cost,P,dev,cash)=>{ const k=presellK(); if(k>=1||P<=0) return 0; const n=Math.min(dev,Math.max(0,Math.ceil((cost-cash)/(P*k)-1e-9))); return n*P*(1-k); };
 /* Most flats the owner can get while the deal still pays at standard quality, off-plan financing included. */
-const beF=l=>{ const U=unitsOf(l); let lo=0, hi=clamp(Math.ceil(U*(1-unitCost(l.d)/estSale(l.d,'std'))-1e-9)-1,0,U);
+const beF=l=>{ const U=unitsOf(l); let lo=0, hi=clamp(Math.ceil(U*(1-unitCost(l.d)/estSale(l.d,'std',l.big))-1e-9)-1,0,U);
   if(dealProfit(l,hi,0,'std')>0) return hi;
   while(lo<hi){ const m=Math.ceil((lo+hi)/2); if(dealProfit(l,m,0,'std')>0) lo=m; else hi=m-1; }
   return lo; };
@@ -1587,13 +1593,13 @@ function bldg({fl,upf,o=null,built=fl,sold=0,d='out',scale=1,crane=false,sky=fal
 const DKEY='kk-tycoon-daily-v1';
 const BUCKETS=T(['Pazarlık','İnşaat ve satış','İşletme'],['Haggling','Build & sell','Business']);
 const CH={
-  sign:{b:0,w:1,txt:t=>T(`${t} sözleşme imzala`,`Sign ${t} ${t===1?'deal':'deals'}`),tgt:r=>[1,2,2,3,3][r],ev:'sign',inc:()=>1,avail:()=>houseOn()},
-  lowshare:{b:0,w:1.4,txt:t=>T(`Dairelerin en fazla yüzde ${t} kadarını ev sahibine vererek anlaşma imzala`,`Sign a deal giving the owner at most ${t}% of the units`),tgt:r=>[46,44,42,40,38][r],goal:1,ev:'sign',inc:(d,t)=>d.share<=t+1e-9?1:0,avail:()=>houseOn()},
-  haggle:{b:0,w:1.2,txt:t=>T(`Bir ev sahibini ilk talebinden ${t} puan aşağı çekip imzala`,`Talk an owner down ${t} points from their first ask and sign`),tgt:r=>[4,5,6,7,8][r],goal:1,ev:'sign',inc:(d,t)=>d.drop>=t?1:0,avail:()=>houseOn()},
-  nocash:{b:0,w:1,txt:()=>T('Nakit ek ödeme vermeden anlaşma imzala','Sign a deal with no cash sweetener'),tgt:()=>1,ev:'sign',inc:d=>d.cash===0?1:0,avail:()=>houseOn()},
-  district:{b:0,w:1.2,txt:t=>T(`${DISTRICTS[t].loc} anlaşma imzala`,`Sign a deal ${({out:'in the outskirts',sub:'in the suburbs',cen:'in the city centre',sea:'on the seafront'})[t]}`),tgt:(r,rng)=>{const ok=['out','sub'];if(S.rep>=1)ok.push('cen');if(S.rep>=3)ok.push('sea');return ok[Math.floor(rng()*ok.length)]},goal:1,ev:'sign',inc:(d,t)=>d.d===t?1:0,avail:()=>houseOn()},
-  sell:{b:1,w:1,txt:t=>T(`${t} daire sat`,`Sell ${t} ${t===1?'unit':'units'}`),tgt:r=>[6,10,15,22,30][r],ev:'sale',inc:d=>d.n,avail:()=>houseOn()},
-  revenue:{b:1,w:1.2,txt:t=>T(`Daire satışlarından ${fmt(t)} kazan`,`Earn ${fmt(t)} from unit sales`),tgt:r=>[20,50,120,350,1000][r],ev:'sale',inc:d=>d.amt,money:1,avail:()=>houseOn()},
+  sign:{b:0,w:1,txt:t=>T(`${t} sözleşme imzala`,`Sign ${t} ${t===1?'deal':'deals'}`),tgt:r=>[1,2,2,3,3][r],ev:'sign',inc:()=>1},
+  lowshare:{b:0,w:1.4,txt:t=>T(`Dairelerin en fazla yüzde ${t} kadarını ev sahibine vererek anlaşma imzala`,`Sign a deal giving the owner at most ${t}% of the units`),tgt:r=>[46,44,42,40,38][r],goal:1,ev:'sign',inc:(d,t)=>d.share<=t+1e-9?1:0},
+  haggle:{b:0,w:1.2,txt:t=>T(`Bir ev sahibini ilk talebinden ${t} puan aşağı çekip imzala`,`Talk an owner down ${t} points from their first ask and sign`),tgt:r=>[4,5,6,7,8][r],goal:1,ev:'sign',inc:(d,t)=>d.drop>=t?1:0},
+  nocash:{b:0,w:1,txt:()=>T('Nakit ek ödeme vermeden anlaşma imzala','Sign a deal with no cash sweetener'),tgt:()=>1,ev:'sign',inc:d=>d.cash===0?1:0},
+  district:{b:0,w:1.2,txt:t=>T(`${DISTRICTS[t].loc} anlaşma imzala`,`Sign a deal ${({out:'in the outskirts',sub:'in the suburbs',cen:'in the city centre',sea:'on the seafront'})[t]}`),tgt:(r,rng)=>{const ok=['out','sub'];if(S.rep>=1)ok.push('cen');if(S.rep>=3)ok.push('sea');return ok[Math.floor(rng()*ok.length)]},goal:1,ev:'sign',inc:(d,t)=>d.d===t?1:0},
+  sell:{b:1,w:1,txt:t=>T(`${t} daire sat`,`Sell ${t} ${t===1?'unit':'units'}`),tgt:r=>[6,10,15,22,30][r],ev:'sale',inc:d=>d.n},
+  revenue:{b:1,w:1.2,txt:t=>T(`Daire satışlarından ${fmt(t)} kazan`,`Earn ${fmt(t)} from unit sales`),tgt:r=>[20,50,120,350,1000][r],ev:'sale',inc:d=>d.amt,money:1},
   complete:{b:1,w:1.3,txt:t=>T(`${t} binada anahtar teslimi yap`,`Hand over ${t} ${t===1?'building':'buildings'}`),tgt:r=>[1,1,2,2,3][r],ev:'complete',inc:()=>1},
   profit:{b:1,w:1.5,txt:t=>T(`Tek bir binada ${fmt(t)} kâr et`,`Make ${fmt(t)} profit on one building`),tgt:r=>[4,10,25,70,200][r],goal:1,ev:'finalize',inc:(d,t)=>d.prof>=t?1:0},
   nostall:{b:1,w:1.1,txt:t=>T(`Hiçbir şantiye durmadan art arda ${t} ay geçir`,`Go ${t} months in a row with no site stalling`),tgt:r=>[12,12,18,18,24][r],ev:'month',inc:()=>1,reset:'stall'},
@@ -1601,9 +1607,9 @@ const CH={
   cash:{b:2,w:1.2,txt:t=>T(`Aynı anda ${fmt(t)} nakit tut`,`Hold ${fmt(t)} cash at once`),tgt:r=>[30,90,280,850,2600][r],ev:'state',peak:()=>S.cash,money:1},
   worth:{b:2,w:1.3,txt:t=>T(`Bugün net değerini ${fmt(t)} artır`,`Grow your net worth by ${fmt(t)} today`),tgt:r=>[10,30,90,300,900][r],ev:'state',peak:(c)=>netWorth()-c.base,money:1},
   /* After tenders open there is no housing: the haggling and selling tasks give way to tender ones. */
-  tsign:{b:0,w:1,txt:t=>T(`${t} devlet ihalesi imzala`,`Sign ${t} government ${t===1?'tender':'tenders'}`),tgt:r=>[1,1,2,2,3][r],ev:'tsign',inc:()=>1,avail:()=>!houseOn()},
-  trate:{b:0,w:1.3,txt:t=>T(`Bir ihaleyi en az %${t} kârla (hakediş) imzala`,`Sign a tender at ${t}%+ profit (progress pay)`),tgt:r=>[12,13,14,15,16][r],goal:1,ev:'tsign',inc:(d,t)=>d.m==='hak'&&d.r*100>=t-1e-9?1:0,avail:()=>!houseOn()},
-  presell:{b:2,w:.9,txt:t=>T(`Maketten ${t} daire sat`,`Sell ${t} ${t===1?'unit':'units'} off-plan`),tgt:r=>[2,3,4,5,6][r],ev:'presell',inc:d=>d.n,avail:()=>houseOn()}
+  tsign:{b:0,w:1,txt:t=>T(`${t} devlet ihalesi imzala`,`Sign ${t} government ${t===1?'tender':'tenders'}`),tgt:r=>[1,1,2,2,3][r],ev:'tsign',inc:()=>1,avail:()=>bigOn()},
+  trate:{b:0,w:1.3,txt:t=>T(`Bir ihaleyi en az %${t} kârla (hakediş) imzala`,`Sign a tender at ${t}%+ profit (progress pay)`),tgt:r=>[12,13,14,15,16][r],goal:1,ev:'tsign',inc:(d,t)=>d.m==='hak'&&d.r*100>=t-1e-9?1:0,avail:()=>bigOn()},
+  presell:{b:2,w:.9,txt:t=>T(`Maketten ${t} daire sat`,`Sell ${t} ${t===1?'unit':'units'} off-plan`),tgt:r=>[2,3,4,5,6][r],ev:'presell',inc:d=>d.n}
 };
 let D=null;
 function dayKey(t=new Date()){return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
@@ -2277,7 +2283,7 @@ function autoTender(){
   /* One clock for the desk, not per tender: an old tender may go to another firm meanwhile, the next one is signed on time. */
   S.autoT=(S.autoT||0)+1; if(S.autoT<AUTO_SECS) return; S.autoT=0;
   if(!(t.deal&&t.model)){ t.model='hak'; t.deal={rate:t.offHak}; }
-  signTender(t);
+  signTender(t); S.autoNext='h';
   addLog(T(`Emlak müdürü ${t.name} ihalesini imzaladı: ${tRateTxt(t.model,t.deal.rate)}.`,`Your estate manager signed the ${t.name} tender: ${tRateTxt(t.model,t.deal.rate)}.`),'good');
 }
 /* completion, monthly payments and operation */
@@ -2920,8 +2926,8 @@ function render(){
   $('#mWrap').hidden=firmLv()<TENDER_LV; out['#mega']=megaHTML()+(resOpen()?`<p class="note">${T('Araştırma merkezi Geliştirmeler sekmesinde.','The research centre is in the Upgrades tab.')} <button class="link" data-a="tab" data-c="up">${T('Ar-Ge\'ye git','Go to R&D')}</button></p>`:''); $('#resWrap').hidden=!megaOpen(); out['#research']=resHTML(); $('#mCount').textContent=(S.mega&&S.mega.n?T(`${S.mega.n} tamamlandı`,`${S.mega.n} complete`):'')+(spaceDone()?T(` · ${spaceDone()} gezegen`,` · ${spaceDone()} ${spaceDone()===1?'planet':'planets'}`):'');
 
   /* listings */
-  $('#lCount').textContent=''; $('#lWrap').hidden=busy(); $('#lTitle').textContent=houseOn()?T('Sıradaki parsel','Next plot'):T('Sıradaki ihale','Next tender'); $('#lWrap').classList.toggle('noh',!houseOn());
-  out['#listings']=!houseOn()?`<p class="note">${T('Konut dönemi bitti: şantiyen artık devlete çalışıyor.','Housing is over: your site now works for the state.')}</p>${tendersHTML()}${autoTenderHTML()}`:busy()?`<div class="locked"><b>${T('Şantiye dolu','Site busy')}</b><span>${T('Sıradaki parsel, inşaat bitince gelecek.','The next plot shows up once the build is done.')}</span></div>${autoHTML(null)}`
+  $('#lCount').textContent=''; $('#lWrap').hidden=busy(); $('#lTitle').textContent=T('Sıradaki parsel','Next plot'); $('#lWrap').classList.remove('noh');
+  out['#listings']=busy()?`<div class="locked"><b>${T('Şantiye dolu','Site busy')}</b><span>${T('Sıradaki parsel, inşaat bitince gelecek.','The next plot shows up once the build is done.')}</span></div>${autoHTML(null)}`
     :S.listings.length?S.listings.map(l=>{
     const D=DISTRICTS[l.d],U=unitsOf(l),fl=floorsOf(l);
     const temper=up('scout')>=1?TYPES[l.type].label:T('Mizacı bilinmiyor','Temper unknown');
@@ -2946,7 +2952,9 @@ function render(){
   $('#projWrap').hidden=false;
   $('#pCount').textContent=others.length?others.length+T(' BİNA',others.length===1?' BUILDING':' BUILDINGS')+(others.some(x=>x.rentN)?T(` · AYDA ${UP(fmt(others.reduce((a,x)=>a+rentOf(x),0)))} KİRA`,` · ${UP(fmt(others.reduce((a,x)=>a+rentOf(x),0)))}/MO RENT`):''):'';
   // one place for the handover rule: the housing site card while building, else here; gone once housing is over
-  out['#policyBar']=!houseOn()||(sp&&sp.status==='build'&&sp.kind!=='tender')?'':policyHTML();
+  /* big-project era: the tender table is the other choice for a free site */
+  if(bigOn()&&!busy()){ const nT=(S.tenders||[]).length; out['#listings']+=`<button class="btn ghost wide tlink" data-a="tab" data-c="ten">🏛 ${T('Ya da devlet ihalesi','Or a government tender')}${nT?` · ${nT}`:''}</button>`; }
+  out['#policyBar']=sp&&sp.status==='build'&&sp.kind!=='tender'?'':policyHTML();
   if(TAB==='set'){ out['#setLang']=segHTML('Dil · Language','lang',[['tr','Türkçe'],['en','English']],LANG,'lang');
     out['#setTheme']=segHTML(T('Tema','Theme'),'theme',[['auto',T('Otomatik','Auto')],['light',T('Gündüz','Day')],['dark',T('Gece','Night')]],SET.theme);
     out['#setAnim']=segHTML(T('Animasyonlar','Animations'),'anim',[['on',T('Açık','On')],['off',T('Kapalı','Off')]],SET.anim?'on':'off');
@@ -2961,7 +2969,7 @@ function render(){
     if(!groups.some(([c])=>c===UPCAT)) UPCAT=groups.length?groups[0][0]:null;
     const ready=l=>l.filter(u=>!upMax(u)&&!upWait(u)&&S.cash>=upCost(u,up(u.id))).length;
     // one category at a time (chips on top); the other groups stay in the page, hidden, so counts and badges keep working
-    out['#upgrades']=(firmLv()>=TENDER_LV?`<p class="note upnote">${T('İhaleler açıldı: yalnızca konuta yarayanlar gizlendi.','Tenders are open: housing-only upgrades are hidden.')}</p>`:'')+`<div class="upchips" role="tablist">${groups.map(([cat,l])=>{ const r=ready(l);
+    out['#upgrades']=`<div class="upchips" role="tablist">${groups.map(([cat,l])=>{ const r=ready(l);
       return `<button class="upchip" role="tab" aria-selected="${cat===UPCAT}" data-a="upcat" data-c="${cat}">${UPG_SHORT[cat]}${r&&cat!==UPCAT?`<i>${r}</i>`:''}</button>`; }).join('')}</div>`
       +groups.map(([cat,list])=>`<div class="upgrp" data-c="${cat}"${cat===UPCAT?'':' hidden'}>`+list.map(u=>{
       const lvl=up(u.id), c=upCost(u,lvl), mx=upMax(u), wt=upWait(u);
@@ -3022,7 +3030,7 @@ function maxCash(l){return Math.max(0,Math.floor(Math.min(S.cash,unitsOf(l)*pric
 /* What a cash sweetener is worth to this owner, in share points (and so in flats). */
 const cashPts=(l,c)=>c/(unitsOf(l)*price(l.d))*100*TYPES[l.type].cash*(1+E('lawyer'));
 /* Expected profit of a deal: o flats to the owner, c cash, build quality q. */
-function dealProfit(l,o,c,q){ const U=unitsOf(l), P=estSale(l.d,q), cost=U*unitCost(l.d)*QUAL[q||'std'].cost; return (U-o)*P-cost-(c||0)-preLoss(cost,P,U-o,S.cash-(c||0)); }
+function dealProfit(l,o,c,q){ const U=unitsOf(l), P=estSale(l.d,q,l.big), cost=U*unitCost(l.d)*QUAL[q||'std'].cost; return (U-o)*P-cost-(c||0)-preLoss(cost,P,U-o,S.cash-(c||0)); }
 function renderNeg(){
   const l=negListing(), el=$('#neg');
   if(!l){ if(N&&N.gone){/* already rendered */} else closeNeg(); return; }
@@ -3032,8 +3040,8 @@ function renderNeg(){
   const mc=maxCash(l); N.c=Math.min(N.c,mc);
   let body;
   if(N.deal){
-    const Q=QUAL[N.q], dev=U-N.deal.o, total=U*unitCost(l.d)*Q.cost, rev=dev*estSale(l.d,N.q), prof=dealProfit(l,N.deal.o,N.deal.c,N.q);
-    const short=total+N.deal.c-S.cash, pl=preLoss(total,estSale(l.d,N.q),dev,S.cash-N.deal.c);
+    const Q=QUAL[N.q], dev=U-N.deal.o, total=U*unitCost(l.d)*Q.cost, rev=dev*estSale(l.d,N.q,l.big), prof=dealProfit(l,N.deal.o,N.deal.c,N.q);
+    const short=total+N.deal.c-S.cash, pl=preLoss(total,estSale(l.d,N.q,l.big),dev,S.cash-N.deal.c);
     body=`<div class="note">${LANG==='en'?`Deal shaken on. ${esc(l.name)} gets <b>${N.deal.o}</b> ${N.deal.o===1?'unit':'units'}, you get <b>${dev}</b>${N.deal.c?`, plus ${fmt(N.deal.c)} cash today`:''}. The build takes ${buildMonths(fl)} mo at ${fmt(total/buildMonths(fl))} a month.`:`El sıkışıldı. ${esc(l.name)} <b>${N.deal.o}</b> daire alıyor, sen <b>${dev}</b> daire${N.deal.c?`, artı bugün ${fmt(N.deal.c)} nakit`:''}. İnşaat ${buildMonths(fl)} ay sürer, ayda ${fmt(total/buildMonths(fl))}.`}</div>
       <div class="qsel" role="radiogroup" aria-label="${T('İnşaat kalitesi','Build quality')}"><span class="qsel-l">${T('İnşaat kalitesi','Build quality')}</span>
         ${Object.entries(QUAL).map(([k,x])=>{ const pk=dealProfit(l,N.deal.o,N.deal.c,k); return `<button class="qopt${N.q===k?' on':''}" role="radio" aria-checked="${N.q===k}" data-a="qual" data-c="${k}"><b>${x.name}</b><span>${x.fx}</span><em class="${pk>=0?'pos':'neg'}">${T('Beklenen kâr','Expected profit')} ${fmt(pk)}</em></button>`; }).join('')}</div>
@@ -3079,7 +3087,7 @@ function renderNeg(){
         <div class="askbox${N.deal?' agreed':''}">
           <div><span>${N.deal?T('Anlaşılan','Agreed'):T('Ev sahibinin talebi',"Owner's ask")}</span><b class="num">${N.deal?N.deal.o:askF(l)} <small>${T('daire','units')}</small></b><em>${N.deal?T(`firmaya ${U-N.deal.o} daire kalıyor`,`${U-N.deal.o} left for the firm`):T(`${U} dairenin ${askF(l)} tanesi · firmaya ${U-askF(l)} kalır${dropF>0?` · ${dropF} daire indi`:''}`,`${askF(l)} of ${U} units · ${U-askF(l)} left for you${dropF>0?` · down ${dropF}`:''}`)}</em></div>
           ${!N.deal&&l.itiB?`<p class="itib ${l.itiB>0?'up':'down'}">${l.itiB>0?T(`İtibarın sayesinde yaklaşık ${Math.max(1,flatsFromPts(l.itiB,U))} daire daha az istiyor`,`Your reputation knocks ~${Math.max(1,flatsFromPts(l.itiB,U))} ${Math.max(1,flatsFromPts(l.itiB,U))===1?'unit':'units'} off the ask`):T(`Düşük itibarın yüzünden yaklaşık ${Math.max(1,flatsFromPts(l.itiB,U))} daire fazla istiyor`,`Low reputation adds ~${Math.max(1,flatsFromPts(l.itiB,U))} ${Math.max(1,flatsFromPts(l.itiB,U))===1?'unit':'units'} to the ask`)}</p>`:''}
-          ${N.deal?'':`<div class="mood${l.pat<=1?' last':''}" title="${T('Sabrı biterse masadan kalkar. Çok düşük teklif 2 sabır götürür.','Runs out of patience and walks away. A lowball offer costs 2 patience.')}"><span>${l.pat<=1?T('Son sabır','Last patience'):T('Sabır','Patience')}</span>${Array.from({length:l.patMax||TY.pat},(_,i)=>`<i class="${i<l.pat?'on':''}"></i>`).join('')}</div>`}
+          ${N.deal?'':`<div class="mood${l.pat<=1?' last':''}" title="${T('Sabrı biterse masadan kalkar. Çok düşük teklif 2 sabır götürür.','Runs out of patience and walks away. A lowball offer costs 2 patience.')}"><span>${l.pat<=1?T('Son sabır','Last patience'):T('Sabır','Patience')}</span>${(l.patMax||TY.pat)>8?`<b class="num">${l.pat}/${l.patMax||TY.pat}</b>`:Array.from({length:l.patMax||TY.pat},(_,i)=>`<i class="${i<l.pat?'on':''}"></i>`).join('')}</div>`}
           ${!N.deal&&N.fb?`<p class="fb ${N.fb.c}" aria-live="polite">${N.fb.t}</p>`:''}
           ${!N.deal&&up('scout')>=2?`<p class="scout">${T(`Gözcü: en az ${Math.max(1,resF(l)-1)}–${resF(l)+1} daireye razı olur`,`Scout: will settle for ${Math.max(1,resF(l)-1)}–${resF(l)+1} units at least`)}</p>`:''}
         </div>
@@ -3114,7 +3122,7 @@ function updatePreview(){
   if($('#cLbl')) $('#cLbl').textContent=N.c?fmt(N.c):T('yok','none');
   const cv=$('#cVal'); if(cv){ const cp=$('#sC').dataset.cp, f=cp===''?null:Math.round(N.c*+cp*10)/10;
     cv.textContent=f==null?T('Nakdin kaç daire ettiği ev sahibinin mizacına bağlı (mahalle gözcüsü gösterir).','How many units cash is worth depends on the owner\'s temper (a scout reveals it).')
-      :N.c?T(`Bu nakit ev sahibi için yaklaşık ${nr(f)} daire eder; sana maliyeti ${nr(N.c/estSale(l.d,'std'))} daire.`,`To this owner the cash is worth about ${nr(f)} units; it costs you ${nr(N.c/estSale(l.d,'std'))}.`)
+      :N.c?T(`Bu nakit ev sahibi için yaklaşık ${nr(f)} daire eder; sana maliyeti ${nr(N.c/estSale(l.d,'std',l.big))} daire.`,`To this owner the cash is worth about ${nr(f)} units; it costs you ${nr(N.c/estSale(l.d,'std',l.big))}.`)
       :T('Nakit eklersen ev sahibi daha az daireye razı olur.','Add cash and the owner settles for fewer units.'); }
   $('#projBox').innerHTML=`<div><span>${T('Senin satışın','Your sales')}</span><b class="num">${fmt(rev)}</b></div><div><span>${T('İnşaat maliyeti','Build cost')}${rentCostTag()}</span><b class="num">${fmt(total)}</b></div>
     <div><span>${T('Ek ödeme','Sweetener')}</span><b class="num">${N.c?fmt(N.c):'—'}</b></div><div><span>${T('Süre','Duration')}</span><b class="num">${buildMonths(fl)} ${T('ay','mo')}</b></div>`;
@@ -3207,7 +3215,7 @@ function sign(){
 function signDeal(l,o,c,q){
   const fl=floorsOf(l),U=unitsOf(l),total=U*unitCost(l.d)*QUAL[q].cost,months=buildMonths(fl);
   S.cash-=c;
-  const p={blocks:l.blocks||1,m2Tot:U*100,m2Done:0,apt:aptName(l.name,l.d,q,U),mf0:matF(),id:S.nextId++,d:l.d,owner:l.name,fl,upf:l.upf,U,o,dev:U-o,months,prog:0,monthly:total/months,total,q,plan:{},dec:{},qs:0,skims:[],caught:[],pend:null,status:'build',sold:0,spent:c,income:0,delay:0,stalled:false};
+  const p={...(l.big?{big:1}:{}),blocks:l.blocks||1,m2Tot:U*100,m2Done:0,apt:aptName(l.name,l.d,q,U),mf0:matF(),id:S.nextId++,d:l.d,owner:l.name,fl,upf:l.upf,U,o,dev:U-o,months,prog:0,monthly:total/months,total,q,plan:{},dec:{},qs:0,skims:[],caught:[],pend:null,status:'build',sold:0,spent:c,income:0,delay:0,stalled:false};
   S.projects.push(p);
   S.listings=S.listings.filter(x=>x.id!==l.id);
   { const sh=o/U*100; emit('sign',{share:sh,drop:(l.ask0??l.ask)-sh,cash:c,d:l.d}); }
@@ -3234,14 +3242,15 @@ const autoLeft=l=>Math.max(0,AUTO_SECS-(l.auto||0));
    for your signature, the manager doesn't sign housing over it. */
 const tenderHold=()=>!!TN||(S.tenders||[]).some(t=>t.deal);
 function autoDeal(){
-  if(!houseOn()) return autoTender();
+  /* Both open (big-project era): the manager takes turns, a plot then a tender (S.autoNext). */
+  if(bigOn()&&S.autoNext==='t'&&(S.tenders||[]).length) return autoTender();
   const l=S.listings[0]; if(!l||busy()||!autoOn()) return;
   if(N&&N.lid===l.id) return;   /* you're at the table: the manager waits */
   if(tenderHold()) return;
   l.auto=(l.auto||0)+1; if(l.auto<AUTO_SECS) return;
   const o=l.deal&&S.cash>=l.deal.c?l.deal.o:autoPlan(l);
   if(o==null){ S.listings=S.listings.filter(x=>x.id!==l.id); return; }
-  const p=signDeal(l,o,l.deal&&o===l.deal.o&&S.cash>=l.deal.c?l.deal.c:0,'std');
+  const p=signDeal(l,o,l.deal&&o===l.deal.o&&S.cash>=l.deal.c?l.deal.c:0,'std'); if(bigOn()) S.autoNext='t';
   addLog(T(`Emlak müdürü ${l.name} ile imzaladı: ${o} daire ev sahibine, ${p.dev} daire sana. Yeni bina: ${p.apt}.`,`Your estate manager signed with ${l.name}: ${o} to the owner, ${p.dev} to you. New building: ${p.apt}.`),'good');
 }
 function presellN(p,n){
@@ -3263,7 +3272,7 @@ function autoTenderHTML(){
   return `<div class="auto"><span>${x}</span><button class="sw on" role="switch" aria-checked="true" data-a="auto" data-c="off" aria-label="${T('Emlak müdürü','Estate manager')}"><i></i></button></div>`;
 }
 function autoHTML(l){
-  if(!houseOn()) return autoTenderHTML();
+  if(autoOn()&&bigOn()&&S.autoNext==='t'&&(S.tenders||[]).length&&!busy()) return autoTenderHTML();
   if(!autoOn()) return `<div class="auto off"><span>${T('Emlak müdürü kapalı: anlaşmaları yalnızca sen imzalarsın.','Estate manager is off: only you sign deals.')}</span><button class="sw" role="switch" aria-checked="false" data-a="auto" data-c="on" aria-label="${T('Emlak müdürü','Estate manager')}"><i></i></button></div>`;
   let t;
   if(!l) t=T('Emlak müdürü açık: sen pazarlık etmezsen sıradaki parseli o imzalar.','Estate manager is on: plots you don\'t haggle over get signed for you.');
@@ -3463,7 +3472,7 @@ function monthly(){
   tendersMonthly();
   const nw=netWorth(), r=rankOf(nw);
   if(r>S.rank) S.rank=r;
-  const broke=!S.projects.length&&S.cash<1&&(houseOn()?!S.listings.length:!(S.tenders||[]).length);
+  const broke=!S.projects.length&&S.cash<1&&!S.listings.length&&!(S.tenders||[]).length;
   if(broke&&!S.brokeNoted) addLog(T('Paran bitti, elinde iş yok. Menü sekmesinden yeni şirket kurabilirsin.','You\'re broke with no work. Start a new company from the Menu tab.'),'badt');
   S.brokeNoted=broke;
 }
