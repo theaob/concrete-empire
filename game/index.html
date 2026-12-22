@@ -315,8 +315,6 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 @keyframes dust{0%{opacity:0;transform:translate(0,0) scale(.6)}20%{opacity:.55}100%{opacity:0;transform:translate(6px,-14px) scale(1.8)}}
 @keyframes drum{to{stroke-dashoffset:-18}}
 @keyframes wheel{to{stroke-dashoffset:-7.2}}
-@keyframes winIn{from{transform:scaleY(0);opacity:0}to{transform:none;opacity:1}}
-@keyframes bunt{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
 @keyframes flag{0%,100%{transform:skewY(-6deg) scaleX(.92)}50%{transform:skewY(5deg) scaleX(1)}}
 @media all{
   .live .trol{animation:trol 6s ease-in-out infinite}
@@ -326,8 +324,7 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
   .live .bob{animation:bobw .45s ease-in-out infinite}
   .live .dust{animation:dust 2.7s ease-out infinite}
   .live .whl{animation:none}
-  .stage .bsvg .w{animation:winIn .5s cubic-bezier(.3,1.5,.5,1) backwards}
-  .bsvg .bt1,.bsvg .bt2{animation:bunt 1.6s ease-in-out 3}
+  /* no per-window or per-pennant entrance at handover: hundreds of them at once lag phones */
   .bsvg .flag{animation:flag 1.1s ease-in-out 4}
 }
 .stage.idle .bsvg *{animation-play-state:paused!important}
@@ -1584,7 +1581,7 @@ function bldg({fl,upf,o=null,built=fl,sold=0,d='out',scale=1,crane=false,sky=fal
     if(st==='b'&&o!==null){
       for(let c=0;c<upf;c++){
         const i=f*upf+c, own=devIdx[i]<0, wx=x0+pad+c*UW+3, wy2=y+3;
-        p.push(`<rect class="w ${own?'o':'m'}" data-i="${i}" style="animation-delay:${c*70}ms" x="${wx}" y="${wy2}" width="${UW-6}" height="${FH-6}" rx="1"/>`);
+        p.push(`<rect class="w ${own?'o':'m'}" data-i="${i}" x="${wx}" y="${wy2}" width="${UW-6}" height="${FH-6}" rx="1"/>`);
         if(!own&&devIdx[i]<sold) p.push(`<rect class="cur" x="${wx}" y="${wy2+(FH-6)/2}" width="${UW-6}" height="${(FH-6)/2}"/>`);
       }
     }
@@ -1908,7 +1905,7 @@ function siteSvg(p,f,B={}){
       for(let c=0;c<upf;c++){
         const u=i*upf+c, own=devIdx[u]<0, wx=winX(c), wy=fy(i)+4;
         if(done){
-          s.push(`<rect class="w ${own?'o':'m'}" data-i="${u}" style="animation-delay:${c*70}ms" x="${wx}" y="${wy}" width="${UW-6}" height="${FH-8}" rx="1"/>`);
+          s.push(`<rect class="w ${own?'o':'m'}" data-i="${u}" x="${wx}" y="${wy}" width="${UW-6}" height="${FH-8}" rx="1"/>`);
         } else s.push(`<rect class="glass" style="animation-delay:${c*70}ms" x="${wx}" y="${wy}" width="${UW-6}" height="${FH-8}" rx="1"/><line class="mull" x1="${wx+(UW-6)/2}" y1="${wy}" x2="${wx+(UW-6)/2}" y2="${wy+FH-8}"/>`);
         s.push(`<rect class="sill" x="${wx-1}" y="${wy+FH-8}" width="${UW-4}" height="1.5"/>`);
       }
@@ -1973,7 +1970,7 @@ function siteSvg(p,f,B={}){
     let tri=''; const n=Math.max(5,Math.floor((bw+10)/7));
     for(let k=0;k<n;k++){ const tx=x0-4+k*((bw+8)/n); tri+=`<path class="${k%2?'bt2':'bt1'}" style="animation-delay:${k*90}ms" d="M${tx.toFixed(1)} ${ry+1}l3.2 6l3.2 -6z"/>`; }
     s.push(`<line class="hook" x1="${x0-5}" y1="${ry+1}" x2="${x1+5}" y2="${ry+1}"/><g class="bunt">${tri}</g>`);
-    for(let k=0;k<14;k++){ const a=(k*137.5)%360*Math.PI/180, r=26+(k*29)%30;   /* confetti, plays once as the keys are handed over */
+    if(last) for(let k=0;k<14;k++){ const a=(k*137.5)%360*Math.PI/180, r=26+(k*29)%30;   /* confetti, plays once as the keys are handed over, one burst per site */
       s.push(`<rect class="conf c${k%3}" style="--cx:${(Math.cos(a)*r).toFixed(1)}px;--cy:${(Math.abs(Math.sin(a))*r*.6+20).toFixed(1)}px;--cr:${(k*97)%540-270}deg;animation-delay:${(k%5)*80}ms" x="${(x0+bw/2-1.5).toFixed(1)}" y="${ry-roofH-6}" width="3" height="2"/>`); }
     const fx=x0+bw/2; s.push(`<line class="hook" x1="${fx}" y1="${ry-roofH}" x2="${fx}" y2="${ry-roofH-12}"/><path class="flag" d="M${fx} ${ry-roofH-12}h9l-2.5 2.6l2.5 2.6h-9z"/>`);
   }

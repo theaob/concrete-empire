@@ -280,7 +280,7 @@ for (const lang of ['tr', 'en']) {
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(url);
   await page.waitForTimeout(300);
-  const r = await page.evaluate(() => {
+  const r = await page.evaluate(async () => {
     clearInterval(window.__kkTimer); S.cash = 1e12; S.auto = true;
     for (let i = 0; i < 3000 && !S.projects.length; i++) step();
     S.auto = false; const p = S.projects[0]; if (!p) return null;
@@ -296,10 +296,12 @@ for (const lang of ['tr', 'en']) {
     p.prog = p.months * .71; render(); const leaving = !!pic.querySelector('.crane.leave');
     Object.assign(p, { status: 'sell', prog: p.months }); render();
     const conf = pic.querySelectorAll('.conf').length, sameSvg = pic.firstElementChild === svg;
-    return { kept, grew, glide, pump, leaving, conf0, conf, sameSvg };
+    await new Promise(r => requestAnimationFrame(r));
+    const busy = pic.getAnimations({ subtree: true }).filter(a => a.playState === 'running' && /winIn|bunt/.test(a.animationName || '')).length;
+    return { kept, grew, glide, pump, leaving, conf0, conf, sameSvg, busy };
   });
-  const ok = r && r.kept && r.grew && r.glide && r.pump && r.leaving && r.conf0 === 0 && r.conf > 0 && r.sameSvg && !errors.length;
-  console.log(`[anim] nodes kept=${r && r.kept}, new floors added=${r && r.grew}, walls glide=${r && r.glide}, pump on pour=${r && r.pump}, crane lowered=${r && r.leaving}, confetti at handover=${r && r.conf}`);
+  const ok = r && r.kept && r.grew && r.glide && r.pump && r.leaving && r.conf0 === 0 && r.conf > 0 && r.sameSvg && r.busy === 0 && !errors.length;
+  console.log(`[anim] nodes kept=${r && r.kept}, new floors added=${r && r.grew}, walls glide=${r && r.glide}, pump on pour=${r && r.pump}, crane lowered=${r && r.leaving}, confetti at handover=${r && r.conf}, window/pennant entrances=${r && r.busy}`);
   if (!ok) { console.error('[anim] site animation check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
