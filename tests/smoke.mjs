@@ -508,6 +508,8 @@ for (const lang of ['tr', 'en']) {
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => {
     clearInterval(window.__kkTimer); S.cash = 1e9; S.auto = true; S.crew = { kalfa: 6, usta: 4, robot: 50 };
+    // a small plot that stays on the table: plot size follows cash, so one drawn now would be too big to hit the floor
+    S.cash = 0.01; S.listings = [genListing()]; S.listings[0].ttl = 1e6; S.cash = 1e9;
     let p = null;
     for (let i = 0; i < 200 && !p; i++) { step(); p = S.projects.find(x => x.status === 'build'); }
     const id = p.id; let secs = 0; render();
