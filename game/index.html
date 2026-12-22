@@ -763,7 +763,7 @@ body *{text-transform:none!important}
 #inst .card,#research .card{border:0;border-radius:18px;box-shadow:0 3px 0 var(--card-sh);display:flex;flex-direction:column;gap:10px}
 .techs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .techs li{flex-direction:column;align-items:stretch;justify-content:space-between;gap:8px;border:0;border-radius:14px;padding:10px;background:var(--bg);min-height:96px}
-.techs li>div{font-size:14px}
+.techs li>div{font-size:14px} .techs .itag{font-size:12px;font-weight:600;color:var(--muted)} .techs li.own .itag{color:inherit;opacity:.8}
 .techs li b{line-height:1.2}
 .techs li.own{background:var(--ok-soft)} .techs li.own b{color:var(--ok)}
 .techs li.on{box-shadow:inset 0 0 0 2px var(--hiviz)}
@@ -793,6 +793,18 @@ body *{text-transform:none!important}
 .brandc .brand-top>div{background:var(--chip);border-radius:14px;padding:8px 10px}
 .brandc .brand-top span{font-family:var(--f-body);letter-spacing:0;text-transform:none;font-weight:700}
 .brandc .brand-top b{font-family:var(--f-body);font-weight:800}
+.crewfull{grid-column:1/-1;display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:14px;padding:12px 14px;box-shadow:0 3px 0 var(--card-sh)}
+.crewfull span{flex:1;color:var(--muted);font-size:13px}
+.auto button.sw{flex:none;width:52px;min-width:52px;height:32px;min-height:32px;padding:0;border:0;border-radius:999px;background:var(--line);position:relative;cursor:pointer}
+.auto button.sw i{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.auto button.sw.on{background:var(--hiviz)} .auto button.sw.on i{left:23px}
+/* slim ad-boost pills */
+.boosts{display:flex!important;gap:8px;flex-wrap:wrap}
+.bpill{flex:1 1 0;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:999px;padding:6px 12px;background:var(--panel);color:var(--ink);font:inherit;font-size:14px;box-shadow:0 3px 0 var(--card-sh);cursor:pointer;white-space:nowrap}
+.bpill b{font-weight:800}.bpill em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--muted)}
+.bpill .adtag{margin:0;vertical-align:0}
+.bpill.on{box-shadow:0 3px 0 var(--card-sh),inset 0 0 0 2px var(--hiviz)}
+.bpill:disabled{opacity:.6;cursor:default}
 </style>
 
 <header class="hud" lang="tr">
@@ -881,12 +893,6 @@ body *{text-transform:none!important}
       <div class="srow"><div><b>Dil · Language</b><small>Değişince oyun yeniden yüklenir. · The game reloads when changed.</small></div><div id="setLang"></div></div>
       <div class="srow"><div data-en="&lt;b&gt;Theme&lt;/b&gt;&lt;small&gt;Auto follows your device's light or dark setting.&lt;/small&gt;"><b>Tema</b><small>Otomatik, cihazın açık veya koyu ayarını izler.</small></div><div id="setTheme"></div></div>
       <div class="srow"><div data-en="&lt;b&gt;Animations&lt;/b&gt;&lt;small&gt;Crane and truck motion. Turning them off saves battery and keeps old phones smooth.&lt;/small&gt;"><b>Animasyonlar</b><small>Vinç ve kamyon hareketleri. Kapatmak eski telefonlarda pili ve akıcılığı korur.</small></div><div id="setAnim"></div></div>
-    </div>
-  </section>
-  <section>
-    <h2 data-en="Game">Oyun</h2>
-    <div class="card setc">
-      <div class="srow"><div data-en="&lt;b&gt;On handover&lt;/b&gt;&lt;small&gt;Applied automatically to your units in every finished building.&lt;/small&gt;"><b>Teslimde</b><small>Biten her binadaki senin dairelerine otomatik uygulanır.</small></div><div id="setPolicy"></div></div>
     </div>
   </section>
   <section id="notifSec" hidden>
@@ -1112,13 +1118,14 @@ const UPG=[
   {id:'pr',cat:'fin',name:T('Halkla ilişkiler','Public relations'),c0:5,g:3.0,what:T('Her anahtar tesliminde ek itibar.','Extra Reputation on every handover.'),eff:L=>L,show:v=>T(`teslimde +${v} itibar`,`+${v} Reputation on handover`)},
   {id:'watch',cat:'fin',max:OFF_H.length-1,lvReq:L=>WATCH_LV[Math.min(L+1,WATCH_LV.length-1)],name:T('Gece bekçisi','Night watchman'),c0:4,g:3.4,what:T('Oyun kapalıyken firma daha uzun süre çalışır ve kazanır.','The firm keeps working and earning for longer while the game is closed.'),eff:L=>OFF_H[Math.min(L,OFF_H.length-1)],show:v=>T(`kapalıyken ${v} saat`,`${v} ${v===1?'hour':'hours'} away`)}
   /* Construction technologies: locked until the institute researches them (u.inst), priced from when they unlock (instC0),
-     effects through megaMul (mk, sg = sign) except i_prefab (taps) and i_deprem (off-plan price). */
+     effects through megaMul (mk, sg = sign) except i_prefab (taps) and i_deprem (commission band points in genTender).
+     Housing ends at TENDER_LV, so every technology here helps the tender/mega years (pasif → BOT income, akilli → tender XP). */
   ,{id:'i_beton',cat:'tech',inst:'scc',mk:'cost',sg:-1,name:T('Akıllı beton santrali','Smart batching plant'),get c0(){return instC0(this.id);},g:2.6,what:T('İnşaat maliyeti düşer.','Build cost goes down.'),eff:L=>dim(L,.02,.10),show:v=>T(`−${pc(v)} maliyet`,`−${pc(v)} cost`)},
   {id:'i_prefab',cat:'tech',inst:'prefab',name:T('Prefabrik fabrikası','Prefab factory'),get c0(){return instC0(this.id);},g:2.6,what:T('Şantiyeye her dokunuş daha çok m² yaptırır.','Every tap on the site builds more m².'),eff:L=>dim(L,.03,.15),show:v=>T(`dokunuş +m²/sn'nin ${pc(v)}'i`,`tap +${pc(v)} of m²/s`)},
   {id:'i_bim',cat:'tech',inst:'bim',mk:'ten',sg:1,name:T('Dijital ikiz ofisi','Digital twin office'),get c0(){return instC0(this.id);},g:2.6,what:T('Devlet ihalelerinden daha çok kazanılır.','Government tenders pay more.'),eff:L=>dim(L,.03,.15),show:v=>T(`+${pc(v)} ihale geliri`,`+${pc(v)} tender income`)},
-  {id:'i_yal',cat:'tech',inst:'pasif',mk:'rent',sg:1,name:T('Enerji verimliliği birimi','Energy efficiency unit'),get c0(){return instC0(this.id);},g:2.6,what:T('Kira gelirleri artar.','Rent income goes up.'),eff:L=>dim(L,.03,.15),show:v=>T(`+${pc(v)} kira`,`+${pc(v)} rent`)},
-  {id:'i_akilli',cat:'tech',inst:'akilli',mk:'sale',sg:1,name:T('Akıllı ev paketi','Smart home package'),get c0(){return instC0(this.id);},g:2.6,what:T('Tüm dairelerin satış fiyatı artar.','All units sell for more.'),eff:L=>dim(L,.015,.10),show:v=>T(`+${pc(v)} fiyat`,`+${pc(v)} price`)},
-  {id:'i_deprem',cat:'tech',inst:'sismik',name:T('Deprem güvenlik sertifikası','Seismic safety certificate'),get c0(){return instC0(this.id);},g:2.6,what:T('Maketten satış fiyatı piyasa fiyatına yaklaşır.','Off-plan sale price gets closer to market price.'),eff:L=>dim(L,.02,.10),show:v=>T(`maketten +${pc(v)}`,`off-plan +${pc(v)}`)},
+  {id:'i_yal',cat:'tech',inst:'pasif',mk:'yid',sg:1,name:T('Enerji verimliliği birimi','Energy efficiency unit'),get c0(){return instC0(this.id);},g:2.6,what:T('İşlettiğin YİD tesislerinin geliri artar.','BOT facilities you operate earn more.'),eff:L=>dim(L,.05,.25),show:v=>T(`+${pc(v)} YİD geliri`,`+${pc(v)} BOT income`)},
+  {id:'i_akilli',cat:'tech',inst:'akilli',mk:'txp',sg:1,name:T('Akıllı bina paketi','Smart building package'),get c0(){return instC0(this.id);},g:2.6,what:T('Teslim edilen her ihale daha çok deneyim kazandırır.','Every delivered tender earns more XP.'),eff:L=>dim(L,.03,.15),show:v=>T(`ihale +${pc(v)} deneyim`,`tender +${pc(v)} XP`)},
+  {id:'i_deprem',cat:'tech',inst:'sismik',name:T('Deprem güvenlik sertifikası','Seismic safety certificate'),get c0(){return instC0(this.id);},g:2.6,what:T('Yeni ihalelerde komisyonun çıkabileceği sınır yükselir.','New tenders let the commission go higher.'),eff:L=>dim(L,1,5),show:v=>T(`ihale sınırı +${nr(v)} puan`,`tender limit +${nr(v)} pts`)},
   {id:'i_drone',cat:'tech',inst:'drone',mk:'off',sg:1,name:T('Drone filosu','Drone fleet'),get c0(){return instC0(this.id);},g:2.6,what:T('Oyun kapalıyken firma daha hızlı çalışır.','The firm works faster while the game is closed.'),eff:L=>dim(L,.05,.25),show:v=>T(`kapalıyken +${pc(v)} hız`,`+${pc(v)} speed away`)},
   {id:'i_3d',cat:'tech',inst:'baski',mk:'inc',sg:1,name:T('3B baskı atölyesi','3D printing workshop'),get c0(){return instC0(this.id);},g:2.6,what:T('Tüm gelirler artar.','All income goes up.'),eff:L=>dim(L,.01,.05),show:v=>T(`+${pc(v)} gelir`,`+${pc(v)} income`)}
 ];
@@ -1146,7 +1153,7 @@ const upMax=u=>upLocked(u)||(u.max!=null&&up(u.id)>=u.max);
 /* Firm level the next level of u waits for (0 = none). */
 const upWait=u=>{ const n=u.lvReq&&!upMax(u)?u.lvReq(up(u.id)):0; return n>firmLv()?n:0; };
 const upgOn=u=>!upLocked(u)&&(!u.house||firmLv()<TENDER_LV||(u.house===2&&rentRate()>0));
-const presellK=()=>Math.min(0.95,0.7+E('presale')+E('i_deprem'));
+const presellK=()=>Math.min(0.95,0.7+E('presale'));
 const RANKS=[[0,T('Mahalle müteahhidi','Neighbourhood developer')],[50,T('İlçe müteahhidi','District developer')],[150,T('Şehir müteahhidi','City developer')],[500,T('Silüet kralı','Skyline king')],[1500,T('Holding baronu','Holding baron')]];
 /* Endless: past the last title, every ×3 of net worth adds a new tier. */
 const rankAt=i=>i<RANKS.length?RANKS[i][0]:RANKS[RANKS.length-1][0]*Math.pow(3,i-RANKS.length+1);
@@ -1305,6 +1312,9 @@ function lvRate(){ const L=firmLv(), a=Math.floor(E('arch')+1e-9);
 const useM2=()=>Math.min(m2ps(),lvRate());
 /* Tenders build at the level rate; a contract signed before this cap (sized from raw speed) still ends within 4 min. */
 const siteM2=p=>!p||!p.m2Tot?m2ps():Math.min(m2ps(),p.kind==='tender'?Math.max(lvRate(),p.m2Tot/240):p.m2Tot/MIN_BUILD);
+/* The most m²/s a tender site can put to work, and whether the crews already exceed it with housing over. */
+const tenCap=()=>Math.max(1e-9,lvRate());
+const crewFull=()=>!houseOn()&&m2ps()>=tenCap();
 const siteCapped=p=>!!p&&p.m2Tot>0&&m2ps()>siteM2(p)+1e-9;
 const weeklyCost=p=>costPerM2(p)*siteM2(p);
 const m2Left=p=>Math.max(0,(p.m2Tot||0)-(p.m2Done||0));
@@ -1326,14 +1336,17 @@ let SIM=null;
 const boostMul=k=>!SIM&&boostLeft(k)>0?2:1;
 function addBoost(k){ const b=S.boost=S.boost||{}; b[k]=Math.min(Date.now()+BOOST_MAX*60000,Math.max(Date.now(),b[k]||0)+BOOST_MIN*60000); }
 const fmtLeft=ms=>{ const s=Math.ceil(ms/1000); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; };
+/* Ad boosts as one slim strip of pills: hidden until the first site is under way, Rent ×2 only while there is rent
+   to double (or it is running), so the top of the screen isn't two big ad cards. */
 function boostsHTML(){
-  const one=(k,icon,name,what)=>{ const left=boostLeft(k), on=left>0, full=left>(BOOST_MAX-BOOST_MIN)*60000;
-    return `<div class="boost${on?' on':''}"><div class="bh"><b>${icon} ${name}</b><span>${on?T(`Aktif · ${fmtLeft(left)} kaldı`,`Active · ${fmtLeft(left)} left`):what}</span>${on?`<em class="num">${fmtLeft(left)}</em>`:''}</div>
-      <button class="btn${on?' ghost':''}" data-a="boost" data-c="${k}" ${full?'disabled':''}><span class="adtag">${T('REKLAM','AD')}</span> ${on?T(`+${BOOST_MIN} dk`,`+${BOOST_MIN} min`):T(`${BOOST_MIN} dk aç`,`${BOOST_MIN} min`)}</button></div>`; };
-  return `<div class="boosts">${one('rent','🏠',T('Kira ×2','Rent ×2'),T('Tüm kira gelirin iki katı','Doubles all rent income'))}${one('speed','⚡',T('Hız ×2','Speed ×2'),T('İnşaat iki kat hızlı','Builds go twice as fast'))}</div>`;
+  if(!S.projects.length&&firmLv()<2) return '';
+  const one=(k,icon,name)=>{ const left=boostLeft(k), on=left>0, full=left>(BOOST_MAX-BOOST_MIN)*60000;
+    return `<button class="bpill${on?' on':''}" data-a="boost" data-c="${k}" ${full?'disabled':''} title="${on?T(`Aktif · ${fmtLeft(left)} kaldı`,`Active · ${fmtLeft(left)} left`):name}">${icon} <b>${name}</b>${on?`<em class="num">${fmtLeft(left)}</em><span class="adtag">+${BOOST_MIN} ${T('dk','min')}</span>`:`<span class="adtag">${T('REKLAM','AD')}</span>`}</button>`; };
+  const rentOn=boostLeft('rent')>0||S.projects.some(p=>(p.status==='sell'||p.status==='rent')&&p.rentN>0);
+  return `<div class="boosts">${rentOn?one('rent','🏠',T('Kira ×2','Rent ×2')):''}${one('speed','⚡',T('Hız ×2','Speed ×2'))}</div>`;
 }
 /* Build-operate-transfer income per second: monthly takings over the WEEKS ticks of a month. */
-const yidRate=()=>S.projects.reduce((t,p)=>t+(p.kind==='tender'&&p.status==='operate'?p.total*p.rate/12*tenMul()/WEEKS:0),0);
+const yidRate=()=>S.projects.reduce((t,p)=>t+(p.kind==='tender'&&p.status==='operate'?p.total*p.rate/12*tenMul()*megaMul('yid')/WEEKS:0),0);
 const rentRate=()=>boostMul('rent')*S.projects.reduce((t,p)=>t+((p.status==='sell'||p.status==='rent')&&p.rentN>0?rentOf(p)/WEEKS:0),0);
 { const v=document.getElementById('appVer'); if(v) v.textContent=`${GAME_NAME} · ${T('Sürüm','Version')} ${APP_VERSION}`; }
 function earn(amt){ S.cash+=amt; S.runEarned=(S.runEarned||0)+amt; P.all=(P.all||0)+amt; }
@@ -1345,6 +1358,7 @@ const BRAND_BASE=5000;
 const runEarned=()=>P.resets?(S.runEarned||0):Math.max(S.runEarned||0,P.all||0);
 const brandPending=()=>Math.floor(Math.cbrt(runEarned()/BRAND_BASE)+1e-9);
 const brandTotal=()=>brand()+brandPending();
+const m2s=v=>v<10?nr(v):fmtM2(v);   // small crew speeds keep a decimal, so 25 × 2,4 = 61 adds up
 function fmtM2(v){ if(v>=1e9) return DEC((v/1e9).toFixed(2))+T(' mr','B'); if(v>=1e6) return DEC((v/1e6).toFixed(2))+T(' mn','M'); return NUM(v); }
 function saveBrand(){ try{ localStorage.setItem(BKEY,JSON.stringify(P)); }catch(e){} }
 function loadBrand(){ try{ const v=localStorage.getItem(BKEY); return v?JSON.parse(v):null; }catch(e){ return null; } }
@@ -1598,6 +1612,8 @@ function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h
   return function(){h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);let t=(h^=h>>>16)>>>0;
     t+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 function rewardScale(){return Math.max(3,Math.round(netWorth()*0.05*2)/2)}
+/* A task's reward follows the firm until it is claimed (drawn in the morning, it was a millionth of cash by evening). */
+const chReward=c=>c.claimed||!CH[c.k]?c.reward:Math.max(c.reward,Math.round(rewardScale()*CH[c.k].w*2)/2);
 function makeChallenge(bucket,rng,exclude){
   const kinds=Object.keys(CH).filter(k=>CH[k].b===bucket&&!exclude.includes(k)&&(!CH[k].avail||CH[k].avail()));
   const k=kinds[Math.floor(rng()*kinds.length)], C=CH[k], r=S.rank||0;
@@ -1625,13 +1641,13 @@ function emit(ev,data={}){
     if(ev==='state'){ const v=C.peak(c); if(v>c.p){c.p=v;changed=true} }
     else { const n=C.inc(data,c.t); if(n){c.p+=n;changed=true} }
     if(c.p>=c.goal-1e-9){ c.p=c.goal; c.done=true; changed=true;
-      addLog(T(`Görev tamam: ${C.txt(c.t)}. ${fmt(c.reward)} ödülünü al.`,`Task done: ${C.txt(c.t)}. Claim your ${fmt(c.reward)}.`),'good'); }
+      addLog(T(`Görev tamam: ${C.txt(c.t)}. ${fmt(chReward(c))} ödülünü al.`,`Task done: ${C.txt(c.t)}. Claim your ${fmt(chReward(c))}.`),'good'); }
   }
   if(changed) saveDaily();
 }
 function claim(i){
   const c=D.list[i]; if(!c||!c.done||c.claimed) return;
-  c.claimed=true; S.cash+=c.reward; addLog(T(`Günlük görev ödülü alındı: ${fmt(c.reward)}.`,`Daily task reward claimed: ${fmt(c.reward)}.`),'good');
+  c.reward=chReward(c); c.claimed=true; S.cash+=c.reward; addLog(T(`Günlük görev ödülü alındı: ${fmt(c.reward)}.`,`Daily task reward claimed: ${fmt(c.reward)}.`),'good');
   if(D.list.every(x=>x.claimed)&&!D.full){ D.full=true; D.streak=(D.streak||0)+1; D.best=Math.max(D.best||0,D.streak); }
   saveDaily(); save(); render();
 }
@@ -1676,8 +1692,8 @@ function dailyHTML(){
   const rows=D.list.map((c,i)=>{
     const C=CH[c.k], pct=c.done?100:clamp(c.p/c.goal*100,0,100);
     const right=c.claimed?`<span class="stamp">${T('Ödendi','Paid')}</span>`
-      :c.done?`<button class="btn" data-a="claim" data-id="${i}">${T(`${fmt(c.reward)} al`,`Claim ${fmt(c.reward)}`)}</button>`
-      :`<span class="rwd num">${fmt(c.reward)}</span>`;
+      :c.done?`<button class="btn" data-a="claim" data-id="${i}">${T(`${fmt(chReward(c))} al`,`Claim ${fmt(chReward(c))}`)}</button>`
+      :`<span class="rwd num">${fmt(chReward(c))}</span>`;
     return `<li class="ch${c.done?' is-done':''}${c.claimed?' is-paid':''}">
       <div class="ch-top"><span class="bk b${C.b}">${BUCKETS[C.b]}</span>${!c.done&&D.swaps>0?`<button class="link" data-a="swap" data-id="${i}">${T('Değiştir','Swap')}</button>`:''}<span class="ch-p num">${progText(c)}</span></div>
       <p class="ch-t">${esc(C.txt(c.t))}</p>
@@ -1933,10 +1949,8 @@ function stageHTML(p){
       <div class="row"><button class="btn ghost wide" data-a="presell" data-id="${p.id}" ${p.sold<p.dev?'':'disabled'}>${T('Maketten daire sat','Sell a unit off-plan')} · ${fmt(P*presellK())}</button></div>
       <dl class="kv big">
         <dt>${T('Karkas','Frame')}</dt><dd>${T(`${frameN} / ${p.fl} kat`,`${frameN} / ${p.fl} floors`)}</dd>
-        <dt>${T('İnşaat','Built')}</dt><dd>${fmtM2(p.m2Done||0)} / ${fmtM2(p.m2Tot)} m²</dd><dt>${T('Kalan süre','Time left')}</dt><dd>~${weeksLeft} ${T('sn','s')}</dd>
-        <dt>${T('Saniyede maliyet','Cost per second')}</dt><dd>${fmt(weekly)}</dd>
-        <dt>${T('Kalan maliyet','Cost to finish')}</dt><dd>${fmt(remaining)}</dd>
-        <dt>${T('Nakit yeter','Cash lasts')}</dt><dd class="${short?'neg':'pos'}">${runway>=999?T('rahat','plenty'):runway+T(' sn',' s')}</dd>
+        <dt>${T('Kalan süre','Time left')}</dt><dd>~${weeksLeft} ${T('sn','s')}</dd>
+        ${short||p.stalled?`<dt>${T('Kalan maliyet','Cost to finish')}</dt><dd>${fmt(remaining)}</dd><dt>${T('Nakit yeter','Cash lasts')}</dt><dd class="neg">${runway+T(' sn',' s')}</dd>`:''}
         <dt>${T('Daireler','Units')}</dt><dd>${T(`${p.dev} sen · ${p.o} ev sahibi`,`${p.dev} yours · ${p.o} owner`)}</dd>
       </dl>`
     :p.status==='decide'?(()=>{ const free=p.dev-p.sold, h=Math.floor(free/2), rf=rentPerFlat(p), uN=n=>n===1?'unit':'units';
@@ -2052,7 +2066,7 @@ function genTender(){
   /* Bigger works take longer: a school ~45 s of crew time at today's speed, an airport ~2 min. */
   const secs=MIN_SECS*Math.pow(I.base/40,0.35)*(0.85+Math.random()*0.3), m2Tot=Math.max(500,Math.round(useM2()*secs)), cpm=tCostM2();
   const total=Math.round(m2Tot*cpm*100)/100, totY=Math.round(total*YID_K*100)/100;
-  const b=(iti()-50)*0.06+E('talk')*0.3;   // reputation and the broker make the commission more generous
+  const b=(iti()-50)*0.06+E('talk')*0.3+E('i_deprem');   // reputation, the broker and the seismic certificate make the commission more generous
   return {id:S.nextId++,type:t,name:tenderName(t),total,totY,m2Tot,months:ri(I.mo),ttl:ri([6,10]),
     maxHak:clamp(rf(T_MAX.hak)+b,8,35)/100,maxYid:clamp(rf(T_MAX.yid)+b,12,45)/100,rng:tRng0(b),
     offHak:.08,offYid:.15,pat:5,patMax:5,chat:[],model:null,deal:null};
@@ -2269,7 +2283,7 @@ function autoTender(){
 /* completion, monthly payments and operation */
 function tenderDone(p){
   p.prog=p.months; emit('complete'); S.tDone=(S.tDone||0)+1; addPub(PUB_T); bribeCheck(p);
-  if(p.type==='univ'&&(S.uniDone=(S.uniDone||0)+1)===1) addLog(T('İlk üniversiten teslim edildi: artık bir inşaat teknolojileri araştırma enstitüsü kurabilirsin.','Your first university is delivered: you can now found a construction technologies research institute.'),'good'); const dI=addIti(3+up('pr')); gainXp(Math.round(Math.max(60*(1+Math.log2(Math.max(1,p.total/INFRA[p.type].base))),TENDER_XP*lvlNeed(firmLv())*brandXp())));
+  if(p.type==='univ'&&(S.uniDone=(S.uniDone||0)+1)===1) addLog(T('İlk üniversiten teslim edildi: artık bir inşaat teknolojileri araştırma enstitüsü kurabilirsin.','Your first university is delivered: you can now found a construction technologies research institute.'),'good'); const dI=addIti(3+up('pr')); gainXp(Math.round(Math.max(60*(1+Math.log2(Math.max(1,p.total/INFRA[p.type].base))),TENDER_XP*lvlNeed(firmLv())*brandXp())*megaMul('txp')));
   if(p.model==='hak'){
     tenderBill(p); p.status='done'; S.rep++; const prof=p.income-p.spent; S.profit+=prof; emit('finalize',{prof});
     if(S.stageId===p.id) S.stageId=null;
@@ -2285,7 +2299,7 @@ function tendersMonthly(){
     if(p.kind!=='tender') continue;
     if(p.status==='build'&&p.model==='hak') tenderBill(p);
     if(p.status==='operate'){
-      const r=p.total*p.rate/12*tenMul(); earn(r); p.income+=r; p.opInc=(p.opInc||0)+r; p.opLeft--;
+      const r=p.total*p.rate/12*tenMul()*megaMul('yid'); earn(r); p.income+=r; p.opInc=(p.opInc||0)+r; p.opLeft--;
       if(p.opLeft<=0){ p.status='done'; const prof=p.income-p.spent; S.profit+=prof; emit('finalize',{prof}); const dI=addIti(2);
         if(S.stageId===p.id) S.stageId=null;
         addLog(T(`${p.apt} işletme süresi doldu ve devlete devredildi. Toplam kâr ${fmt(prof)}. ${itiTxt(dI)}.`,`${p.apt} operation period ended; transferred to the state. Total profit ${fmt(prof)}. ${itiTxt(dI)}.`),'good'); }
@@ -2353,17 +2367,16 @@ function tenderStageHTML(p){
   const runway=Math.floor(S.cash/weekly+1e-9), short=building&&runway<weeksLeft;
   const status=building?(p.stalled?`<span class="chip stall">${T('Durdu · nakit yok','Stalled · no cash')}</span>`:`<span class="chip build">${T('Çalışılıyor','Working')}</span>`):`<span class="chip sell">${T(`İşletmede · ${p.opLeft} ay kaldı`,`Operating · ${p.opLeft} ${p.opLeft===1?'month':'months'} left`)}</span>`;
   const model=`<span class="chip build">${p.model==='hak'?T('Direkt hakediş','Progress payments'):T('Yap-işlet-devret','Build-operate-transfer')} · ${tRateTxt(p.model,p.rate)}</span>`;
+  /* Tender site stats: what you get, how far, how long. Hak shows payments against the full amount the state will pay
+     (contract × margin × tender bonuses), so "received" never looks bigger than the contract. Cash rows only when short. */
+  const hakAll=p.total*(1+p.rate)*tenMul(), moY=p.total*p.rate/12*tenMul()*megaMul('yid');
   const info=building?`<dl class="kv big">
-      <dt>${T('Sözleşme bedeli','Contract value')}</dt><dd>${fmt(p.total)}</dd>
-      ${p.model==='hak'?`<dt>${T('Alınan hakediş','Payments received')}</dt><dd>${fmt(p.income)}</dd><dt>${T('Son hakediş','Last payment')}</dt><dd>${p.lastBill?fmt(p.lastBill):'—'}</dd>`:`<dt>${T('Yatırım','Investment')}</dt><dd>${fmt(p.spent)} / ${fmt(p.total)}</dd><dt>${T('Açılınca aylık gelir','Monthly income once open')}</dt><dd>${fmt(p.total*p.rate/12)}</dd>`}
-      <dt>${T('İnşaat','Built')}</dt><dd>${fmtM2(p.m2Done||0)} / ${fmtM2(p.m2Tot)} m²</dd><dt>${T('Kalan süre','Time left')}</dt><dd>~${weeksLeft} ${T('sn','s')}</dd>
-      <dt>${T('Saniyede maliyet','Cost per second')}</dt><dd>${fmt(weekly)}</dd>
-      <dt>${T('Kalan maliyet','Cost to finish')}</dt><dd>${fmt(remaining)}</dd>
-      <dt>${T('Nakit yeter','Cash lasts')}</dt><dd class="${short?'neg':'pos'}">${runway>=999?T('rahat','plenty'):runway+T(' sn',' s')}</dd></dl>
-      ${p.model==='hak'?`<p class="note">${T(`Devlet her hafta yapılan işin bedelini %${nr(p.rate*100)} kâr payıyla öder.`,`The state pays for work done every week plus a ${nr(p.rate*100)}% margin.`)}</p>`:''}
+      ${p.model==='hak'?`<dt>${T('Hakediş','Payments')}</dt><dd>${fmt(p.income)} / ${fmt(hakAll)}</dd>`:`<dt>${T('Yatırım','Investment')}</dt><dd>${fmt(p.spent)} / ${fmt(p.total)}</dd><dt>${T('Açılınca aylık gelir','Monthly income once open')}</dt><dd>${fmt(moY)}</dd>`}
+      <dt>${T('Kalan süre','Time left')}</dt><dd>~${weeksLeft} ${T('sn','s')}</dd>
+      ${short||p.stalled?`<dt>${T('Kalan maliyet','Cost to finish')}</dt><dd>${fmt(remaining)}</dd><dt>${T('Nakit yeter','Cash lasts')}</dt><dd class="neg">${runway+T(' sn',' s')}</dd>`:''}</dl>
       ${short||p.stalled?`<p class="note warn">${T('Nakit bitince şantiye durur. Reklam izleyip hibe alabilirsin.','When cash runs out the site stops. Watch an ad for a grant.')}</p>`:''}
       ${(short||p.stalled)&&grantOffer(p)>=0.5?`<div class="row"><button class="btn wide" data-a="grant" data-id="${p.id}"><span class="adtag">${T('REKLAM','AD')}</span> ${T('Reklam izle, hibe al','Watch ad, get a grant')} · ${fmt(Math.floor(grantOffer(p)*2)/2)}</button></div>`:''}`
-    :`<dl class="kv big"><dt>${T('Aylık gelir','Monthly income')}</dt><dd>${fmt(p.total*p.rate/12)}</dd><dt>${T('Toplanan','Collected')}</dt><dd>${fmt(p.opInc||0)}</dd><dt>${T('Yatırım','Investment')}</dt><dd>${fmt(p.spent)}</dd><dt>${T('Devre kalan','Until transfer')}</dt><dd>${T(`${p.opLeft} ay`,`${p.opLeft} ${p.opLeft===1?'month':'months'}`)}</dd></dl>
+    :`<dl class="kv big"><dt>${T('Aylık gelir','Monthly income')}</dt><dd>${fmt(moY)}</dd><dt>${T('Toplanan','Collected')}</dt><dd>${fmt(p.opInc||0)}</dd><dt>${T('Yatırım','Investment')}</dt><dd>${fmt(p.spent)}</dd><dt>${T('Devre kalan','Until transfer')}</dt><dd>${T(`${p.opLeft} ay`,`${p.opLeft} ${p.opLeft===1?'month':'months'}`)}</dd></dl>
       <p class="note">${T('Şantiye boşaldı. İşletme sürerken yeni ihale ya da parsel alabilirsin.','The site is free. Take on a new tender or plot while this one operates.')}</p>`;
   return `<article class="stage${building?'':' handed'}${building&&p.stalled?' idle':''}">
     <header class="stage-top"><div class="stage-title"><div class="meta"><span>${T('Devlet ihalesi','Government tender')}</span><span>${I.name}</span></div>
@@ -2381,7 +2394,7 @@ function tenderCardHTML(p){
   return `<article class="card"><div class="meta"><span>${T('Devlet ihalesi','Government tender')}</span><span>${I.name}</span></div><h3>${esc(p.apt)}</h3>
     <div class="row"><span class="chip sell">${p.status==='operate'?T(`İşletmede · ${p.opLeft} ay`,`Operating · ${p.opLeft} mo`):T('İnşaatta','Under construction')}</span></div>
     <div class="tcard">${infraSvg(p,p.status==='build'?p.prog/p.months:1).replace(/width="\d+(\.\d+)?" height="\d+(\.\d+)?"/,'width="200" height="115"')}</div>
-    <dl class="kv"><dt>${T('Aylık gelir','Monthly income')}</dt><dd>${fmt(p.total*p.rate/12)}</dd><dt>${T('Toplanan','Collected')}</dt><dd>${fmt(p.opInc||0)}</dd><dt>${T('Giren / çıkan','In / out')}</dt><dd>${fmt(p.income)} / ${fmt(p.spent)}</dd></dl></article>`;
+    <dl class="kv"><dt>${T('Aylık gelir','Monthly income')}</dt><dd>${fmt(p.total*p.rate/12*tenMul()*megaMul('yid'))}</dd><dt>${T('Toplanan','Collected')}</dt><dd>${fmt(p.opInc||0)}</dd><dt>${T('Giren / çıkan','In / out')}</dt><dd>${fmt(p.income)} / ${fmt(p.spent)}</dd></dl></article>`;
 }
 function tendersHTML(){
   const L=firmLv();
@@ -2406,14 +2419,14 @@ function tendersHTML(){
    (5–25 %) because PR #23 slowed progression down: they add to the mega/research bonuses through megaMul. */
 const INST_FOUND=300, INST_S0=600, INST_G=1.25, INST_K=0.5, INST_UPC=30;
 const INST=[
-  {id:'scc',lv:20,name:T('Kendiliğinden yerleşen beton','Self-compacting concrete'),what:T('Vibratörsüz dökülen, daha az fire veren beton.','Concrete that flows into place without vibrators and wastes less.'),up:'i_beton'},
-  {id:'prefab',lv:20,name:T('Prefabrik modüller','Prefabricated modules'),what:T('Banyolar ve cepheler fabrikada hazırlanır, şantiyede takılır.','Bathrooms and façades are made in a factory and bolted on site.'),up:'i_prefab'},
-  {id:'bim',lv:24,name:T('BIM ve dijital ikiz','BIM & digital twin'),what:T('Devlet işleri modelde kusursuz planlanır.','Public works are planned flawlessly in the model first.'),up:'i_bim'},
-  {id:'pasif',lv:26,name:T('Pasif ev yalıtımı','Passive-house insulation'),what:T('Isınma faturası düşer, kiracılar daha çok öder.','Heating bills drop and tenants pay more.'),up:'i_yal'},
-  {id:'akilli',lv:28,name:T('Akıllı ev sistemleri','Smart home systems'),what:T('Kilitten kombiye her şey telefondan.','Everything from locks to heating on the phone.'),up:'i_akilli'},
-  {id:'sismik',lv:31,name:T('Deprem izolatörleri','Seismic isolators'),what:T('Sertifikalı güvenlik, maketten alan alıcıya güven verir.','Certified safety reassures off-plan buyers.'),up:'i_deprem'},
-  {id:'drone',lv:34,name:T('Drone ile şantiye takibi','Drone site monitoring'),what:T('Sen yokken de şantiye gözetim altında.','The site stays watched while you are away.'),up:'i_drone'},
-  {id:'baski',lv:37,name:T('3B beton baskı','3D concrete printing'),what:T('Duvarlar katman katman basılır.','Walls are printed layer by layer.'),up:'i_3d'}
+  {id:'scc',tag:T('−maliyet','−cost'),lv:20,name:T('Kendiliğinden yerleşen beton','Self-compacting concrete'),what:T('Vibratörsüz dökülen, daha az fire veren beton.','Concrete that flows into place without vibrators and wastes less.'),up:'i_beton'},
+  {id:'prefab',tag:T('+dokunuş','+taps'),lv:20,name:T('Prefabrik modüller','Prefabricated modules'),what:T('Banyolar ve cepheler fabrikada hazırlanır, şantiyede takılır.','Bathrooms and façades are made in a factory and bolted on site.'),up:'i_prefab'},
+  {id:'bim',tag:T('+ihale geliri','+tender income'),lv:24,name:T('BIM ve dijital ikiz','BIM & digital twin'),what:T('Devlet işleri modelde kusursuz planlanır.','Public works are planned flawlessly in the model first.'),up:'i_bim'},
+  {id:'pasif',tag:T('+YİD geliri','+BOT income'),lv:26,name:T('Pasif bina yalıtımı','Passive-building insulation'),what:T('Hastane ve okulların enerji faturası düşer, işletmeci daha çok kazanır.','Hospitals and schools burn less energy, so the operator earns more.'),up:'i_yal'},
+  {id:'akilli',tag:T('+ihale deneyimi','+tender XP'),lv:28,name:T('Akıllı bina sistemleri','Smart building systems'),what:T('Kamu binaları sensörlerle teslim edilir, denetim hızla geçer.','Public buildings are handed over with sensors and pass inspection fast.'),up:'i_akilli'},
+  {id:'sismik',tag:T('+komisyon sınırı','+commission limit'),lv:31,name:T('Deprem izolatörleri','Seismic isolators'),what:T('Sertifikalı güvenlik, devlet daha cömert komisyon verir.','Certified safety makes the state pay a more generous commission.'),up:'i_deprem'},
+  {id:'drone',tag:T('+kapalıyken hız','+away speed'),lv:34,name:T('Drone ile şantiye takibi','Drone site monitoring'),what:T('Sen yokken de şantiye gözetim altında.','The site stays watched while you are away.'),up:'i_drone'},
+  {id:'baski',tag:T('+tüm gelir','+all income'),lv:37,name:T('3B beton baskı','3D concrete printing'),what:T('Duvarlar katman katman basılır.','Walls are printed layer by layer.'),up:'i_3d'}
 ];
 const instOpen=()=>(S.uniDone||0)>=1;
 /* Each technology also waits for its firm level (INST[].lv), so the institute keeps giving something new from the
@@ -2476,7 +2489,7 @@ function instHTML(){
   return `<article class="card res inst"><div class="mhead"><div><small>${T(`İnşaat teknolojileri · ${s.got.length}/${INST.length}`,`Construction technologies · ${s.got.length}/${INST.length}`)}</small><h3>${name}</h3></div></div>
     ${now}
     <ul class="techs">${INST.map(x=>{ const own=s.got.includes(x.id), on=s.cur===x.id, u=UPG.find(y=>y.id===x.up);
-      return `<li class="${own?'own':''}${on?' on':''}" title="${esc(x.what)} ${T('Açar','Unlocks')}: ${esc(u.name)}${instCrew(x.id)?', '+esc(instCrew(x.id).name):''}"><div><b>${esc(x.name)}</b></div>
+      return `<li class="${own?'own':''}${on?' on':''}" title="${esc(x.what)} ${T('Açar','Unlocks')}: ${esc(u.name)}${instCrew(x.id)?', '+esc(instCrew(x.id).name):''}"><div><b>${esc(x.name)}</b><small class="itag">${esc(x.tag)}</small></div>
         ${own?`<span class="chip sell">✓</span>`:on?`<span class="chip">${T('Sürüyor','Running')}</span>`:!instLvOk(x)?`<span class="chip" title="${T('Firma seviyesi','Firm level')}">${T('Sv','Lv')} ${x.lv}</span>`:`<button class="btn" data-a="istart" data-id="${x.id}" ${s.cur||S.cash<c?'disabled':''}>${T('Araştır','Research')}</button>`}</li>`; }).join('')}</ul>
   </article>`;
 }
@@ -2496,12 +2509,12 @@ function instHTML(){
 const MEGA_LV=40, MEGA_T=3, MEGA_K=0.5, MEGA_PAY=1.5;
 const MEGA=[
   {k:'hastane',name:T('Şehir hastanesi','City hospital'),b:['inc',.10],st:T(['Temel ve sismik izolatörler','Ana bloklar','Tıbbi donanım ve açılış'],['Foundations & seismic isolators','Main blocks','Medical equipment & opening'])},
-  {k:'stad',name:T('Olimpiyat stadyumu','Olympic stadium'),b:['sale',.15],st:T(['Hafriyat ve temel','Tribünler','Çatı ve açılış töreni'],['Excavation & foundations','Stands','Roof & opening ceremony'])},
-  {k:'tren',name:T('Hızlı tren hattı','High-speed rail line'),b:['spd',.25],st:T(['Güzergâh ve istimlak','Viyadükler','Raylar ve katener','Garlar ve test sürüşü'],['Route & land purchase','Viaducts','Track & overhead lines','Stations & test runs'])},
-  {k:'kule',name:T('Bin metrelik kule','Kilometre-high tower'),b:['rent',.25],st:T(['Kazık temeller','Çekirdek perde','Dış cephe','Kule tepesi ve açılış'],['Pile foundations','Core walls','Façade','Spire & opening'])},
+  {k:'stad',name:T('Olimpiyat stadyumu','Olympic stadium'),b:['ten',.10],st:T(['Hafriyat ve temel','Tribünler','Çatı ve açılış töreni'],['Excavation & foundations','Stands','Roof & opening ceremony'])},
+  {k:'tren',name:T('Hızlı tren hattı','High-speed rail line'),b:['off',.15],st:T(['Güzergâh ve istimlak','Viyadükler','Raylar ve katener','Garlar ve test sürüşü'],['Route & land purchase','Viaducts','Track & overhead lines','Stations & test runs'])},
+  {k:'kule',name:T('Bin metrelik kule','Kilometre-high tower'),b:['yid',.25],st:T(['Kazık temeller','Çekirdek perde','Dış cephe','Kule tepesi ve açılış'],['Pile foundations','Core walls','Façade','Spire & opening'])},
   {k:'ada',name:T('Yapay ada','Artificial island'),b:['ten',.25],st:T(['Dalgakıran','Deniz dolgusu','Zemin iyileştirme','Ada altyapısı','Liman ve yerleşim'],['Breakwater','Sea reclamation','Ground improvement','Island utilities','Harbour & first districts'])},
   {k:'kanal',name:T('Kanal','Ship canal'),b:['inc',.15],st:T(['İstimlak','Kazı','Şev ve rıhtımlar','Köprüler','Su verme'],['Land purchase','Excavation','Banks & quays','Bridges','Flooding the canal'])},
-  {k:'akilli',name:T('Akıllı şehir','Smart city'),b:['spd',.30],st:T(['Master plan','Ana altyapı','Konut adaları','İş merkezi','Sensör ağı','İlk sakinler'],['Master plan','Trunk utilities','Housing blocks','Business district','Sensor network','First residents'])},
+  {k:'akilli',name:T('Akıllı şehir','Smart city'),b:['inc',.10],st:T(['Master plan','Ana altyapı','Konut adaları','İş merkezi','Sensör ağı','İlk sakinler'],['Master plan','Trunk utilities','Housing blocks','Business district','Sensor network','First residents'])},
   {k:'uzay',name:T('Uluslararası Uzay Araştırmaları Merkezi','International Space Research Centre'),b:['inc',.25],st:T(['Fırlatma rampası','Laboratuvar kampüsü','Gözlemevi ve anten tarlası','Görev kontrol merkezi','Uluslararası ortak modülleri','İlk fırlatma'],['Launch pad','Laboratory campus','Observatory & antenna field','Mission control','International partner modules','First launch'])}
 ];
 const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
@@ -2554,10 +2567,10 @@ const RES=[
   {id:'kenet',name:T('Araç kenetlenme','Vehicle docking'),what:T('Modüller ve kargo gemileri yörüngede birleşir.','Modules and cargo ships join up in orbit.'),b:null,base:true},
   {id:'radyasyon',name:T('Radyasyon koruması','Radiation shielding'),what:T('Mürettebat ve donanım kozmik ışından korunur.','Crews and hardware are shielded from cosmic rays.'),b:null,base:true},
   {id:'yasam',name:T('Yaşam destek sistemleri','Life support systems'),what:T('Hava, su ve ısı kapalı devrede döner.','Air, water and heat run in a closed loop.'),b:null,base:true},
-  {id:'uydu',name:T('Uydu haritalama','Satellite mapping'),what:T('Yörüngeden arsa ve talep analizi.','Plot and demand analysis from orbit.'),b:['sale',.05]},
+  {id:'uydu',name:T('Uydu haritalama','Satellite mapping'),what:T('Gezegen yüzeyi yörüngeden haritalanır.','Planet surfaces are mapped from orbit.'),b:['tf',-.05]},
   {id:'kompozit',name:T('Uzay kompozitleri','Space-grade composites'),what:T('Roket gövdesi malzemeleri inşaatta.','Rocket-hull materials on the building site.'),b:['cost',-.05]},
-  {id:'robot',name:T('Uzay robotiği','Space robotics'),what:T('İstasyon montaj kolları şantiyede.','Station assembly arms on site.'),b:['spd',.10]},
-  {id:'gunes',name:T('Yörünge güneş enerjisi','Orbital solar power'),what:T('Binalara uzaydan elektrik, kiracılar memnun.','Power beamed from orbit, happier tenants.'),b:['rent',.10]},
+  {id:'robot',name:T('Uzay robotiği','Space robotics'),what:T('İstasyon montaj kolları şantiyede.','Station assembly arms on site.'),b:['mcost',-.05]},
+  {id:'gunes',name:T('Yörünge güneş enerjisi','Orbital solar power'),what:T('İşlettiğin tesislere uzaydan elektrik.','Power beamed from orbit to the facilities you run.'),b:['yid',.10]},
   {id:'roket',name:T('Yeniden kullanılabilir roket','Reusable rockets'),what:T('Gezegenlere yük her seferinde daha hızlı ve ucuz gider.','Loads reach the planets faster and cheaper every time.'),b:['tf',-.10],b2:['mcost',-.10],req:'motor'},
   {id:'habitat',name:T('Kapalı yaşam modülleri','Sealed habitat modules'),what:T('Mars için tasarlanan evler dünyada da satar.','Homes designed for Mars sell on Earth too.'),b:['inc',.05],req:'yasam'},
   {id:'iyon',name:T('İyon itki','Ion propulsion'),what:T('Lojistik maliyeti düşer.','Logistics get cheaper.'),b:['mcost',-.10]},
@@ -2604,7 +2617,7 @@ function resHTML(){
 const megaBonusTxt=([k,v])=>{ const p=Math.round(Math.abs(v)*100);
   return ({ore:T(`Madencilik +%${p}`,`Mining +${p}%`),tf:T(`Terraform süresi −%${p}`,`Terraform time −${p}%`),cost:T(`İnşaat maliyeti −%${p}`,`Build cost −${p}%`),mwk:T(`Mega aşama süresi −%${p}`,`Mega stage time −${p}%`),mcost:T(`Terraform fiyatı −%${p}`,`Terraform price −${p}%`),off:T(`Kapalıyken çalışma hızı +%${p}`,`Speed while away +${p}%`),
     inc:T(`Tüm gelirler +%${p}`,`All income +${p}%`),sale:T(`Daire fiyatları +%${p}`,`Unit prices +${p}%`),spd:T(`İnşaat hızı +%${p}`,`Build speed +${p}%`),
-    rent:T(`Kira gelirleri +%${p}`,`Rent income +${p}%`),ten:T(`İhale gelirleri +%${p}`,`Tender income +${p}%`)})[k]; };
+    rent:T(`Kira gelirleri +%${p}`,`Rent income +${p}%`),ten:T(`İhale gelirleri +%${p}`,`Tender income +${p}%`),yid:T(`YİD işletme geliri +%${p}`,`BOT operating income +${p}%`),txp:T(`İhale deneyimi +%${p}`,`Tender XP +${p}%`)})[k]; };
 /* Housing's cautious profit per second: the floor under incRate (and what mega stages used to be priced from). */
 const megaRate=()=>Math.max(0.01,housingM2()*useM2());
 /* What a stage costs: MEGA_K of the firm's real income over the stage's seconds. */
@@ -2707,14 +2720,14 @@ function incStep(){ if(firmLv()<TENDER_LV&&!megaOpen()) return; const a=P.all||0
 const PLANETS=[
   {k:'ay',name:T('Ay','The Moon'),c:['#8d8f93','#c9ccd1'],b:['ore',.25],st:T(['Kutup buzu madeni','Regolit tuğla fabrikası','Basınçlı kubbeler','Güneş tarlaları','İlk Ay kenti'],['Polar ice mine','Regolith brick works','Pressurised domes','Solar farms','First lunar town'])},
   {k:'mars',name:T('Mars','Mars'),c:['#b4532a','#4f8f6a'],b:['inc',.08],st:T(['Yörünge aynaları','Kutup buzlarını eritme','Manyetik kalkan','Liken ve yosun','Nehir yatakları','Kızıl şehirler'],['Orbital mirrors','Melting the polar caps','Magnetic shield','Lichen & moss','River beds','Red cities'])},
-  {k:'venus',name:T('Venüs','Venus'),c:['#d8b26a','#5b9a8a'],b:['sale',.06],st:T(['Güneş gölgeliği','Atmosferi soğutma','Karbon bağlama','Bulut kentleri','Yapay okyanus','Yüzeye iniş'],['Solar sunshade','Cooling the air','Carbon capture','Cloud cities','Man-made ocean','Down to the surface'])},
-  {k:'europa',name:T('Europa','Europa'),c:['#c9c2b0','#5c8fb8'],b:['rent',.08],st:T(['Buz kabuğunu delme','Okyanus habitatları','Radyasyon kalkanı','Buz altı tarlalar','Derin deniz kenti'],['Drilling the ice shell','Ocean habitats','Radiation shield','Under-ice farms','Deep-sea city'])},
+  {k:'venus',name:T('Venüs','Venus'),c:['#d8b26a','#5b9a8a'],b:['inc',.06],st:T(['Güneş gölgeliği','Atmosferi soğutma','Karbon bağlama','Bulut kentleri','Yapay okyanus','Yüzeye iniş'],['Solar sunshade','Cooling the air','Carbon capture','Cloud cities','Man-made ocean','Down to the surface'])},
+  {k:'europa',name:T('Europa','Europa'),c:['#c9c2b0','#5c8fb8'],b:['ten',.08],st:T(['Buz kabuğunu delme','Okyanus habitatları','Radyasyon kalkanı','Buz altı tarlalar','Derin deniz kenti'],['Drilling the ice shell','Ocean habitats','Radiation shield','Under-ice farms','Deep-sea city'])},
   {k:'titan',name:T('Titan','Titan'),c:['#c98b3c','#6f9a5a'],b:['tf',-.10],st:T(['Metan rafinerisi','Isı istasyonları','Kubbeli vadiler','Hidrokarbon gölleri','Titan limanı'],['Methane refinery','Heat stations','Domed valleys','Hydrocarbon lakes','Titan harbour'])},
   {k:'proxima',name:T('Proxima b','Proxima b'),c:['#8a4b4b','#3f8a6a'],b:['inc',.10],st:T(['Nesil gemisi','Yörünge istasyonu','Atmosfer dengeleme','Tohum bankası','Okyanus ekimi','İlk yıldızlararası koloni'],['Generation ship','Orbital station','Balancing the air','Seed vault','Seeding the oceans','First interstellar colony'])}
 ];
 const EXO=['TRAPPIST-1e','Kepler-442b','Gliese 667 Cc','Ross 128 b','Teegarden b','LHS 1140 b','Kepler-22b','Wolf 1061 c'];
 const EXO_ST=T(['Keşif sondası','Yörünge istasyonu','Atmosfer işleme','Okyanus ekimi','Biyosfer','Koloni'],['Survey probe','Orbital station','Processing the air','Seeding the oceans','Biosphere','Colony']);
-const EXO_B=[['inc',.03],['sale',.03],['rent',.03],['ore',.10]];
+const EXO_B=[['inc',.03],['ten',.03],['yid',.03],['ore',.10]];   // no housing bonuses: housing is long over by the space era
 const EXO_C=[['#7a6a9a','#4f8fa0'],['#9a7a5a','#5a9a6a'],['#6a7a8a','#4a8ab0'],['#a06a5a','#6a9a5a']];
 function planetDef(i){
   const secs=Math.min(TF_MAX,TF_S0*Math.pow(TF_G,i)), oreG=1+ORE_G*i;
@@ -2830,7 +2843,7 @@ const OPEN=new Set();
 function projRow(p){
   const open=OPEN.has(p.id); let type, stat, key, kv='', actions='';
   if(p.kind==='tender'){
-    const I=INFRA[p.type], mo=p.total*p.rate/12;
+    const I=INFRA[p.type], mo=p.total*p.rate/12*tenMul()*megaMul('yid');
     type=`${I.name} · ${T('devlet','govt')}`;
     stat=p.status==='operate'?`<span class="chip sell">${T('İşletmede','Operating')}</span>`:`<span class="chip build">${T('İnşaatta','Building')}</span>`;
     key=p.status==='operate'?T(`${fmt(mo)}/ay · ${p.opLeft} ay`,`${fmt(mo)}/mo · ${p.opLeft} mo`):T(`%${Math.floor(p.prog/p.months*100)}`,`${Math.floor(p.prog/p.months*100)}%`);
@@ -2900,7 +2913,7 @@ function render(){
       ?T(`Firma ${fmtDur(S.away.secs)} çalıştı.${S.away.done?` Şantiye yarı hızda ilerledi, ${NUM(S.away.done)} bina teslim edildi.`:''} Satış ve kira geliri:`,`The firm worked for ${fmtDur(S.away.secs)}.${S.away.done?` The site ran at half speed and handed over ${NUM(S.away.done)} ${S.away.done===1?'building':'buildings'}.`:''} Sales and rent income:`)
       :T(`${fmtDur(S.away.secs)} boyunca kiracılar ödedi:`,`Tenants paid over ${fmtDur(S.away.secs)}:`)} <strong class="num">${fmt(S.away.amt)}</strong>${S.away.capH?T(` (kapalıyken en fazla ${S.away.capH} saat kazanılır; Gece bekçisi geliştirmesi uzatır)`,` (at most ${S.away.capH} ${S.away.capH===1?'hour':'hours'} earned while away; the Night watchman upgrade extends it)`):S.away.capped?T(' (en fazla 7 günlük kira birikir)',' (rent piles up for 7 days max)'):''}</span></div><button class="btn" data-a="awayok">${T('Kasaya aldım','Bank it')}</button></div>`:'';
   out['#away']+=fineHTML();
-  out['#tenders']=tendersHTML()+(firmLv()>=TENDER_LV?autoTenderHTML():''); $('#tWrap').classList.toggle('late',firmLv()<TENDER_LV); document.body.classList.toggle('vet',firmLv()>=3); { const nT=firmLv()>=TENDER_LV?(S.tenders||[]).length:0, tb=$('#tenBadge'); tb.hidden=!nT||TAB==='ten'; tb.textContent=nT; }
+  out['#tenders']=tendersHTML()+(firmLv()>=TENDER_LV?autoTenderHTML():''); $('#tWrap').classList.toggle('late',firmLv()<TENDER_LV); document.body.classList.toggle('vet',firmLv()>=3); { const nT=firmLv()>=TENDER_LV&&!busy()?(S.tenders||[]).length:0, tb=$('#tenBadge');   /* only when the desk is open */ tb.hidden=!nT||TAB==='ten'; tb.textContent=nT; }
   $('#tCount').textContent=firmLv()>=TENDER_LV&&(S.tenders||[]).length?String(S.tenders.length):'';
 
   $('#iWrap').hidden=firmLv()<TENDER_LV; out['#inst']=instHTML(); $('#iCount').textContent=S.inst?`${S.inst.got.length}/${INST.length}`:'';
@@ -2932,11 +2945,11 @@ function render(){
   const others=S.projects.filter(p=>p.id!==S.stageId);
   $('#projWrap').hidden=false;
   $('#pCount').textContent=others.length?others.length+T(' BİNA',others.length===1?' BUILDING':' BUILDINGS')+(others.some(x=>x.rentN)?T(` · AYDA ${UP(fmt(others.reduce((a,x)=>a+rentOf(x),0)))} KİRA`,` · ${UP(fmt(others.reduce((a,x)=>a+rentOf(x),0)))}/MO RENT`):''):'';
-  out['#policyBar']=sp&&sp.status==='build'&&sp.kind!=='tender'?'':policyHTML();   // while building, the same choice sits on the site card
+  // one place for the handover rule: the housing site card while building, else here; gone once housing is over
+  out['#policyBar']=!houseOn()||(sp&&sp.status==='build'&&sp.kind!=='tender')?'':policyHTML();
   if(TAB==='set'){ out['#setLang']=segHTML('Dil · Language','lang',[['tr','Türkçe'],['en','English']],LANG,'lang');
     out['#setTheme']=segHTML(T('Tema','Theme'),'theme',[['auto',T('Otomatik','Auto')],['light',T('Gündüz','Day')],['dark',T('Gece','Night')]],SET.theme);
     out['#setAnim']=segHTML(T('Animasyonlar','Animations'),'anim',[['on',T('Açık','On')],['off',T('Kapalı','Off')]],SET.anim?'on':'off');
-    out['#setPolicy']=segHTML(T('Teslimde','On handover'),'policy',POLICIES,policy(),'policy');
     out['#setReset']=resetHTML();
     { const sec=$('#pgsSec'), g=!!PGS.bridge(); if(sec) sec.hidden=!g; if(g) out['#setPgs']=pgsHTML(); }
     { const sec=$('#adsSec'); if(sec) sec.hidden=!Ads.privacy(); }
@@ -2958,20 +2971,26 @@ function render(){
         <button class="btn ubuy" data-a="buy" data-id="${u.id}" ${mx||wt||S.cash<c?'disabled':''}>${mx?T('En yüksek','Max'):wt?`<small>${T('Firma','Firm')}</small>${T('Sv','Lv')} ${wt}`:`<small>${T('Sv','Lv')} ${lvl+1}</small>${fmt(c)}`}</button></div>`}).join('')+'</div>').join(''); }
 
   /* log */
-  out['#foot']=`<span>${T('Bu şirketin toplam kârı','Total profit this firm')}: <b class="num">${fmt(S.profit)}</b></span>${S.debt>0.05?`·<span>${T('Banka borcu','Bank debt')}: <b class="num">${fmt(S.debt)}</b></span><button class="link" data-a="paydebt">${T('Kasadan öde','Pay from cash')}</button>`:''}`;
+  out['#foot']=`${S.debt>0.05?`<span>${T('Banka borcu','Bank debt')}: <b class="num">${fmt(S.debt)}</b></span><button class="link" data-a="paydebt">${T('Kasadan öde','Pay from cash')}</button>`:''}`;
   if(D){ out['#daily']=dailyHTML(); const rdy=D.list.filter(c=>c.done&&!c.claimed).length+(D.full&&!D.bonusClaimed?1:0);
     $('#dayBadge').hidden=!rdy; $('#dayBadge').textContent=rdy; }
-  const canBuy=UPG.filter(u=>upgOn(u)&&!upMax(u)&&!upWait(u)&&S.cash>=upCost(u,up(u.id))).length+(megaOpen()&&resS().rp>=resNextCost()?1:0)+(instCanAct()?1:0);
+  /* Upgrades badge: only what is new since the tab was last looked at (an upgrade that just became affordable) plus
+     research that can start now, not every affordable level all the time (it sat at 10–15 and said nothing). */
+  const afford=UPG.filter(u=>upgOn(u)&&!upMax(u)&&!upWait(u)&&S.cash>=upCost(u,up(u.id))).map(u=>u.id+':'+up(u.id));   // per level
+  if(!UPSEEN||TAB==='up') UPSEEN=new Set([...(UPSEEN||[]),...afford]);
+  for(const id of [...UPSEEN]) if(!afford.includes(id)) UPSEEN.delete(id);   // forget ones you can no longer afford, so they count again later
+  const canBuy=afford.filter(id=>!UPSEEN.has(id)).length+(megaOpen()&&resS().rp>=resNextCost()?1:0)+(instCanAct()?1:0);
   $('#upBadge').hidden=!canBuy; $('#upBadge').textContent=canBuy;
-  /* crews store: show what you own plus the next two to unlock */
-  const top=CREWS.reduce((a,c,i)=>crewN(c.id)>0?i:a,-1);
-  out['#crews']=CREWS.map((c,i)=>{ if(i>top+2) return '';
+  /* crews store: show what you own plus the next two to unlock. Once housing is over and the crews already build
+     faster than tenders can use (crewFull), the list folds to one line: more crews buy nothing then. */
+  const top=CREWS.reduce((a,c,i)=>crewN(c.id)>0?i:a,-1), fold=crewFull()&&!CREWX;
+  out['#crews']=fold?`<div class="crewfull"><b>✓ ${T('Tam hız','Full speed')}</b><span>${T(`Ekipler gerekenin ${nr(m2ps()/tenCap())} katı`,`Crews are ${nr(m2ps()/tenCap())}× what is needed`)}</span><button class="link" data-a="crewx">${T('Göster','Show')}</button></div>`:CREWS.map((c,i)=>{ if(i>top+2) return '';
     const n=crewN(c.id), cost=crewCost(c), each=c.m2*brandSpd()/(1-E('crew')), hidden=i>top+1&&S.cash<cost*0.5, ok=crewOk(c);
     return `<div class="crew${hidden?' veil':''}"><div class="crew-n"><b>${hidden?'???':c.name}</b>
-      <em>${ok||hidden?T(`${n} adet · her biri ${fmtM2(each)} m²/sn${n?` · toplam ${fmtM2(each*n)}`:''}`,`${n} owned · ${fmtM2(each)} m²/s each${n?` · total ${fmtM2(each*n)}`:''}`)
+      <em>${ok||hidden?T(`${n} adet · her biri ${m2s(each)} m²/sn${n?` · toplam ${m2s(each*n)}`:''}`,`${n} owned · ${m2s(each)} m²/s each${n?` · total ${m2s(each*n)}`:''}`)
         :(n?T(`${n} adet · `,`${n} owned · `):'')+crewLockTxt(c)}</em></div>
       <button class="btn" data-a="crew" data-id="${c.id}" ${S.cash<cost||hidden||!ok?'disabled':''}>${ok||hidden?fmt(cost):'🔒 '+T('Araştırma','Research')}</button></div>`; }).join('');
-  { const sp=S.projects.find(p=>p.status==='build'&&siteCapped(p));
+  { const sp=!fold&&S.projects.find(p=>p.status==='build'&&siteCapped(p));
     if(sp) out['#crews']=`<p class="note" style="grid-column:1/-1;margin:0">${T(`Şantiye tam hızda: ${fmtM2(siteM2(sp))} m²/sn kullanılıyor.`,`Site at full speed: using ${fmtM2(siteM2(sp))} m²/s.`)}</p>`+out['#crews']; }
   $('#m2tot').textContent=`${fmtM2(m2ps())} ${T('M²/SN','M²/S')}`;
   const pend=brandPending(), bt=brandTotal(), pc=(k,n)=>T(`+%${Math.round(k*100*brEff(n))}`,`+${Math.round(k*100*brEff(n))}%`);
@@ -3236,23 +3255,23 @@ function autoPresell(p){
   if(amt) addLog(T(`Emlak müdürü ${aptOf(p)} şantiyesi durmasın diye maketten ${n} daire sattı: ${fmt(amt)}.`,`Your estate manager sold ${n} ${n===1?'unit':'units'} off-plan to keep ${aptOf(p)} going: ${fmt(amt)}.`),'good');
 }
 function autoTenderHTML(){
-  if(!autoOn()) return `<div class="auto off"><span>${T('Emlak müdürü kapalı: ihaleleri yalnızca sen imzalarsın.','Estate manager is off: only you sign tenders.')}</span><button data-a="auto" data-c="on">${T('Aç','Turn on')}</button></div>`;
+  if(!autoOn()) return `<div class="auto off"><span>${T('Emlak müdürü kapalı: ihaleleri yalnızca sen imzalarsın.','Estate manager is off: only you sign tenders.')}</span><button class="sw" role="switch" aria-checked="false" data-a="auto" data-c="on" aria-label="${T('Emlak müdürü','Estate manager')}"><i></i></button></div>`;
   const t=(S.tenders||[])[0]; let x;
   if(busy()||!t) x=T('Emlak müdürü açık: masaya oturmadığın ihaleyi o imzalar.','Estate manager is on: tenders you don\'t bid on get signed for you.');
   else if(TN) x=T('Emlak müdürü bekliyor: ihale masasındasın.','Your estate manager is waiting: you\'re at the tender table.');
   else x=T(`Masaya oturmazsan emlak müdürü ${Math.max(0,AUTO_SECS-(S.autoT||0))} sn sonra ${esc(t.name)} ihalesini %${nr(autoTenderRate(t)*100)} kârla imzalar.`,`If you don't bid, your estate manager signs ${esc(t.name)} at ${nr(autoTenderRate(t)*100)}% profit in ${Math.max(0,AUTO_SECS-(S.autoT||0))}s.`);
-  return `<div class="auto"><span>${x}</span><button data-a="auto" data-c="off">${T('Kapat','Turn off')}</button></div>`;
+  return `<div class="auto"><span>${x}</span><button class="sw on" role="switch" aria-checked="true" data-a="auto" data-c="off" aria-label="${T('Emlak müdürü','Estate manager')}"><i></i></button></div>`;
 }
 function autoHTML(l){
   if(!houseOn()) return autoTenderHTML();
-  if(!autoOn()) return `<div class="auto off"><span>${T('Emlak müdürü kapalı: anlaşmaları yalnızca sen imzalarsın.','Estate manager is off: only you sign deals.')}</span><button data-a="auto" data-c="on">${T('Aç','Turn on')}</button></div>`;
+  if(!autoOn()) return `<div class="auto off"><span>${T('Emlak müdürü kapalı: anlaşmaları yalnızca sen imzalarsın.','Estate manager is off: only you sign deals.')}</span><button class="sw" role="switch" aria-checked="false" data-a="auto" data-c="on" aria-label="${T('Emlak müdürü','Estate manager')}"><i></i></button></div>`;
   let t;
   if(!l) t=T('Emlak müdürü açık: sen pazarlık etmezsen sıradaki parseli o imzalar.','Estate manager is on: plots you don\'t haggle over get signed for you.');
   else if(tenderHold()) t=T('Emlak müdürü bekliyor: devlet ihalesi masada, şantiyeyi ona ayırdı.','Your estate manager is waiting: a government tender is on the table, so the site is kept for it.');
   else{ const o=l.deal&&S.cash>=l.deal.c?l.deal.o:autoPlan(l), left=autoLeft(l);
     t=o==null?T(`Emlak müdürü bu parseli kârlı bulmuyor, ${left} sn sonra pas geçecek.`,`Your estate manager sees no profit in this plot and will pass in ${left}s.`)
       :T(`Pazarlık etmezsen emlak müdürü ${left} sn sonra ${o} daireye imzalar.`,`If you don't haggle, your estate manager signs for ${o} ${o===1?'unit':'units'} in ${left}s.`); }
-  return `<div class="auto"><span>${t}</span><button data-a="auto" data-c="off">${T('Kapat','Turn off')}</button></div>`;
+  return `<div class="auto"><span>${t}</span><button class="sw on" role="switch" aria-checked="true" data-a="auto" data-c="off" aria-label="${T('Emlak müdürü','Estate manager')}"><i></i></button></div>`;
 }
 
 /* Turn */
@@ -3448,6 +3467,7 @@ function monthly(){
   if(broke&&!S.brokeNoted) addLog(T('Paran bitti, elinde iş yok. Menü sekmesinden yeni şirket kurabilirsin.','You\'re broke with no work. Start a new company from the Menu tab.'),'badt');
   S.brokeNoted=broke;
 }
+let UPSEEN=null, CREWX=false;   // upgrade levels already seen as affordable (badge); crews list unfolded by hand
 let TAB='game', BACK='game';   // BACK: the tab to return to when settings (opened from the gear button) closes
 function setTab(t){
   const ov=x=>x==='set'||x==='bld';   // overlays: settings (gear) and buildings (rent pill) close back to BACK
@@ -3546,6 +3566,7 @@ document.addEventListener('click',e=>{
   if(a!=='rebuild'&&a!=='rebuild2') S.confirmReb=false;
   switch(a){
     case 'tab': setTab(b.dataset.c); break;
+    case 'crewx': CREWX=true; render(); break;
     case 'setx': setTab(BACK); break;
     case 'pgsin': PGS.call('signIn'); break;
     case 'pgsach': PGS.call('showAchievements'); break;
