@@ -508,6 +508,8 @@ for (const lang of ['tr', 'en']) {
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => {
     clearInterval(window.__kkTimer); S.cash = 1e9; S.auto = true; S.crew = { kalfa: 6, usta: 4, robot: 50 };
+    // a small plot that stays on the table: plot size follows cash, so one drawn now would be too big to hit the floor
+    S.cash = 0.01; S.listings = [genListing()]; S.listings[0].ttl = 1e6; S.cash = 1e9;
     let p = null;
     for (let i = 0; i < 200 && !p; i++) { step(); p = S.projects.find(x => x.status === 'build'); }
     const id = p.id; let secs = 0; render();
@@ -850,6 +852,30 @@ for (const lang of ['tr', 'en']) {
   const ok = Object.values(r).every(Boolean) && !errors.length;
   console.log(`[rentcost] ${Object.entries(r).map(([k, v]) => `${k}=${v}`).join(', ')}`);
   if (!ok) { console.error('[rentcost] rent portfolio build cost check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
+// Night watchman: each level waits for a firm level (WATCH_LV); the card shows the level needed, buying is refused
+// until then, and it works once the firm gets there.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(500);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer);
+    S.cash = 1e15; S.lv = 9; S.up.watch = 2; render();
+    const btn = () => document.querySelector('[data-a="buy"][data-id="watch"]');
+    const gated = btn().disabled && /Lv 10/.test(btn().textContent);
+    btn().disabled = false; btn().click(); const refused = up('watch') === 2;
+    S.lv = 10; render(); const open = !btn().disabled; btn().click(); const bought = up('watch') === 3 && offCap() === 4 * 3600;
+    return { gated, refused, open, bought, need: WATCH_LV.join(',') };
+  });
+  const ok = r.gated && r.refused && r.open && r.bought && !errors.length;
+  console.log(`[watchman] firm levels ${r.need}: lv 3 gated at firm lv 9=${r.gated}, refused=${r.refused}, open at lv 10=${r.open}, bought=${r.bought}`);
+  if (!ok) { console.error('[watchman] Night watchman level gate check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
 await browser.close();

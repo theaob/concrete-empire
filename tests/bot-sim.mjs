@@ -26,7 +26,7 @@ const out = await page.evaluate(async (hours) => {
       // crews and upgrades: cheapest first, keep 75 % of cash
       for (let k = 0; k < 4; k++) {
         const opts = [...CREWS.filter(c => typeof crewOk !== 'function' || crewOk(c)).map(c => ({ c: crewCost(c), f: () => { S.cash -= crewCost(c); S.crew[c.id] = crewN(c.id) + 1; } })),
-          ...UPG.filter(u => upgOn(u) && !upMax(u)).map(u => ({ c: upCost(u, up(u.id)), f: () => { S.cash -= upCost(u, up(u.id)); S.up[u.id] = up(u.id) + 1; } }))];
+          ...UPG.filter(u => upgOn(u) && !upMax(u) && (typeof upWait !== 'function' || !upWait(u))).map(u => ({ c: upCost(u, up(u.id)), f: () => { S.cash -= upCost(u, up(u.id)); S.up[u.id] = up(u.id) + 1; } }))];
         opts.sort((a, b) => a.c - b.c); if (opts[0].c <= S.cash * 0.25) opts[0].f(); else break;
       }
       // tenders: when the site is free, take every other one at the commission's best margin
