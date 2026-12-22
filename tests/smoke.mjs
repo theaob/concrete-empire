@@ -128,6 +128,9 @@ for (const lang of ['tr', 'en']) {
     const p = S.projects.find(x => x.status === 'build');
     const signed = !!p, sound = !!p && p.dev * priceOf(p) >= p.total;
     const cap0 = offCap(); S.up.watch = 2; const cap2 = offCap();
+    /* Since PR #63 the manager never sells off-plan, so a smallest-size plot signed on off-plan financing (l.small)
+       stalls when cash runs out. That is intended; this check is about time away, so fund the site up front. */
+    if (p) S.cash = Math.max(S.cash, p.total * 1.1);
     S.seen = Date.now() - 5 * 3600 * 1000; accrueAway();
     return { caps: cap0 === 3600 && cap2 === 3 * 3600 && S.away && S.away.secs === 3 * 3600 && S.away.capH === 3, row, offIdle, signed, sound, done: S.away ? S.away.done : -1, amt: S.away ? S.away.amt : 0, banner: !!document.querySelector('#away .away') || (render(), !!document.querySelector('#away .away')) };
   });
