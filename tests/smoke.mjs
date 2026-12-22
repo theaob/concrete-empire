@@ -334,10 +334,10 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[symbolic] big-site drawing check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
-// Government tenders: a well-haggled contract beats housing on the same site time, housing is over once tenders open
-// (no plots; a site already running is finished), the estate manager doesn't sign while you're at the tender table but
-// signs the first tender at the commission's offer when you leave it, and a signed progress-pay contract is paid weekly
-// and ends in profit. Daily housing tasks are swapped for tender ones.
+// Government tenders + big housing projects: from TENDER_LV a free site offers both the next plot (a big project:
+// sized and built at the level rate, sold at BIG_P) and the tender table. A well-haggled contract beats plain housing per
+// m², the estate manager doesn't sign over the tender table, takes turns (a plot, then a tender at the opening offer),
+// and a signed progress-pay contract is paid weekly and ends in profit. Daily tasks mix housing and tender ones.
 {
   const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
   await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
@@ -349,28 +349,35 @@ for (const lang of ['tr', 'en']) {
   const r = await page.evaluate(() => {
     clearInterval(window.__kkTimer); S.cash = 1e6; S.auto = true; S.market = 3; S.crew = { kalfa: 50, usta: 40, kalip: 30, pompa: 20 };
     for (let i = 0; i < 300 && busy(); i++) step();
-    S.lv = TENDER_LV; S.tenders = []; refillTenders(); S.listings = []; refill(); render();
+    S.lv = TENDER_LV; S.tenders = []; refillTenders(); S.listings = []; S.cash = 1e9; refill(); render();
     const t = S.tenders[0], beats = tProfit(t, 'hak', t.maxHak) / t.m2Tot > 1.4 * housingM2();
+    const l = S.listings[0], both = !!l && l.big === 1 && S.tenders.length > 0 && !!document.querySelector('#listings [data-a="tab"][data-c="ten"]')
+      && /Sıradaki parsel/.test(document.getElementById('lTitle').textContent);
+    const sized = Math.abs(unitsOf(l) * 100 / lvRate() - 90) <= 35 && estSale(l.d, 'std', 1) / estSale(l.d, 'std') === BIG_P;
     openTender(t.id); document.querySelector('[data-a="tmodel"][data-c="hak"]').click();
     for (let i = 0; i < AUTO_SECS + 5; i++) step();
-    const held = !busy() && S.listings.length === 0 && S.projects.every(x => x.kind === 'tender' || x.status !== 'build');
-    const noPlot = /Next tender|Sıradaki ihale/.test(document.getElementById('lTitle').textContent);
-    // the manager: leave the table, wait, and the first tender gets signed at the opening offer
-    closeNeg(); S.autoT = 0; const offs = S.tenders.map(x => x.offHak);
+    const held = !busy();
+    // the manager: leave the table; first the plot, then (next free site) a tender at the opening offer
+    closeNeg(); S.autoNext = 'h'; for (const x of S.listings) x.auto = 0;
     for (let i = 0; i < AUTO_SECS + 2 && !busy(); i++) step();
-    const ap = S.projects.find(x => x.kind === 'tender'), auto = !!ap && offs.some(o => Math.abs(ap.rate - o) < 1e-9);
+    const hp = S.projects.find(x => x.status === 'build'), plotFirst = !!hp && hp.big === 1 && hp.kind !== 'tender' && S.autoNext === 't';
+    const bigRate = !!hp && Math.abs(siteM2(hp) - Math.min(m2ps(), Math.max(lvRate(), hp.m2Tot / 240))) < 1e-6;
+    S.projects = S.projects.filter(x => x !== hp); S.stageId = null; S.autoT = 0; if (!S.tenders.length) refillTenders();
+    const offs = S.tenders.map(x => x.offHak);
+    for (let i = 0; i < AUTO_SECS + 2 && !busy(); i++) step();
+    const ap = S.projects.find(x => x.kind === 'tender'), auto = plotFirst && !!ap && offs.some(o => Math.abs(ap.rate - o) < 1e-9) && S.autoNext === 'h';
     S.projects = S.projects.filter(x => x !== ap); S.stageId = null; S.auto = false;
     if (!S.tenders.includes(t)) S.tenders.unshift(t); t.model = null; t.deal = null; t.pat = t.patMax;
     newDay(dayKey());
-    const daily = D.list.every(c => !CH[c.k].avail || CH[c.k].avail()) && !D.list.some(c => ['sign', 'sell', 'presell'].includes(c.k));
+    const daily = D.list.every(c => !CH[c.k].avail || CH[c.k].avail()) && CH.tsign.avail() && !CH.sign.avail;
     openTender(t.id); document.querySelector('[data-a="tmodel"][data-c="hak"]').click();
     t.deal = { rate: t.maxHak }; renderTender(); document.querySelector('[data-a="tsign"]').click();
     const p = S.projects.find(x => x.kind === 'tender'); let bills = 0, last = 0;
     for (let i = 0; i < 2000 && p.status === 'build'; i++) { step(); if (p.income > last) { bills++; last = p.income; } }
-    return { beats, held, noPlot, auto, daily, signed: !!p, bills, prof: p.income - p.spent, done: p.status !== 'build' };
+    return { beats, held, noPlot: both && sized && bigRate, auto, daily, signed: !!p, bills, prof: p.income - p.spent, done: p.status !== 'build' };
   });
   const ok = r.beats && r.held && r.noPlot && r.auto && r.daily && r.signed && r.done && r.bills > 10 && r.prof > 0 && !errors.length;
-  console.log(`[tender] max margin beats housing=${r.beats}, no housing + manager held at table=${r.held}, next tender shown=${r.noPlot}, manager signs tender=${r.auto}, daily tasks=${r.daily}, weekly payments=${r.bills}, profit>0=${r.prof > 0}, finished=${r.done}`);
+  console.log(`[tender] max margin beats housing=${r.beats}, manager held at table=${r.held}, big plot + tender table (sized, built at level rate)=${r.noPlot}, manager takes turns plot→tender=${r.auto}, daily tasks=${r.daily}, weekly payments=${r.bills}, profit>0=${r.prof > 0}, finished=${r.done}`);
   if (!ok) { console.error('[tender] government tender check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
@@ -692,8 +699,8 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error(`[money ${lang}] money tier check failed` + (wrong.length ? '\n  ' + wrong.join('\n  ') : '') + (errors.length ? '\n  ' + errors.join('\n  ') : '') + '\n  HUD: ' + r.hud); failed = true; }
   await ctx.close();
 }
-// Upgrades after tenders: housing-only upgrades leave the list at TENDER_LV (and can't be bought), come back below it,
-// the letting agency stays while rent comes in, and the research centre (open after the last mega project) sits in the Upgrades tab.
+// Upgrades after tenders: housing runs all game (big projects), so only the night shift (raw crew speed, useless once
+// plots build at the level rate) leaves the list at TENDER_LV and can't be bought; housing upgrades stay, and the research centre (open after the last mega project) sits in the Upgrades tab.
 {
   const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'en-US' });
   await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
@@ -707,10 +714,10 @@ for (const lang of ['tr', 'en']) {
     const ids = () => [...document.querySelectorAll('#upgrades [data-a="buy"]')].map(b => b.dataset.id);
     S.lv = TENDER_LV - 1; render(); const before = ids();
     S.lv = TENDER_LV; S.projects = S.projects.filter(p => !(p.rentN > 0)); render(); const after = ids();
-    const hidden = ['scout', 'lawyer', 'crew', 'stock', 'presale', 'rentm'].every(id => before.includes(id) && !after.includes(id));
+    const hidden = before.includes('crew') && !after.includes('crew') && ['scout', 'lawyer', 'stock', 'presale', 'rentm'].every(id => after.includes(id));
     const kept = ['talk', 'arch', 'supp', 'rush', 'sales', 'design', 'pr', 'watch'].every(id => after.includes(id));
-    const s0 = up('scout'); const fake = document.createElement('button'); fake.dataset.a = 'buy'; fake.dataset.id = 'scout'; document.body.appendChild(fake); fake.click(); fake.remove();
-    const noBuy = up('scout') === s0;
+    const s0 = up('crew'); const fake = document.createElement('button'); fake.dataset.a = 'buy'; fake.dataset.id = 'crew'; document.body.appendChild(fake); fake.click(); fake.remove();
+    const noBuy = up('crew') === s0;
     S.projects.push({ id: S.nextId++, status: 'rent', d: 'sub', q: 'std', U: 4, rentN: 4, dev: 4, sold: 0 }); render();
     const rentKept = ids().includes('rentm');
     S.tDone = MEGA_T; S.lv = MEGA_LV; S.mega = { n: MEGA.length, st: 0, wk: 0, on: false, cost: null, paid: 0, ad: false, v: 2 }; render();
@@ -718,7 +725,7 @@ for (const lang of ['tr', 'en']) {
     return { before: before.length, after: after.length, hidden, kept, noBuy, rentKept, res };
   });
   const ok = r.hidden && r.kept && r.noBuy && r.rentKept && r.res && !errors.length;
-  console.log(`[upgrades] shown below/at tenders=${r.before}/${r.after}, housing-only hidden=${r.hidden}, others kept=${r.kept}, hidden not buyable=${r.noBuy}, letting agency kept with rent=${r.rentKept}, research in upgrades tab=${r.res}`);
+  console.log(`[upgrades] shown below/at tenders=${r.before}/${r.after}, only night shift hidden, housing kept=${r.hidden}, others kept=${r.kept}, hidden not buyable=${r.noBuy}, letting agency kept with rent=${r.rentKept}, research in upgrades tab=${r.res}`);
   if (!ok) { console.error('[upgrades] upgrades tab check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
@@ -1001,9 +1008,9 @@ for (const lang of ['tr', 'en']) {
     const folded = !!document.querySelector('#crews .crewfull') && !document.querySelector('[data-a="crew"]');
     document.querySelector('[data-a="crewx"]').click(); const unfold = !!document.querySelector('[data-a="crew"]');
     const crews = folded && unfold;
-    // handover rule: not in settings, not on the buildings screen once housing is over
+    // handover rule: not in settings; on the buildings screen while no housing site shows it (housing runs all game)
     setTab('set'); const noSet = !document.getElementById('setPolicy') && !/On handover/.test(document.getElementById('setView').textContent);
-    setTab('bld'); render(); const noBld = document.getElementById('policyBar').textContent.trim() === ''; setTab('game');
+    setTab('bld'); render(); const noBld = !busy() && /On handover/.test(document.getElementById('policyBar').textContent); setTab('game');
     const policy = noSet && noBld;
     // daily task reward is redrawn up to the firm's size when claimed
     const c = D.list[0], r0 = c.reward; S.cash = 1e12; const grows = chReward(c) > r0;
