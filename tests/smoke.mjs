@@ -270,6 +270,39 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[handover] drawing update check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// The site drawing is patched in place each second: kept shapes keep their node (so the crane loop carries on and
+// walls glide to their new height), new floors get new nodes, confetti only appears at handover, tenders glide too.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'tr-TR' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'tr'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.cash = 1e12; S.auto = true;
+    for (let i = 0; i < 3000 && !S.projects.length; i++) step();
+    S.auto = false; const p = S.projects[0]; if (!p) return null;
+    Object.assign(p, { status: 'build', prog: p.months * .3, blocks: 1, fl: 6, upf: 3, sold: 0, rentN: 0, pend: null, stalled: false });
+    p.U = 18; p.o = 6; p.dev = 12; S.stageId = p.id; render();
+    const pic = document.querySelector('#stage .pic'), svg = pic.firstElementChild, crane = pic.querySelector('.crane'), brick = pic.querySelector('rect.brick');
+    const bricks0 = pic.querySelectorAll('rect.brick').length, conf0 = pic.querySelectorAll('.conf').length;
+    p.prog = p.months * .42; render();
+    const kept = pic.firstElementChild === svg && pic.querySelector('.crane') === crane && pic.querySelector('rect.brick') === brick;
+    const grew = pic.querySelectorAll('rect.brick').length > bricks0;
+    const glide = /height/.test(getComputedStyle(brick).transitionProperty);
+    const pump = (() => { p.prog = p.months * (.15 + .47 * (2.85 / 6)); render(); return !!pic.querySelector('.pump'); })();
+    p.prog = p.months * .71; render(); const leaving = !!pic.querySelector('.crane.leave');
+    Object.assign(p, { status: 'sell', prog: p.months }); render();
+    const conf = pic.querySelectorAll('.conf').length, sameSvg = pic.firstElementChild === svg;
+    return { kept, grew, glide, pump, leaving, conf0, conf, sameSvg };
+  });
+  const ok = r && r.kept && r.grew && r.glide && r.pump && r.leaving && r.conf0 === 0 && r.conf > 0 && r.sameSvg && !errors.length;
+  console.log(`[anim] nodes kept=${r && r.kept}, new floors added=${r && r.grew}, walls glide=${r && r.glide}, pump on pour=${r && r.pump}, crane lowered=${r && r.leaving}, confetti at handover=${r && r.conf}`);
+  if (!ok) { console.error('[anim] site animation check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 // Big sites are drawn symbolically: at most 3 blocks of 10 floors whatever the real size, with the real counts as tags,
 // and a sale after handover leaves the drawing alone.
 {
