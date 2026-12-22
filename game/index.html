@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px);touch-action:pan-x pan-y}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Concrete Empire</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>/* Rubik (SIL Open Font License 1.1), embedded so the APK, which has no internet, shows it too. */
@@ -3627,6 +3627,11 @@ document.addEventListener('input',e=>{
   if(e.target.id==='oN'){ const l=negListing(); if(!l) return; const v=Math.round(+e.target.value); if(e.target.value!==''&&isFinite(v)){ N.o=clamp(v,0,unitsOf(l)); updatePreview(); } }
   if(e.target.id==='sC'){N.c=+e.target.value;updatePreview()}
 });
+// no zooming: pinch (iOS Safari ignores user-scalable=no), trackpad pinch / ctrl+wheel and ctrl +/- on desktop
+['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale!==undefined&&e.scale!==1))e.preventDefault()},{passive:false});
+document.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','=','-','0'].includes(e.key))e.preventDefault()});
 document.addEventListener('keydown',e=>{
   if((e.key==='Enter'||e.key===' ')&&e.target.dataset?.a==='rush'){ e.preventDefault(); rush(+e.target.dataset.id,null); }
   if(e.key==='Escape'&&N) closeNeg();
