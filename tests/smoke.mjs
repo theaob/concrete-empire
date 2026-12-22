@@ -785,6 +785,27 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[multitap] multi-touch check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// No zoom: a two-finger pinch on a phone must leave the page at scale 1.
+{
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(500);
+  const cdp = await ctx.newCDPSession(page);
+  const T = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const P = d => [{ x: 180 - d, y: 400, id: 1 }, { x: 180 + d, y: 400, id: 2 }];
+  await T('touchStart', P(20));
+  for (let k = 1; k <= 10; k++) await T('touchMove', P(20 + k * 10));
+  await T('touchEnd', []);
+  await page.waitForTimeout(400);
+  const scale = await page.evaluate(() => visualViewport.scale);
+  const ok = scale === 1 && !errors.length;
+  console.log(`[nozoom] scale after pinch=${scale}`);
+  if (!ok) { console.error('[nozoom] pinch zoomed the page' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 // Daily tasks after a new company: a full wipe and a refound draw tasks and rewards for the new, small firm.
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
