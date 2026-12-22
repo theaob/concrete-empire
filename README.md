@@ -66,9 +66,11 @@ Testler: `npm install && npx playwright install chromium && npm test`.
 **Denge**
 - Proje büyüklüğü firma seviyesine bağlı (`blockCap`, `lvFloors`, `lvUpf`): seviye 1–3 tek blok az katlı,
   4'te ikinci blok, ~2000 daireli 10 bloklu siteler ve devlet ihaleleri 20. seviyede (`TENDER_LV=20`).
-- İhaleler açılınca konut biter (`houseOn()`): yeni parsel gelmez, süren şantiye tamamlanır, kiradakiler kira getirmeye
-  devam eder. Emlak müdürü 20 sn içinde masaya oturulmayan ilk ihaleyi komisyonun o anki teklifiyle (hakediş, %8)
-  imzalar. Konut günlük görevleri yerine ihale görevleri gelir (`tsign`, `trate`). Yeni şirkette konut geri gelir.
+- İhaleler açılınca (sv. 20, `bigOn()`) konut bitmez, büyük projelere döner: parsel ihale gibi seviye hızına göre
+  (`lvRate()` × `BIG_SECS` 60–120 sn) boyutlanır, o hızda yapılır, daireler `BIG_P=1,6` primle satılır (kâr/sn ihaleye
+  yakın). Şantiye boşalınca parsel de ihale masası da açıktır; hangisini imzalarsan. Emlak müdürü sırayla imzalar
+  (`S.autoNext`: parsel, sonra 20 sn içinde masaya oturulmayan ilk ihale komisyonun o anki teklifiyle, hakediş %8).
+  Konut ve ihale günlük görevleri birlikte gelir (`tsign`, `trate` sv. 20'den). Sadece Gece vardiyası gizlenir.
 - Mega projeler: firma seviyesi 40 ve 3 teslim edilmiş ihaleyle açılır (`MEGA_LV`, `MEGA_T`; seviye 25 kuralıyla zinciri
   başlatmış eski kayıtlar devam eder). Sekiz projelik zincir (hastane → Uluslararası Uzay Araştırmaları Merkezi), her biri
   3–6 aşama; son proje Uzay Araştırmaları Merkezi (II/III kademe yok, `megaDone`; eski kayıtta yarım kademenin parası iade). Aşama peşin ödenir, fiyatı teklif anında sabitlenir: `MEGA_K`=0,5 × gerçek gelir
