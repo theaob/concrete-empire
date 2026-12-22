@@ -591,9 +591,9 @@ for (const lang of ['tr', 'en']) {
     const gated = reqWait && baseFlat && baseOk; render();
     const open = spaceOpen() && !!document.querySelector('#mega [data-a="sfund"]') && !!document.querySelector('#mega [data-a="ship"]');
     // research centre opens with the space era: a technology costs points and applies its bonus
-    S.res = { rp: 0, got: [...RES_BASE] }; S.res.rp = resCost(); const sp0 = m2ps(); render();
+    S.res = { rp: 0, got: [...RES_BASE] }; S.res.rp = resCost(); const sp0 = megaMul('mcost'); render();
     document.querySelector('[data-a="research"][data-id="robot"]').click();
-    const research = resOpen() && S.res.got.includes('robot') && S.res.rp < 1 && Math.abs(m2ps() / sp0 - 1.1) < 1e-6 && !!document.querySelector('#research .techs li.own');
+    const research = resOpen() && S.res.got.includes('robot') && S.res.rp < 1 && Math.abs(megaMul('mcost') / sp0 - 0.95) < 1e-6 && !!document.querySelector('#research .techs li.own');
     const o0 = S.space.ore; step(); const mined = S.space.ore - o0 > 0;
     S.space.ore = 0; render(); const noOre = document.querySelector('[data-a="sfund"]').disabled; spaceFund(null); const heldByOre = !S.space.on;
     const ships0 = S.space.ships, cash0 = S.cash, sc = shipCost(); document.querySelector('[data-a="ship"]').click();
@@ -698,7 +698,7 @@ for (const lang of ['tr', 'en']) {
   await page.goto(url);
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => {
-    clearInterval(window.__kkTimer); S.auto = false; S.lv = 40; S.tDone = MEGA_T; S.cash = 1e13;
+    clearInterval(window.__kkTimer); S.auto = false; S.lv = 40; S.tDone = MEGA_T; S.cash = 1e13; CREWX = true;   // crews list unfolded (it folds at full speed)
     S.crew = { baski: 1 }; S.res = { rp: 0, got: ['kenet'] }; S.mega = { n: MEGA.length, st: 0, wk: 0, on: false, cost: null, paid: 0, ad: false, v: 2 }; render();
     const btn = () => document.querySelector('[data-a="crew"][data-id="orbital"]');
     const lockedBtn = !!btn() && btn().disabled && /Research/.test(btn().textContent);
@@ -884,6 +884,56 @@ for (const lang of ['tr', 'en']) {
   const ok = r.gated && r.refused && r.open && r.bought && !errors.length;
   console.log(`[watchman] firm levels ${r.need}: lv 3 gated at firm lv 9=${r.gated}, refused=${r.refused}, open at lv 10=${r.open}, bought=${r.bought}`);
   if (!ok) { console.error('[watchman] Night watchman level gate check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
+// Review fixes (2026-12-22): nothing past housing pays out in housing terms, slim ad strip, badge = new only, crews fold
+// at full speed, handover rule in one place, daily task rewards follow the firm until claimed, seismic cert widens band.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(500);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.auto = false;
+    const dead = ['sale', 'rent', 'spd'];
+    const bs = [...MEGA.map(m => m.b), ...RES.map(x => x.b).filter(Boolean), ...PLANETS.map(x => x.b), ...EXO_B];
+    const instUp = INST.map(x => UPG.find(u => u.id === x.up));
+    const noHousing = bs.every(b => !dead.includes(b[0])) && instUp.every(u => !['sale', 'rent'].includes(u.mk)) && presellK() === Math.min(0.95, 0.7 + E('presale'))
+      && INST.every(x => x.tag) && !!document.querySelector('#iWrap, #upView') ;
+    // ad strip: nothing before the first site, then one Speed pill, Rent only with rent (or running)
+    S.projects = []; S.listings = []; render(); const pre = document.getElementById('boosts').textContent.trim() === '';
+    S.lv = 2; render(); const pills = [...document.querySelectorAll('#boosts .bpill')].map(b => b.dataset.c).join(',');
+    S.boost = { rent: Date.now() + 60000 }; render(); const rentOn = document.querySelectorAll('#boosts .bpill').length === 2;
+    const ads = pre && pills === 'speed' && rentOn;
+    // badge: upgrade levels affordable when the game opened count as seen; a newly affordable level lights it; opening the tab clears it
+    S.boost = {}; S.cash = 15; render(); const b0 = document.getElementById('upBadge').hidden;
+    S.cash = 1e6; S.up.talk = (S.up.talk || 0) + 1; render(); const b1 = !document.getElementById('upBadge').hidden && +document.getElementById('upBadge').textContent > 0;
+    setTab('up'); render(); setTab('game'); render(); const b2 = document.getElementById('upBadge').hidden || instCanAct();
+    const badge = b0 && b1 && b2;
+    // crews fold once housing is over and they outrun what a tender can use
+    S.lv = TENDER_LV; S.crew = { kalfa: 1e7 }; CREWX = false; setTab('up'); render();
+    const folded = !!document.querySelector('#crews .crewfull') && !document.querySelector('[data-a="crew"]');
+    document.querySelector('[data-a="crewx"]').click(); const unfold = !!document.querySelector('[data-a="crew"]');
+    const crews = folded && unfold;
+    // handover rule: not in settings, not on the buildings screen once housing is over
+    setTab('set'); const noSet = !document.getElementById('setPolicy') && !/On handover/.test(document.getElementById('setView').textContent);
+    setTab('bld'); render(); const noBld = document.getElementById('policyBar').textContent.trim() === ''; setTab('game');
+    const policy = noSet && noBld;
+    // daily task reward is redrawn up to the firm's size when claimed
+    const c = D.list[0], r0 = c.reward; S.cash = 1e12; const grows = chReward(c) > r0;
+    c.done = true; const cash0 = S.cash; claim(0); const paid = S.cash - cash0, task = grows && paid > r0 && c.reward === paid;
+    // seismic certificate: +points on the commission band of new tenders
+    const rnd = Math.random, seed = () => { let x = 7; Math.random = () => (x = (x * 16807) % 2147483647) / 2147483647; };   // same draws for both (a constant would loop name picks)
+    seed(); S.up.i_deprem = 0; const t0 = genTender(); seed(); S.up.i_deprem = 5; const t1 = genTender(); Math.random = rnd;
+    const band = Math.abs((t1.maxHak - t0.maxHak) * 100 - E('i_deprem')) < 1e-6 && E('i_deprem') > 0;
+    return { noHousing, ads, badge, crews, policy, task, band };
+  });
+  const ok = Object.values(r).every(Boolean) && !errors.length;
+  console.log(`[review] ${Object.entries(r).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+  if (!ok) { console.error('[review] review fixes check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
 await browser.close();
