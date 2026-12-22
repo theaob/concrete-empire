@@ -267,7 +267,6 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 @keyframes glassIn{from{opacity:0}to{opacity:1}}
 @keyframes netflap{0%,100%{transform:skewX(0)}50%{transform:skewX(-.6deg)}}
 @media all{
-  .live .arm{animation:dig 2.4s ease-in-out infinite;transform-box:view-box}
   .live .glass{animation:glassIn .6s ease-out backwards}
   .live .net{animation:netflap 3s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0}
 }
@@ -276,7 +275,33 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 .bsvg{overflow:hidden}
 .bsvg .trk{fill:var(--ink)} .bsvg .cab{fill:var(--hiviz);stroke:var(--ink);stroke-width:.8}
 .bsvg .drum{fill:var(--facade);stroke:var(--ink);stroke-width:1}
-.bsvg .drum-s{fill:none;stroke:var(--rust);stroke-width:3;stroke-dasharray:4 5}
+.bsvg .drum-st{fill:none;stroke:var(--rust);stroke-width:2.6} .bsvg .drum-end{fill:var(--ink)} .bsvg .chute{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round}
+.bsvg .tank{fill:var(--ghost);stroke:var(--ink);stroke-width:.5} .bsvg .tyre{fill:var(--ink)} .bsvg .hub{fill:var(--ghost)} .bsvg .roll{fill:var(--ghost);stroke:var(--ink);stroke-width:.5}
+.bsvg .vglass{fill:var(--glass);stroke:var(--ink);stroke-width:.4} .bsvg .arm-p{fill:none;stroke:var(--hiviz);stroke-width:3.2;stroke-linejoin:round;stroke-linecap:round} .bsvg .arm-p.thin{stroke-width:2.4}
+.bsvg .cyl{stroke:var(--ink);stroke-width:1.1;stroke-linecap:round} .bsvg .dirt-b,.bsvg .clod{fill:var(--wood)} .bsvg .exh{fill:var(--ghost);opacity:0}
+.bsvg .kelly{stroke:var(--ink);stroke-width:1} .bsvg .screw{fill:var(--ghost);stroke:var(--ink);stroke-width:.5} .bsvg .screw-l{fill:none;stroke:var(--ink);stroke-width:.6}
+.bsvg .gantry{fill:var(--facade);stroke:var(--ink);stroke-width:.6} .bsvg .cutter{fill:var(--ink)} .bsvg .cut-sp{fill:none;stroke:var(--hiviz);stroke-width:1.3;stroke-linecap:round} .bsvg .cut-t{fill:var(--ghost)} .bsvg .lamp{fill:var(--hiviz)}
+@keyframes exBoom{0%,100%{transform:rotate(-6deg)}28%{transform:rotate(34deg)}46%{transform:rotate(30deg)}70%,86%{transform:rotate(-16deg)}}
+@keyframes exStick{0%,100%{transform:rotate(0)}28%{transform:rotate(-28deg)}46%{transform:rotate(-10deg)}70%{transform:rotate(14deg)}82%,86%{transform:rotate(18deg)}}
+@keyframes exBkt{0%,100%{transform:rotate(0)}28%{transform:rotate(-30deg)}46%,72%{transform:rotate(55deg)}82%,86%{transform:rotate(-45deg)}}
+@keyframes dirtB{0%,42%{opacity:0}46%,78%{opacity:1}81%,100%{opacity:0}}
+@keyframes clod{0%,78%{opacity:0;transform:none}80%{opacity:1}94%{opacity:1;transform:translate(-3px,12px)}100%{opacity:0;transform:translate(-3px,12px)}}
+@keyframes exh{0%{opacity:0;transform:none}30%{opacity:.6}100%{opacity:0;transform:translate(-3px,-9px) scale(2.2)}}
+@keyframes augr{0%,100%{transform:translateY(-6px)}45%,55%{transform:translateY(6px)}}
+@keyframes spinX{from{transform:translateX(0)}to{transform:translateX(7px)}}
+@keyframes spinR{to{transform:rotate(360deg)}}
+@media all{
+  .live .ex-boom{animation:exBoom 3.6s ease-in-out infinite;transform-box:view-box}
+  .live .ex-stick{animation:exStick 3.6s ease-in-out infinite;transform-box:view-box}
+  .live .ex-bkt{animation:exBkt 3.6s ease-in-out infinite;transform-box:view-box}
+  .live .dirt-b{animation:dirtB 3.6s linear infinite}
+  .live .clod{animation:clod 3.6s ease-in infinite;opacity:0} .live .clod.c2{animation-delay:.08s}
+  .live .exh{animation:exh 1.4s ease-out infinite;transform-box:fill-box;transform-origin:center}
+  .live .auger{animation:augr 2.8s ease-in-out infinite}
+  .live .screw-l{animation:drum .5s linear infinite;stroke-dasharray:2 1}
+  .live .drum-spin{animation:spinX .9s linear infinite}
+  .live .cut-spin{animation:spinR 1.6s linear infinite;transform-box:view-box}
+}
 .bsvg .whl{fill:var(--ink);stroke:var(--ghost);stroke-width:1;stroke-dasharray:2 1.6}
 .bsvg .load{fill:var(--rust);stroke:var(--ink);stroke-width:.6} .bsvg .load-l{stroke:var(--ink);stroke-width:.5}
 .bsvg .bt1{fill:var(--hiviz)} .bsvg .bt2{fill:var(--rust)} .bsvg .flag{fill:var(--ok)}
@@ -290,8 +315,6 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
 @keyframes dust{0%{opacity:0;transform:translate(0,0) scale(.6)}20%{opacity:.55}100%{opacity:0;transform:translate(6px,-14px) scale(1.8)}}
 @keyframes drum{to{stroke-dashoffset:-18}}
 @keyframes wheel{to{stroke-dashoffset:-7.2}}
-@keyframes winIn{from{transform:scaleY(0);opacity:0}to{transform:none;opacity:1}}
-@keyframes bunt{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
 @keyframes flag{0%,100%{transform:skewY(-6deg) scaleX(.92)}50%{transform:skewY(5deg) scaleX(1)}}
 @media all{
   .live .trol{animation:trol 6s ease-in-out infinite}
@@ -300,13 +323,33 @@ h2 .num{font-size:13px;color:var(--muted);letter-spacing:.05em}
   .live .crew{animation:walk 4.6s ease-in-out infinite alternate}
   .live .bob{animation:bobw .45s ease-in-out infinite}
   .live .dust{animation:dust 2.7s ease-out infinite}
-  .live .drum-s{animation:drum .9s linear infinite}
   .live .whl{animation:none}
-  .stage .bsvg .w{animation:winIn .5s cubic-bezier(.3,1.5,.5,1) backwards}
-  .bsvg .bt1,.bsvg .bt2{animation:bunt 1.6s ease-in-out 3}
+  /* no per-window or per-pennant entrance at handover: hundreds of them at once lag phones */
   .bsvg .flag{animation:flag 1.1s ease-in-out 4}
 }
 .stage.idle .bsvg *{animation-play-state:paused!important}
+/* The site is patched in place once a second (svgMorph), so growing shapes glide to their new size
+   over that second instead of jumping a step at a time. */
+.bsvg.live :is(.pit,.conc,.brick,.form,.bar-s,.fac,.edge,.roof,.pile,.pump,.pump-f),.bsvg.infra clipPath rect{transition:x 1s linear,y 1s linear,width 1s linear,height 1s linear,d 1s linear}
+.bsvg .pump{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.bsvg .pump-f{fill:none;stroke:var(--ghost);stroke-width:1.1;stroke-linecap:round;stroke-dasharray:2 3}
+.bsvg .conf{transform-box:fill-box;transform-origin:center;opacity:0} .bsvg .conf.c0{fill:var(--hiviz)} .bsvg .conf.c1{fill:var(--rust)} .bsvg .conf.c2{fill:var(--ok)}
+@keyframes pour{0%{fill:var(--ghost);transform:scaleY(1.8)}60%{fill:var(--ghost)}100%{transform:none}}
+@keyframes popIn{0%{transform:scaleY(0)}70%{transform:scaleY(1.08)}100%{transform:none}}
+@keyframes rise{from{transform:scaleY(0);opacity:0}to{transform:none;opacity:1}}
+@keyframes craneOut{0%{transform:none;opacity:1}100%{transform:translateY(60%);opacity:0}}
+@keyframes flow{to{stroke-dashoffset:-10}}
+@keyframes conf{0%{opacity:0;transform:translate(0,0) rotate(0)}8%{opacity:1}100%{opacity:0;transform:translate(var(--cx),var(--cy)) rotate(var(--cr))}}
+@media all{
+  .live .slab,.live .slab-p{animation:pour .9s ease-out backwards;transform-box:fill-box;transform-origin:50% 100%}
+  .live .col{animation:popIn .45s ease-out backwards;transform-box:fill-box;transform-origin:50% 100%}
+  .live .scf{animation:rise .9s ease-out backwards;transform-box:fill-box;transform-origin:50% 100%}
+  .live .crane.leave{animation:craneOut 1.4s ease-in forwards;transform-box:fill-box;transform-origin:50% 100%}
+  .live .pump-f{animation:flow .5s linear infinite}
+  .live .conf{animation:conf 2.4s cubic-bezier(.2,.6,.4,1) 1 both}
+}
+.stage.idle .bsvg .conf{display:none}
+@media (prefers-reduced-motion:reduce){.bsvg *{transition:none!important}.bsvg .conf,.bsvg .pump-f{display:none}}
 .stage.idle .bsvg .spark,.stage.idle .bsvg .dust{display:none}
 @keyframes spark{0%,62%,100%{opacity:0}66%{opacity:1}70%{opacity:.2}74%{opacity:1}80%{opacity:0}}
 @media all{.bsvg .spark{animation:spark 1.9s steps(1) infinite}.bsvg .spark.s2{animation-delay:.8s}}
@@ -1538,7 +1581,7 @@ function bldg({fl,upf,o=null,built=fl,sold=0,d='out',scale=1,crane=false,sky=fal
     if(st==='b'&&o!==null){
       for(let c=0;c<upf;c++){
         const i=f*upf+c, own=devIdx[i]<0, wx=x0+pad+c*UW+3, wy2=y+3;
-        p.push(`<rect class="w ${own?'o':'m'}" data-i="${i}" style="animation-delay:${c*70}ms" x="${wx}" y="${wy2}" width="${UW-6}" height="${FH-6}" rx="1"/>`);
+        p.push(`<rect class="w ${own?'o':'m'}" data-i="${i}" x="${wx}" y="${wy2}" width="${UW-6}" height="${FH-6}" rx="1"/>`);
         if(!own&&devIdx[i]<sold) p.push(`<rect class="cur" x="${wx}" y="${wy2+(FH-6)/2}" width="${UW-6}" height="${(FH-6)/2}"/>`);
       }
     }
@@ -1567,10 +1610,7 @@ function bldg({fl,upf,o=null,built=fl,sold=0,d='out',scale=1,crane=false,sky=fal
     for(let x=fx0,i=0;x<fx1;x+=8,i++) p.push(`<rect class="${i%2?'fence2':'fence'}" x="${x}" y="${gY-7}" width="${Math.min(8,fx1-x)}" height="7"/>`);
     p.push(`<rect class="edge" x="${fx0}" y="${gY-7}" width="${fx1-fx0}" height="7"/>`);
     if(site){
-      const tx=17, ty=gY-4;
-      p.push(`<g class="truck"><rect class="trk" x="${tx}" y="${ty-6}" width="28" height="4" rx="1"/><rect class="cab" x="${tx+28}" y="${ty-12}" width="9" height="10" rx="1.5"/><rect class="sky" x="${tx+31}" y="${ty-10}" width="4.5" height="3.5"/>
-        <ellipse class="drum" cx="${tx+13}" cy="${ty-12}" rx="12" ry="6"/><ellipse class="drum-s" cx="${tx+13}" cy="${ty-12}" rx="12" ry="6"/>
-        <circle class="whl" cx="${tx+6}" cy="${ty}" r="3"/><circle class="whl" cx="${tx+22}" cy="${ty}" r="3"/><circle class="whl" cx="${tx+33}" cy="${ty}" r="3"/></g>`);
+      p.push(mixerTruck(17,gY-4));
     }
   }
   if(crane&&built<fl){
@@ -1727,6 +1767,66 @@ function phaseIdx(f){let i=0;PHASES.forEach((x,k)=>{if(f>=x[0])i=k});return i}
 function worker(x,y,walk,dur,delay){
   return `<g class="crew" style="--walk:${walk}px;animation-duration:${dur}s;animation-delay:${delay}s"><g class="bob"><rect class="wkr" x="${x}" y="${y-5}" width="2.6" height="5"/><circle class="hat" cx="${x+1.3}" cy="${y-6}" r="1.6"/></g></g>`;
 }
+/* Site machines, drawn in the site's own units: an excavator that digs and dumps, a pile drilling rig,
+   a ready-mix truck with a turning drum, and a tunnel boring machine. g = ground line, all face right. */
+const f1=v=>+v.toFixed(1);
+function excavator(x,g){
+  const px=x+19, py=g-13, bx=x+38, by=g-29, sx=x+52, sy=g-9;   // boom foot, boom tip, stick tip
+  let rl=''; for(let k=0;k<5;k++) rl+=`<circle class="roll" cx="${x+4+k*4.5}" cy="${g-2.6}" r="1.5"/>`;
+  return `<g class="exc">
+    <rect class="trk" x="${x}" y="${g-5.5}" width="26" height="5.5" rx="2.75"/>${rl}
+    <rect class="cw" x="${x+1}" y="${g-14}" width="6" height="7" rx="1.5"/>
+    <rect class="cab" x="${x+3}" y="${g-14}" width="19" height="7.5" rx="1.2"/>
+    <path class="cab" d="M${x+11} ${g-14}V${g-23}H${x+17}L${x+20.5} ${g-18}V${g-14}Z"/><path class="vglass" d="M${x+12.5} ${g-15.5}V${g-21.6}H${x+16.4}L${x+19} ${g-17.8}V${g-15.5}Z"/>
+    <rect class="cw" x="${x+5}" y="${g-19}" width="1.6" height="5"/><circle class="exh" cx="${x+5.8}" cy="${g-21}" r="1.6"/>
+    <g class="ex-boom" style="transform-origin:${px}px ${py}px">
+      <path class="arm-p" d="M${px} ${py}L${x+29} ${by}L${bx} ${by}"/><line class="cyl" x1="${x+17}" y1="${g-9}" x2="${x+27}" y2="${g-23}"/>
+      <g class="ex-stick" style="transform-origin:${bx}px ${by}px">
+        <path class="arm-p thin" d="M${bx} ${by}L${sx} ${sy}"/><line class="cyl" x1="${bx-2}" y1="${by-2}" x2="${bx+7}" y2="${by+9}"/>
+        <g class="ex-bkt" style="transform-origin:${sx}px ${sy}px">
+          <path class="bucket" d="M${sx-1} ${sy-1}L${sx+6} ${sy+1}L${sx+5} ${sy+6}L${sx+3} ${sy+7.5}L${sx+2} ${sy+6.5}L${sx+.5} ${sy+7.5}L${sx-.5} ${sy+6}Z"/>
+          <path class="dirt-b" d="M${sx-.5} ${sy}Q${sx+3} ${sy-3} ${sx+6} ${sy+1}Z"/>
+        </g></g></g>
+    <circle class="clod" cx="${x+43}" cy="${g-14}" r="1.6"/><circle class="clod c2" cx="${x+45.5}" cy="${g-13}" r="1.2"/>
+  </g>`;
+}
+function pileRig(x,g){
+  const top=g-44;
+  return `<g class="rig">
+    <rect class="trk" x="${x-8}" y="${g-4}" width="18" height="4" rx="2"/><rect class="cab" x="${x-6}" y="${g-12}" width="12" height="8" rx="1.2"/><rect class="vglass" x="${x-4.5}" y="${g-10.8}" width="4.5" height="3.6" rx=".6"/>
+    <rect class="crnm" x="${x+6}" y="${top}" width="2.6" height="${g-4-top}"/><path class="crn-l" d="${Array.from({length:Math.floor((g-4-top)/6)},(_,k)=>`M${x+6} ${top+k*6}L${x+8.6} ${top+k*6+6}`).join('')}"/>
+    <line class="hook" x1="${x+7.3}" y1="${top}" x2="${x+1}" y2="${g-12}"/>
+    <g class="auger"><line class="kelly" x1="${x+10.6}" y1="${top+2}" x2="${x+10.6}" y2="${g-8}"/><path class="screw" d="M${x+8.6} ${g-8}h4v12h-4z"/><path class="screw-l" d="${Array.from({length:4},(_,k)=>`M${x+8.6} ${g-7+k*3}l4 1.6`).join('')}"/></g>
+    <rect class="cw" x="${x+5}" y="${top-2}" width="8" height="2.4"/>
+  </g>`;
+}
+function mixerTruck(tx,ty){
+  const cx=tx+14, cy=ty-13, id=`mxd${f1(tx)}_${f1(ty)}`.replace(/\./g,'-');
+  let st=''; for(let k=-1;k<6;k++) st+=`<path class="drum-st" d="M${cx-16+k*7} ${cy+8}L${cx-10+k*7} ${cy-8}"/>`;
+  return `<g class="truck">
+    <defs><clipPath id="${id}"><ellipse cx="${cx}" cy="${cy}" rx="12.5" ry="6.6" transform="rotate(-10 ${cx} ${cy})"/></clipPath></defs>
+    <rect class="trk" x="${tx-1}" y="${ty-6}" width="40" height="3.4" rx="1"/>
+    <path class="cw" d="M${tx+3} ${ty-6}l3 -4h2l-1 4zM${tx+22} ${ty-6}l-2 -4h2l2 4z"/>
+    <ellipse class="drum" cx="${cx}" cy="${cy}" rx="12.5" ry="6.6" transform="rotate(-10 ${cx} ${cy})"/>
+    <g clip-path="url(#${id})"><g class="drum-spin">${st}</g></g>
+    <ellipse class="drum-end" cx="${cx-11.6}" cy="${cy+2}" rx="1.8" ry="4" transform="rotate(-10 ${cx} ${cy})"/>
+    <path class="chute" d="M${tx+1} ${ty-11}L${tx-4} ${ty-6.5}"/><rect class="tank" x="${tx+26.6}" y="${ty-15}" width="2.6" height="9" rx="1.2"/>
+    <path class="cab" d="M${tx+30} ${ty-5}V${ty-16}H${tx+35.5}L${tx+39} ${ty-10}V${ty-5}Z"/><path class="vglass" d="M${tx+31.4} ${ty-10.6}V${ty-14.6}H${tx+35}L${tx+37.3} ${ty-10.6}Z"/>
+    <rect class="cw" x="${tx+38}" y="${ty-6}" width="2" height="2.2" rx=".5"/>
+    ${[tx+5,tx+11.5,tx+33].map(w=>`<circle class="tyre" cx="${w}" cy="${ty-.4}" r="3.3"/><circle class="hub" cx="${w}" cy="${ty-.4}" r="1.2"/>`).join('')}
+  </g>`;
+}
+function tbm(x,y){
+  let sp=''; for(let k=0;k<6;k++){ const a=k*Math.PI/3; sp+=`M${x+9} ${y}L${f1(x+9+Math.cos(a)*5.2)} ${f1(y+Math.sin(a)*5.2)}`; }
+  return `<g class="tbm">
+    <rect class="trk" x="${x-30}" y="${y+3}" width="18" height="2" rx="1"/><rect class="gantry" x="${x-29}" y="${y-4}" width="16" height="7" rx="1"/>
+    <path class="hook" d="M${x-28} ${y-1}H${x-14}M${x-24} ${y-4}V${y+3}M${x-19} ${y-4}V${y+3}"/><circle class="hub" cx="${x-27}" cy="${y+5}" r="1.3"/><circle class="hub" cx="${x-15}" cy="${y+5}" r="1.3"/>
+    <rect class="cab" x="${x-12}" y="${y-6.5}" width="18" height="13" rx="2"/><path class="hook" d="M${x-7} ${y-6.5}V${y+6.5}M${x-2} ${y-6.5}V${y+6.5}"/>
+    <circle class="lamp" cx="${x+4}" cy="${y-4}" r="1"/>
+    <circle class="cutter" cx="${x+9}" cy="${y}" r="6.4"/><g class="cut-spin" style="transform-origin:${x+9}px ${y}px"><path class="cut-sp" d="${sp}"/><circle class="cut-t" cx="${x+9}" cy="${y-4.4}" r=".9"/><circle class="cut-t" cx="${x+9}" cy="${y+4.4}" r=".9"/></g>
+    <circle class="hub" cx="${x+9}" cy="${y}" r="1.6"/>
+  </g>`;
+}
 function siteSvg(p,f,B={}){
   const fl=p.fl, upf=p.upf, UW=20, FH=16, pad=6, bw=upf*UW+pad*2;
   const sideL=64, sideR=38, roofH=13, top=34, gY=top+fl*FH, pitD=14, H=gY+pitD+6, W=sideL+bw+sideR, x0=sideL, x1=x0+bw;
@@ -1753,22 +1853,23 @@ function siteSvg(p,f,B={}){
   if(!B.noSky) s.push(`<rect class="soil" x="0" y="${gY}" width="${W}" height="${H-gY}"/>`);
   if(f<PH.frame[0]){
     const px0=x0-6, pw=bw+12, d=pitD*dig;
-    if(d>0) s.push(`<rect class="pit" x="${px0}" y="${gY}" width="${pw}" height="${d.toFixed(1)}"/>`);
+    s.push(`<rect class="pit" x="${px0}" y="${gY}" width="${pw}" height="${d.toFixed(1)}"/>`);
     if(found>0){
       s.push(`<path class="rebar" d="${Array.from({length:Math.floor(pw/5)},(_,k)=>`M${px0+2+k*5} ${gY+pitD-6}v5`).join('')}M${px0+1} ${gY+pitD-3}H${px0+pw-1}"/>`);
       const ch=found>.4?(found-.4)/.6*(pitD-2):0;
       if(ch>0) s.push(`<rect class="conc" x="${px0}" y="${(gY+pitD-ch).toFixed(1)}" width="${pw}" height="${ch.toFixed(1)}"/>`);
     }
-    if(dig>0) s.push(`<path class="pile" d="M14 ${gY}Q22 ${gY-10*dig-2} ${30} ${gY}Z"/>`);
+    if(dig>0||f<PH.frame[0]) s.push(`<path class="pile" d="M36 ${gY}Q46 ${f1(gY-10*dig-2)} 56 ${gY}Z"/>`);
   }
   s.push(B.noSky?`<line class="gnd" x1="${x0-12}" y1="${gY}" x2="${x1+12}" y2="${gY}"/>`:`<line class="gnd" x1="0" y1="${gY}" x2="${W}" y2="${gY}"/>`);
   if(p.d==='sea'&&!B.noSky){ let w=`M0 ${gY+10}`; for(let x=0;x<W;x+=10) w+=` q2.5 -3 5 0 t5 0`; s.push(`<path class="sea" d="${w}"/>`); }
 
   /* brick infill with window openings */
   for(let i=0;i<(done?0:fl);i++){   /* once handed over the plaster covers all of it */
-    const h=clamp(wallF-i,0,1)*FH; if(h<=0) break;
+    const h=clamp(wallF-i,0,1)*FH; if(h<=0&&(i>frameN||f<PH.wall[0])) break;
     const y=fy(i)+FH-h;
     s.push(`<rect class="brick" x="${x0}" y="${y.toFixed(1)}" width="${bw}" height="${h.toFixed(1)}"/>`);
+    if(h<=0) break;   /* the next course is already there at zero height, so it grows in smoothly */
     if(h>=FH-1) for(let c=0;c<upf;c++) s.push(`<rect class="hole" x="${winX(c)}" y="${fy(i)+4}" width="${UW-6}" height="${FH-8}"/>`);
   }
   /* RC frame: columns and slabs; the floor in progress has timber formwork and starter bars */
@@ -1796,14 +1897,15 @@ function siteSvg(p,f,B={}){
   }
   /* plaster from the top down, windows go in with it */
   for(let i=fl-1;i>=0;i--){
-    const k=fl-1-i, h=clamp(plF-k,0,1)*FH; if(h<=0) break;
+    const k=fl-1-i, h=clamp(plF-k,0,1)*FH; if(h<=0&&f<PH.plaster[0]) break;
     s.push(`<rect class="fac" x="${x0}" y="${fy(i)}" width="${bw}" height="${h.toFixed(1)}"/>`);
+    if(h<=0) break;
     if(h>=FH-1){
       s.push(`<rect class="slab-p" x="${x0-2}" y="${fy(i)}" width="${bw+4}" height="2"/>`);
       for(let c=0;c<upf;c++){
         const u=i*upf+c, own=devIdx[u]<0, wx=winX(c), wy=fy(i)+4;
         if(done){
-          s.push(`<rect class="w ${own?'o':'m'}" data-i="${u}" style="animation-delay:${c*70}ms" x="${wx}" y="${wy}" width="${UW-6}" height="${FH-8}" rx="1"/>`);
+          s.push(`<rect class="w ${own?'o':'m'}" data-i="${u}" x="${wx}" y="${wy}" width="${UW-6}" height="${FH-8}" rx="1"/>`);
         } else s.push(`<rect class="glass" style="animation-delay:${c*70}ms" x="${wx}" y="${wy}" width="${UW-6}" height="${FH-8}" rx="1"/><line class="mull" x1="${wx+(UW-6)/2}" y1="${wy}" x2="${wx+(UW-6)/2}" y2="${wy+FH-8}"/>`);
         s.push(`<rect class="sill" x="${wx-1}" y="${wy+FH-8}" width="${UW-4}" height="1.5"/>`);
       }
@@ -1815,23 +1917,24 @@ function siteSvg(p,f,B={}){
   /* scaffold with the green safety net */
   if(!done&&f>=PH.scaf[0]&&f<PH.scaf[1]){
     const sx0=x0-6, sx1=x1+6, st=ry-4;
-    if(f>=PH.net[0]&&f<PH.net[1]) s.push(`<rect class="net" x="${sx0}" y="${st}" width="${sx1-sx0}" height="${gY-st}"/>`);
+    if(f>=PH.net[0]&&f<PH.net[1]) s.push(`<rect class="net scf" x="${sx0}" y="${st}" width="${sx1-sx0}" height="${gY-st}"/>`);
     let d=''; for(let x=sx0;x<=sx1+.1;x+=(sx1-sx0)/Math.max(2,upf*2)) d+=`M${x.toFixed(1)} ${st}V${gY}`;
     for(let i=0;i<=fl;i++) d+=`M${sx0} ${gY-i*FH}H${sx1}`;
-    s.push(`<path class="pipe" d="${d}"/>`);
+    s.push(`<path class="pipe scf" d="${d}"/>`);
     const lv1=Math.max(1,Math.min(fl,Math.ceil(fl-plF))), lv2=Math.max(1,Math.min(fl,lv1+1));
     s.push(worker(sx0+3,gY-(lv1-1)*FH,bw*.6,5.2,0)+worker(sx0+bw*.4,gY-(lv2-1)*FH,bw*.5,6.4,-2));
   }
   /* crane, after the foundation until the roof is on */
-  const craneOn=last&&!done&&f>=PH.found[0]&&f<PH.roof[1]-.02;
+  const craneOn=last&&!done&&f>=PH.found[0]&&f<PH.roof[1]+.04, craneOut=f>=PH.roof[1]-.02;   /* lowered away once the roof is on */
   if(craneOn){
+    s.push(`<g class="crane${craneOut?' leave':''}">`);
     const mx=x1+16, jy=8, pick=x1+7, drop=x0+bw/2, topY=f<PH.frame[0]?gY+4:gY-Math.min(fl,frameF)*FH;
     const lo=gY-12-jy, hi=6, dr=Math.max(hi+4,topY-11-jy);
     s.push(`<rect class="crnm" x="${mx-2}" y="${jy}" width="4" height="${gY-jy}"/><path class="crn-l" d="${Array.from({length:Math.floor((gY-jy)/8)},(_,k)=>`M${mx-2} ${jy+k*8}L${mx+2} ${jy+k*8+8}`).join('')}"/>`);
     s.push(`<line class="crn" x1="${x0-8}" y1="${jy}" x2="${mx+18}" y2="${jy}"/><line class="crn" x1="${mx}" y1="${jy-7}" x2="${x0-8}" y2="${jy}"/><line class="crn" x1="${mx}" y1="${jy-7}" x2="${mx+18}" y2="${jy}"/><rect class="cw" x="${mx+10}" y="${jy}" width="8" height="6"/><rect class="cabin" x="${mx-5}" y="${jy+2}" width="5" height="5"/>`);
     const loadCls=f<PH.frame[0]?'load':(Math.floor(frameF*3)%2?'load-r':'load-f');
     s.push(`<g clip-path="url(#cab)"><g class="trol" style="--dx:${(drop-pick).toFixed(1)}px"><rect class="cw" x="${pick-3}" y="${jy-1}" width="6" height="3"/>
-      <g class="hoist" style="--lo:${lo}px;--hi:${hi}px;--dr:${dr.toFixed(1)}px"><line class="hook" x1="${pick}" y1="${jy-400}" x2="${pick}" y2="${jy+2}"/><path class="hook" d="M${pick-4} ${jy+5}L${pick} ${jy+2}L${pick+4} ${jy+5}"/><rect class="load ${loadCls}" x="${pick-6}" y="${jy+5}" width="12" height="4"/></g></g></g>`);
+      <g class="hoist" style="--lo:${lo}px;--hi:${hi}px;--dr:${dr.toFixed(1)}px"><line class="hook" x1="${pick}" y1="${jy-400}" x2="${pick}" y2="${jy+2}"/><path class="hook" d="M${pick-4} ${jy+5}L${pick} ${jy+2}L${pick+4} ${jy+5}"/><rect class="load ${loadCls}" x="${pick-6}" y="${jy+5}" width="12" height="4"/></g></g></g></g>`);
   }
   /* crew on the working level during frame and walls */
   if(!done&&f>=PH.frame[0]&&f<PH.scaf[0]){
@@ -1840,18 +1943,20 @@ function siteSvg(p,f,B={}){
     if(wallF<frameF-.3) s.push(worker(x0+bw*.5,gY-Math.floor(wallF)*FH,bw*.4,5.6,-1.5));
     s.push(`<circle class="spark" cx="${x1-4}" cy="${wyTop-3}" r="2.2"/><circle class="spark s2" cx="${x0+6}" cy="${wyTop-4}" r="1.6"/>`);
   }
-  /* excavator while digging */
-  if(first&&!done&&f<PH.dig[1]){
-    const ex=30, ey=gY, sx=ex+18, sy=ey-11;
-    s.push(`<g class="exc"><rect class="trk" x="${ex}" y="${ey-5}" width="24" height="5" rx="2.5"/><rect class="cab" x="${ex+3}" y="${ey-15}" width="14" height="10" rx="1.5"/><rect class="sky" x="${ex+9}" y="${ey-13}" width="6" height="4"/>
-      <g class="arm" style="transform-origin:${sx}px ${sy}px"><path class="boom" d="M${sx} ${sy}L${sx+18} ${sy-8}L${sx+28} ${ey+4}"/><path class="bucket" d="M${sx+25} ${ey+2}h7l-2 5h-5z"/></g></g>`);
-  }
+  /* excavator while digging: scoops in the pit, swings up and drops the spoil on the heap beside it */
+  /* pile drilling rig in the pit before the raft is poured */
+  if(first&&!done&&f>=PH.found[0]&&f<PH.frame[0]&&found<.4) s.push(pileRig(x0+bw*.55,gY+pitD));
   /* concrete mixer for the foundation and every slab pour */
   if(first&&!done&&f>=PH.found[0]&&f<PH.frame[1]){
     const tx=14, ty=gY-4;
-    s.push(`<g class="truck"><rect class="trk" x="${tx}" y="${ty-6}" width="28" height="4" rx="1"/><rect class="cab" x="${tx+28}" y="${ty-12}" width="9" height="10" rx="1.5"/><rect class="sky" x="${tx+31}" y="${ty-10}" width="4.5" height="3.5"/>
-      <ellipse class="drum" cx="${tx+13}" cy="${ty-12}" rx="12" ry="6"/><ellipse class="drum-s" cx="${tx+13}" cy="${ty-12}" rx="12" ry="6"/>
-      <circle class="whl" cx="${tx+6}" cy="${ty}" r="3"/><circle class="whl" cx="${tx+22}" cy="${ty}" r="3"/><circle class="whl" cx="${tx+33}" cy="${ty}" r="3"/></g>`);
+    s.push(mixerTruck(tx,ty));
+    /* pump boom from the mixer while concrete goes in: the raft, then each slab as it is closed */
+    const pourF=f<PH.frame[0]?found>.4:frameFrac>.7&&frameN<fl;
+    if(pourF){
+      const py=f<PH.frame[0]?gY+pitD-6:fy(frameN)+.5, ex=x0+bw*.45, ky=Math.min(gY-24,py-10);
+      const d=`M${tx+24} ${ty-16}L${x0-12} ${ky.toFixed(1)}L${ex.toFixed(1)} ${ky.toFixed(1)}L${ex.toFixed(1)} ${py.toFixed(1)}`;
+      s.push(`<path class="pump" d="${d}"/><path class="pump-f" d="${d}"/>`);
+    }
   }
   /* dust while digging and pouring */
   if(!done&&f<PH.frame[1]) for(let k=0;k<3;k++) s.push(`<circle class="dust" style="animation-delay:${k*.9}s" cx="${x0+10+k*(bw-20)/2}" cy="${gY-3}" r="2.4"/>`);
@@ -1865,8 +1970,11 @@ function siteSvg(p,f,B={}){
     let tri=''; const n=Math.max(5,Math.floor((bw+10)/7));
     for(let k=0;k<n;k++){ const tx=x0-4+k*((bw+8)/n); tri+=`<path class="${k%2?'bt2':'bt1'}" style="animation-delay:${k*90}ms" d="M${tx.toFixed(1)} ${ry+1}l3.2 6l3.2 -6z"/>`; }
     s.push(`<line class="hook" x1="${x0-5}" y1="${ry+1}" x2="${x1+5}" y2="${ry+1}"/><g class="bunt">${tri}</g>`);
+    if(last) for(let k=0;k<14;k++){ const a=(k*137.5)%360*Math.PI/180, r=26+(k*29)%30;   /* confetti, plays once as the keys are handed over, one burst per site */
+      s.push(`<rect class="conf c${k%3}" style="--cx:${(Math.cos(a)*r).toFixed(1)}px;--cy:${(Math.abs(Math.sin(a))*r*.6+20).toFixed(1)}px;--cr:${(k*97)%540-270}deg;animation-delay:${(k%5)*80}ms" x="${(x0+bw/2-1.5).toFixed(1)}" y="${ry-roofH-6}" width="3" height="2"/>`); }
     const fx=x0+bw/2; s.push(`<line class="hook" x1="${fx}" y1="${ry-roofH}" x2="${fx}" y2="${ry-roofH-12}"/><path class="flag" d="M${fx} ${ry-roofH-12}h9l-2.5 2.6l2.5 2.6h-9z"/>`);
   }
+  if(first&&!done&&f<PH.dig[1]) s.push(excavator(8,gY));   /* in front of the hoarding, reaching over it */
   if(B.raw) return {W,H,bw,body:s.join('')};
   return `<svg class="bsvg live" viewBox="0 0 ${W} ${H}" width="${W*3}" height="${H*3}" aria-hidden="true">${s.join('')}</svg>`;
 }
@@ -1903,22 +2011,41 @@ function drawPic(){
   const building=p.status==='build', f=building?p.prog/p.months:1;
   const k=building?`${p.id}|b|${f.toFixed(4)}|${p.stalled?1:0}|${p.pend?1:0}`:`${p.id}|done|${p.o}`;
   if(el._k===k) return;
-  const m=picModel(p);
-  el._k=k; const seen=shapeKeys(el); el.innerHTML=siteMulti(m,f); syncLoops(el,seen);
+  const m=picModel(p), html=siteMulti(m,f), shape=`${p.id}|${m.fl}|${m.upf}|${m.blocks||1}`, svg=el.firstElementChild;
+  el._k=k;
+  if(svg&&el._shape===shape){ const t=document.createElement('template'); t.innerHTML=html; svgMorph(svg,t.content.firstElementChild); syncLoops(el,false); }
+  else { el._shape=shape; el.innerHTML=html; syncLoops(el,true); }
 }
-/* The site picture is redrawn as work progresses; looping animations (crane, crew, trucks) would restart
-   from frame 0 on every redraw. Pin each looping animation to the page clock so a redraw carries on mid-motion. */
-/* One-shot entrances (a window or pane fading in) should play only for shapes that are new in this redraw;
-   shapes that were already on screen jump straight to their end state. */
-const shapeKey=n=>`${n.classList.contains('glass')?'g':'w'}|${n.parentElement?.closest('[transform]')?.getAttribute('transform')||''}|${n.getAttribute('x')}|${n.getAttribute('y')}`;
-function shapeKeys(el){ const s=new Set(); el.querySelectorAll('rect.w,rect.glass').forEach(n=>s.add(shapeKey(n))); return s; }
-function syncLoops(el,seen){
+/* The site is patched in place rather than rebuilt: shapes that are still there keep their DOM node, so their
+   size changes glide (CSS transitions on x/y/width/height/d), looping motion carries on and one-shot entrances
+   (a slab poured, a column cast, a pane fitted, confetti) play only for shapes that are new this second.
+   Children are matched by tag + class + their order among siblings of that tag and class, which stays
+   stable as a building grows (new floors, courses and panes are only ever added after the ones before). */
+function svgKeys(n){ const c={}, out=[]; for(const ch of n.children){ const b=ch.tagName+'.'+(ch.getAttribute('class')||''); c[b]=(c[b]||0)+1; out.push(b+'#'+c[b]); } return out; }
+function svgMorph(from,to){
+  const fa=from.attributes, ta=to.attributes;
+  for(let i=fa.length-1;i>=0;i--){ const n=fa[i].name; if(!to.hasAttribute(n)) from.removeAttribute(n); }
+  for(let i=0;i<ta.length;i++){ const a=ta[i]; if(from.getAttribute(a.name)!==a.value) from.setAttribute(a.name,a.value); }
+  if(!to.firstElementChild){ if(from.textContent!==to.textContent) from.textContent=to.textContent; return; }
+  const fk=svgKeys(from), old=new Map(); [...from.children].forEach((n,i)=>old.set(fk[i],n));
+  const tk=svgKeys(to), tc=[...to.children], keep=new Set(tk);
+  for(const [key,n] of old) if(!keep.has(key)){ n.remove(); old.delete(key); }   /* drop first, so kept nodes never move */
+  let cur=from.firstElementChild;
+  tc.forEach((t,i)=>{
+    const f=old.get(tk[i]);
+    if(f){ if(f!==cur) from.insertBefore(f,cur); else cur=cur.nextElementSibling; svgMorph(f,t); }
+    else from.insertBefore(t,cur);
+  });
+}
+/* Looping animations (crane, crew, trucks) are pinned to the page clock so they stay in step whatever
+   redraws; after a full rebuild one-shot entrances jump to their end so opening the site doesn't replay them. */
+function syncLoops(el,fresh){
   if(!el.getAnimations) return;
   const now=document.timeline?.currentTime;
   for(const a of el.getAnimations({subtree:true})){
     try{
-      if(a.effect?.getTiming().iterations===Infinity){ if(now!=null) a.currentTime=now; }
-      else if(seen&&seen.has(shapeKey(a.effect.target))) a.finish();
+      if(a.effect?.getTiming().iterations===Infinity){ if(now!=null&&a.currentTime!==now) a.currentTime=now; }
+      else if(fresh&&a.effect?.target) a.finish();
     }catch(e){}
   }
 }
@@ -2353,7 +2480,7 @@ function infraSvg(p,f){
     const fx=I.dir==='h'?W*f:130;
     if(I.crane&&f<.92){ const mx=I.crane, jy=14, jx0=mx<130?mx-6:mx-150, jx1=mx<130?mx+150:mx+6;
       s.push(`<rect class="crnm" x="${mx-2}" y="${jy}" width="4" height="${g-jy}"/><line class="crn" x1="${jx0}" y1="${jy}" x2="${jx1}" y2="${jy}"/><g class="hk"><line class="hook" x1="${(mx+130)/2}" y1="${jy}" x2="${(mx+130)/2}" y2="${jy+30}"/><rect class="load load-f" x="${(mx+130)/2-6}" y="${jy+30}" width="12" height="4"/></g>`); }
-    if(t==='tunel'&&f<1){ const x=63+144*f; s.push(`<rect class="cab" x="${(x-6).toFixed(1)}" y="104" width="10" height="10" rx="2"/><circle class="drum-s" cx="${(x+5).toFixed(1)}" cy="109" r="5"/>`); }
+    if(t==='tunel'&&f<1) s.push(tbm(f1(54+144*f),110));
     if(I.dir==='h'&&t!=='tunel') s.push(`<rect class="cab" x="${Math.max(0,fx-14).toFixed(1)}" y="${t==='havali'?114:t==='kopru'?82:76}" width="14" height="9" rx="1.5"/><circle class="whl" cx="${Math.max(3,fx-10).toFixed(1)}" cy="${t==='havali'?124:t==='kopru'?92:86}" r="2.5"/>`);
     for(let k=0;k<3;k++) s.push(worker(Math.max(4,Math.min(W-30,(I.dir==='h'?fx-40:60)+k*22)),t==='kopru'?92:t==='otoban'?86:g,22,4+k*.9,-k));
     for(let k=0;k<3;k++) s.push(`<circle class="dust" style="animation-delay:${k*.9}s" cx="${Math.max(6,Math.min(W-6,(I.dir==='h'?fx:90)+k*28-20))}" cy="${g-3}" r="2.6"/>`);
