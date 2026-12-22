@@ -516,6 +516,8 @@ for (const lang of ['tr', 'en']) {
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => {
     clearInterval(window.__kkTimer); S.cash = 1e9; S.auto = true; S.crew = { kalfa: 6, usta: 4, robot: 50 };
+    // a small plot that stays on the table: plot size follows cash, so one drawn now would be too big to hit the floor
+    S.cash = 0.01; S.listings = [genListing()]; S.listings[0].ttl = 1e6; S.cash = 1e9;
     let p = null;
     for (let i = 0; i < 200 && !p; i++) { step(); p = S.projects.find(x => x.status === 'build'); }
     const id = p.id; let secs = 0; render();
@@ -808,6 +810,80 @@ for (const lang of ['tr', 'en']) {
   const ok = r.wipe && r.refound && !errors.length;
   console.log(`[dailyreset] full wipe rescales tasks=${r.wipe}, refound rescales unclaimed=${r.refound}`);
   if (!ok) { console.error('[dailyreset] daily task reset check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
+// Plot size follows cash: a plot has as many blocks as cash pays for (at least one), capped by what crews build in MIN_SECS.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.lv = 8; S.crew = { kalfa: 6, usta: 4, kalip: 3, pompa: 60 };
+    const cost = l => unitsOf(l) * unitCost(l.d), bU = l => floorsOf(l) * l.upf;
+    S.cash = 0.01; const poor = Array.from({ length: 20 }, genListing).every(l => l.blocks === 1);
+    S.cash = 1e5; const mid = Array.from({ length: 20 }, genListing);
+    const fits = mid.every(l => l.blocks === 1 || cost(l) <= S.cash + 1e-6) && mid.some(l => l.blocks > 1);
+    S.cash = 1e12; const rich = Array.from({ length: 20 }, genListing);
+    const crewCap = rich.every(l => l.blocks === Math.max(1, Math.ceil(m2ps() * MIN_SECS / (bU(l) * 100))));
+    return { poor, fits, crewCap };
+  });
+  const ok = Object.values(r).every(Boolean) && !errors.length;
+  console.log(`[cashplot] ${Object.entries(r).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+  if (!ok) { console.error('[cashplot] plot size by cash check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
+// Rented buildings make new housing builds dearer: +RENT_COST each, capped at RENT_COST_MAX; rent itself is unchanged.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.projects = S.projects.filter(p => !(p.rentN > 0));
+    const c0 = unitCost('sub'), h0 = housingM2();
+    const mk = () => S.projects.push({ id: S.nextId++, status: 'rent', d: 'sub', q: 'std', U: 4, fl: 2, upf: 2, o: 0, rentN: 4, dev: 4, sold: 0, income: 0, spent: 0 });
+    for (let i = 0; i < 10; i++) mk();
+    const ten = Math.abs(unitCost('sub') / c0 - (1 + 10 * RENT_COST)) < 1e-9;
+    const p = S.projects[S.projects.length - 1], rentSame = Math.abs(rentOf(p) - 4 * priceOf(p) * RENT_M * (1 + E('rentm')) * megaMul('rent')) < 1e-9;
+    const tenderSame = Math.abs(housingM2() - h0) < 1e-12;
+    for (let i = 0; i < 500; i++) mk();
+    const cap = Math.abs(unitCost('sub') / c0 - RENT_COST_MAX) < 1e-9 && /rent \+200%/.test(rentCostTag());
+    return { ten, rentSame, tenderSame, cap };
+  });
+  const ok = Object.values(r).every(Boolean) && !errors.length;
+  console.log(`[rentcost] ${Object.entries(r).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+  if (!ok) { console.error('[rentcost] rent portfolio build cost check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
+// Night watchman: each level waits for a firm level (WATCH_LV); the card shows the level needed, buying is refused
+// until then, and it works once the firm gets there.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(500);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer);
+    S.cash = 1e15; S.lv = 9; S.up.watch = 2; render();
+    const btn = () => document.querySelector('[data-a="buy"][data-id="watch"]');
+    const gated = btn().disabled && /Lv 10/.test(btn().textContent);
+    btn().disabled = false; btn().click(); const refused = up('watch') === 2;
+    S.lv = 10; render(); const open = !btn().disabled; btn().click(); const bought = up('watch') === 3 && offCap() === 4 * 3600;
+    return { gated, refused, open, bought, need: WATCH_LV.join(',') };
+  });
+  const ok = r.gated && r.refused && r.open && r.bought && !errors.length;
+  console.log(`[watchman] firm levels ${r.need}: lv 3 gated at firm lv 9=${r.gated}, refused=${r.refused}, open at lv 10=${r.open}, bought=${r.bought}`);
+  if (!ok) { console.error('[watchman] Night watchman level gate check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
 await browser.close();

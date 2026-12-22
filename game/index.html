@@ -1094,6 +1094,8 @@ const pc=v=>LANG==='en'?(Math.round(v*1000)/10)+'%':'%'+DEC((Math.round(v*1000)/
 const nr=v=>DEC((Math.round(v*10)/10).toString());
 /* Hours the firm keeps working while the game is closed, by Night watchman level. */
 const OFF_H=[1,2,3,4,6,8,10,12,16,24];
+/* Firm level needed to buy each Night watchman level (index = level being bought), so long absences come late. */
+const WATCH_LV=[0,3,6,10,14,18,23,28,34,40];
 const UPG=[
   {id:'talk',cat:'neg',name:T('Tatlı dilli emlakçı','Smooth-talking agent'),c0:3,g:2.8,what:T('Ev sahipleri daha düşük orana razı olur; ihale komisyonu da daha cömert kâr payı verir.','Owners settle for a lower share, and the tender commission allows a fatter margin.'),eff:L=>dim(L,1,6),show:v=>v?T(`−${nr(v)} puan`,`−${nr(v)} pts`):T('yok','none')},
   {id:'scout',house:1,cat:'neg',name:T('Mahalle gözcüsü','Neighbourhood scout'),c0:2,g:2.9,what:T('1. seviye ev sahibinin mizacını, 2. seviye alt sınırını gösterir; sonraki her seviye ev sahiplerine +1 sabır kazandırır.','Lv. 1 reveals the owner\'s temper, Lv. 2 their bottom line; each level after gives owners +1 patience.'),eff:L=>L,show:v=>v<1?T('yok','none'):v<2?T('mizaç','temper'):v<3?T('mizaç, alt sınır','temper, bottom line'):T(`mizaç, alt sınır, +${v-2} sabır`,`temper, bottom line, +${v-2} patience`)},
@@ -1108,7 +1110,7 @@ const UPG=[
   {id:'presale',house:1,cat:'sale',name:T('Maket ve ön satış ekibi','Model & pre-sales team'),c0:2,g:2.9,what:T('Maketten satış fiyatı piyasa fiyatına yaklaşır (başlangıç %70).','Off-plan sale price gets closer to market price (starts at 70%).'),eff:L=>dim(L,.05,.25),show:v=>T(`maketten ${pc(.7+v)}`,`off-plan ${pc(.7+v)}`)},
   {id:'rentm',house:2,cat:'sale',name:T('Kira yönetim şirketi','Letting agency'),c0:4,g:2.9,what:T('Kira gelirleri artar.','Rent income goes up.'),eff:L=>dim(L,.06,.6),show:v=>T(`+${pc(v)} kira`,`+${pc(v)} rent`)},
   {id:'pr',cat:'fin',name:T('Halkla ilişkiler','Public relations'),c0:5,g:3.0,what:T('Her anahtar tesliminde ek itibar.','Extra Reputation on every handover.'),eff:L=>L,show:v=>T(`teslimde +${v} itibar`,`+${v} Reputation on handover`)},
-  {id:'watch',cat:'fin',max:OFF_H.length-1,name:T('Gece bekçisi','Night watchman'),c0:4,g:2.9,what:T('Oyun kapalıyken firma daha uzun süre çalışır ve kazanır.','The firm keeps working and earning for longer while the game is closed.'),eff:L=>OFF_H[Math.min(L,OFF_H.length-1)],show:v=>T(`kapalıyken ${v} saat`,`${v} ${v===1?'hour':'hours'} away`)}
+  {id:'watch',cat:'fin',max:OFF_H.length-1,lvReq:L=>WATCH_LV[Math.min(L+1,WATCH_LV.length-1)],name:T('Gece bekçisi','Night watchman'),c0:4,g:3.4,what:T('Oyun kapalıyken firma daha uzun süre çalışır ve kazanır.','The firm keeps working and earning for longer while the game is closed.'),eff:L=>OFF_H[Math.min(L,OFF_H.length-1)],show:v=>T(`kapalıyken ${v} saat`,`${v} ${v===1?'hour':'hours'} away`)}
   /* Construction technologies: locked until the institute researches them (u.inst), priced from when they unlock (instC0),
      effects through megaMul (mk, sg = sign) except i_prefab (taps) and i_deprem (off-plan price). */
   ,{id:'i_beton',cat:'tech',inst:'scc',mk:'cost',sg:-1,name:T('Akıllı beton santrali','Smart batching plant'),get c0(){return instC0(this.id);},g:2.6,what:T('İnşaat maliyeti düşer.','Build cost goes down.'),eff:L=>dim(L,.02,.10),show:v=>T(`−${pc(v)} maliyet`,`−${pc(v)} cost`)},
@@ -1141,6 +1143,8 @@ const upMax=u=>upLocked(u)||(u.max!=null&&up(u.id)>=u.max);
    at lv 20–25) and the crews already run 4–18× faster than any site can use. So the upgrades that only help housing
    haggling, off-plan sales, material swings or raw crew speed leave the list (levels bought keep working, and they
    come back after a refound drops the firm below TENDER_LV). The letting agency stays while rent comes in. */
+/* Firm level the next level of u waits for (0 = none). */
+const upWait=u=>{ const n=u.lvReq&&!upMax(u)?u.lvReq(up(u.id)):0; return n>firmLv()?n:0; };
 const upgOn=u=>!upLocked(u)&&(!u.house||firmLv()<TENDER_LV||(u.house===2&&rentRate()>0));
 const presellK=()=>Math.min(0.95,0.7+E('presale')+E('i_deprem'));
 const RANKS=[[0,T('Mahalle müteahhidi','Neighbourhood developer')],[50,T('İlçe müteahhidi','District developer')],[150,T('Şehir müteahhidi','City developer')],[500,T('Silüet kralı','Skyline king')],[1500,T('Holding baronu','Holding baron')]];
@@ -1359,7 +1363,19 @@ function rebuildCompany(){
   save(); setTab('game'); render();
 }
 const COST_K=1.15;   // global build-cost level (difficulty)
-const unitCost=d=>DISTRICTS[d].cost*COST_K*(1-E('supp'))*matF()*megaMul('cost');
+/* Housing build costs follow the market most of the way (market^0.7): before, sale prices tripled with the market
+   while costs stayed flat, so a plot brought ~9× its build cost. Now ~1.7× early, ~3–4.5× later.
+   Tender and mega prices still read the flat cost (housingM2). */
+const HOUSE_CM=0.7;
+/* Onur (2026-12): rent stays as it is; new builds get dearer instead. Every rented building in the portfolio makes
+   the next housing builds RENT_COST (2 %) dearer, up to RENT_COST_MAX (×3), so a big rent portfolio no longer funds
+   the site for free. Selling buildings or a refound brings costs back down. */
+const RENT_COST=0.02, RENT_COST_MAX=3;
+const rentedN=()=>S.projects.reduce((n,p)=>n+(p.rentN>0&&p.kind!=='tender'?1:0),0);
+const costRent=()=>Math.min(RENT_COST_MAX,1+RENT_COST*rentedN());
+const rentCostTag=()=>{ const k=costRent(); return k>1.005?` <small title="${T('Kiradaki binaların yeni inşaatları pahalılaştırıyor','Your rented buildings make new builds dearer')}">${T(`kira +%${Math.round((k-1)*100)}`,`rent +${Math.round((k-1)*100)}%`)}</small>`:''; };
+const costMkt=()=>Math.pow(Math.max(1,S.market),HOUSE_CM)*costRent();
+const unitCost=d=>DISTRICTS[d].cost*COST_K*(1-E('supp'))*matF()*megaMul('cost')*costMkt();
 const floorsOf=l=>l.fl+Math.floor(E('arch')+1e-9);
 const MIN_SECS=45;
 const unitsOf=l=>floorsOf(l)*l.upf*(l.blocks||1);
@@ -1388,13 +1404,18 @@ function pickDistrict(){
 /* Company level: every delivered flat is experience. Higher levels bring bigger parcels — endlessly. */
 /* Experience to the next level grows faster than project size (~L²), so each level takes a little longer than the
    last. v3.1 raised it 15 % so ad boosts matter more: a no-ad bot reaches level 10 at ~52 min, 20 at ~3.4 h,
-   40 at ~23 h; one Speed ×2 ad every 15 min gets to 40 ~35 % sooner (v2.6: 33 min, 61 min, 77 min). */
-const lvlNeed=L=>Math.round(23*L*L*Math.pow(1.07,L-1));
+   40 at ~23 h; one Speed ×2 ad every 15 min gets to 40 ~35 % sooner (v2.6: 33 min, 61 min, 77 min).
+   Plots sized by cash (v3.3): 23 → 26, bot reaches level 10 at ~1.1 h and 20 at ~2.9 h (cash-bound early, crew-bound later). */
+const lvlNeed=L=>Math.round(26*L*L*Math.pow(1.07,L-1));
 const firmLv=()=>S.lv||1;
 const lvFloors=L=>Math.floor((L-1)*1.65);
 const lvUpf=L=>Math.floor((L-1)/2);
 /* Block count is gated by firm level, not by build speed: levels 1–3 are a single low-rise block,
    a second block arrives at level 4, and ~2000-flat sites (around 10 blocks) only appear near level 20. */
+/* Plot size follows your cash (Onur, 2026-12): a plot has as many blocks as your cash pays for (at least one), and
+   no more than your crews build in MIN_SECS. Level sets the floors and flats per floor. Before, blocks were gated by
+   level (blockCap), so cash piled up and never mattered. blockCap still sizes tenders and mega projects (lvRate). */
+const CASH_K=1;
 const blockCap=L=>Math.max(1,Math.floor(1+(L-2)/2));
 function sizeClass(U){ return U<=12?T('Apartman','Apartment block'):U<=30?T('Büyük apartman','Large block'):U<=60?T('Site','Complex'):U<=120?T('Rezidans','Residence'):U<=250?T('Kule','Tower'):U<=1000?T('Gökdelen','Skyscraper'):U<=10000?T('Toplu konut','Housing estate'):U<=100000?T('Uydu kent','Satellite town'):T('Yeni şehir','New city'); }
 const BIG_FLAVOR=T(['Eski fabrika arazisi','Kentsel dönüşüm adası, altı eski bina','Boşaltılmış eski otogar arsası','Kooperatif arazisi, tapular hazır','Sanayi sitesinin taşındığı parsel','Eski askeri lojman alanı','Ana cadde üzerinde köşe ada','Yıkılmış sinema ve pasaj arsası'],['Old factory grounds','Urban renewal block, six old buildings','Vacated old bus terminal plot','Co-op land, deeds ready','Plot left by a relocated industrial park','Former military housing site','Corner block on the main street','Demolished cinema and arcade plot']);
@@ -1403,11 +1424,12 @@ function gainXp(n){
   while(S.xp>=lvlNeed(firmLv())){ S.xp-=lvlNeed(firmLv()); S.lv=firmLv()+1;
     if(S.inst){ const nx=INST.find(x=>x.lv===S.lv&&!S.inst.got.includes(x.id)); if(nx) addLog(T(`Enstitüde yeni araştırma açıldı: ${nx.name}.`,`New research at the institute: ${nx.name}.`),'good'); }
     if(S.lv===TENDER_LV){ addLog(T('Devlet ihaleleri açıldı! Konut dönemi bitti: yeni parsel gelmeyecek, şantiyen artık okul, köprü, baraj, havalimanı gibi kamu projelerine çalışacak.','Government tenders unlocked! Housing is over: no more plots, your site now builds public works: schools, bridges, dams, airports.'),'good'); refillTenders(); dailyRefit(); }
-    const L=S.lv, D=DISTRICTS.sub; if(!houseOn()){ addLog(T(`Firma seviyesi ${L}! İhaleler büyüyor.`,`Firm level ${L}! Tenders get bigger.`),'good'); continue; } addLog(T(`Firma seviyesi ${L}! Artık daha büyük projeler geliyor: ${D.fl[0]+lvFloors(L)}–${D.fl[1]+lvFloors(L)} kat, kat başına ${Math.min(6,D.upf[0]+lvUpf(L))}–${Math.min(6,D.upf[1]+lvUpf(L))} daire${blockCap(L)>1?`, en fazla ${blockCap(L)} blok`:''}.`,`Firm level ${L}! Bigger projects incoming: ${D.fl[0]+lvFloors(L)}–${D.fl[1]+lvFloors(L)} floors, ${Math.min(6,D.upf[0]+lvUpf(L))}–${Math.min(6,D.upf[1]+lvUpf(L))} units per floor${blockCap(L)>1?`, up to ${blockCap(L)} blocks`:''}.`),'good'); }
+    const L=S.lv, D=DISTRICTS.sub; if(!houseOn()){ addLog(T(`Firma seviyesi ${L}! İhaleler büyüyor.`,`Firm level ${L}! Tenders get bigger.`),'good'); continue; } addLog(T(`Firma seviyesi ${L}! Artık daha büyük projeler geliyor: ${D.fl[0]+lvFloors(L)}–${D.fl[1]+lvFloors(L)} kat, kat başına ${Math.min(6,D.upf[0]+lvUpf(L))}–${Math.min(6,D.upf[1]+lvUpf(L))} daire. Blok sayısı kasana bağlı.`,`Firm level ${L}! Bigger projects incoming: ${D.fl[0]+lvFloors(L)}–${D.fl[1]+lvFloors(L)} floors, ${Math.min(6,D.upf[0]+lvUpf(L))}–${Math.min(6,D.upf[1]+lvUpf(L))} units per floor. Block count depends on your cash.`),'good'); }
 }
 function genListing(){
   const d=pickDistrict(),D=DISTRICTS[d],type=pick(Object.keys(TYPES)),T=TYPES[type];
-  const L=firmLv(), fl=ri(D.fl)+lvFloors(L), upf=Math.min(6,ri(D.upf)+lvUpf(L)), blocks=Math.max(1,Math.min(blockCap(L),Math.ceil(m2ps()*MIN_SECS/((fl+Math.floor(E('arch')+1e-9))*upf*100))));
+  const L=firmLv(), fl=ri(D.fl)+lvFloors(L), upf=Math.min(6,ri(D.upf)+lvUpf(L)), bU=(fl+Math.floor(E('arch')+1e-9))*upf,
+    blocks=Math.max(1,Math.min(Math.ceil(m2ps()*MIN_SECS/(bU*100)),Math.floor(S.cash*CASH_K/(bU*unitCost(d))+1e-9)));
   /* The owner's bottom line is a share, but deals are struck in whole flats (rounded up). Keep it at or below
      the last flat count that still leaves a profit of ~3 points, so no plot is a guaranteed loss. */
   const U=(fl+Math.floor(E('arch')+1e-9))*upf*blocks, Pr=estSale(d,'std');
@@ -1994,7 +2016,7 @@ function tenderName(t){
    BOT asks a small investment (YID_K of the contract, payable from cash on hand) and pays back for YID_MONTHS while
    the site is free for housing again: ~1.5–2× housing in total, but spread over ~12 minutes. */
 const TENDER_K=18, YID_K=0.07;
-const housingM2=()=>Math.max(0.002,(0.5*estSale('sub','std')-unitCost('sub'))/100);
+const housingM2=()=>Math.max(0.002,(0.5*estSale('sub','std')-unitCost('sub')/costMkt())/100);
 const tCostM2=()=>Math.max(0.02,housingM2()*TENDER_K);
 const tInv=(t,m)=>m==='yid'?(t.totY||t.total):t.total;
 /* Saved games keep names in the language they were made in. On load, swap landowner, building and tender
@@ -2924,22 +2946,22 @@ function render(){
   /* upgrades */
   { const groups=UPG_CATS.map(([cat])=>[cat,UPG.filter(u=>u.cat===cat&&upgOn(u))]).filter(([,l])=>l.length);
     if(!groups.some(([c])=>c===UPCAT)) UPCAT=groups.length?groups[0][0]:null;
-    const ready=l=>l.filter(u=>!upMax(u)&&S.cash>=upCost(u,up(u.id))).length;
+    const ready=l=>l.filter(u=>!upMax(u)&&!upWait(u)&&S.cash>=upCost(u,up(u.id))).length;
     // one category at a time (chips on top); the other groups stay in the page, hidden, so counts and badges keep working
     out['#upgrades']=(firmLv()>=TENDER_LV?`<p class="note upnote">${T('İhaleler açıldı: yalnızca konuta yarayanlar gizlendi.','Tenders are open: housing-only upgrades are hidden.')}</p>`:'')+`<div class="upchips" role="tablist">${groups.map(([cat,l])=>{ const r=ready(l);
       return `<button class="upchip" role="tab" aria-selected="${cat===UPCAT}" data-a="upcat" data-c="${cat}">${UPG_SHORT[cat]}${r&&cat!==UPCAT?`<i>${r}</i>`:''}</button>`; }).join('')}</div>`
       +groups.map(([cat,list])=>`<div class="upgrp" data-c="${cat}"${cat===UPCAT?'':' hidden'}>`+list.map(u=>{
-      const lvl=up(u.id), c=upCost(u,lvl), mx=upMax(u);
+      const lvl=up(u.id), c=upCost(u,lvl), mx=upMax(u), wt=upWait(u);
       return `<div class="uitem c-${u.cat}${mx?' maxed':''}" title="${esc(u.what)}"><div class="uic" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${UPG_IC[u.id]||UPG_IC[u.cat]}"/></svg></div>
         <div class="ubody"><h4>${u.name}</h4>
         <p class="fx"><span class="lv">${T('Sv','Lv')} ${lvl}</span> ${u.show(u.eff(lvl),lvl)}${mx?'':` <span class="nx">→ ${u.show(u.eff(lvl+1),lvl+1)}</span>`}</p></div>
-        <button class="btn ubuy" data-a="buy" data-id="${u.id}" ${mx||S.cash<c?'disabled':''}>${mx?T('En yüksek','Max'):`<small>${T('Sv','Lv')} ${lvl+1}</small>${fmt(c)}`}</button></div>`}).join('')+'</div>').join(''); }
+        <button class="btn ubuy" data-a="buy" data-id="${u.id}" ${mx||wt||S.cash<c?'disabled':''}>${mx?T('En yüksek','Max'):wt?`<small>${T('Firma','Firm')}</small>${T('Sv','Lv')} ${wt}`:`<small>${T('Sv','Lv')} ${lvl+1}</small>${fmt(c)}`}</button></div>`}).join('')+'</div>').join(''); }
 
   /* log */
   out['#foot']=`<span>${T('Bu şirketin toplam kârı','Total profit this firm')}: <b class="num">${fmt(S.profit)}</b></span>${S.debt>0.05?`·<span>${T('Banka borcu','Bank debt')}: <b class="num">${fmt(S.debt)}</b></span><button class="link" data-a="paydebt">${T('Kasadan öde','Pay from cash')}</button>`:''}`;
   if(D){ out['#daily']=dailyHTML(); const rdy=D.list.filter(c=>c.done&&!c.claimed).length+(D.full&&!D.bonusClaimed?1:0);
     $('#dayBadge').hidden=!rdy; $('#dayBadge').textContent=rdy; }
-  const canBuy=UPG.filter(u=>upgOn(u)&&!upMax(u)&&S.cash>=upCost(u,up(u.id))).length+(megaOpen()&&resS().rp>=resNextCost()?1:0)+(instCanAct()?1:0);
+  const canBuy=UPG.filter(u=>upgOn(u)&&!upMax(u)&&!upWait(u)&&S.cash>=upCost(u,up(u.id))).length+(megaOpen()&&resS().rp>=resNextCost()?1:0)+(instCanAct()?1:0);
   $('#upBadge').hidden=!canBuy; $('#upBadge').textContent=canBuy;
   /* crews store: show what you own plus the next two to unlock */
   const top=CREWS.reduce((a,c,i)=>crewN(c.id)>0?i:a,-1);
@@ -2996,7 +3018,7 @@ function renderNeg(){
     body=`<div class="note">${LANG==='en'?`Deal shaken on. ${esc(l.name)} gets <b>${N.deal.o}</b> ${N.deal.o===1?'unit':'units'}, you get <b>${dev}</b>${N.deal.c?`, plus ${fmt(N.deal.c)} cash today`:''}. The build takes ${buildMonths(fl)} mo at ${fmt(total/buildMonths(fl))} a month.`:`El sıkışıldı. ${esc(l.name)} <b>${N.deal.o}</b> daire alıyor, sen <b>${dev}</b> daire${N.deal.c?`, artı bugün ${fmt(N.deal.c)} nakit`:''}. İnşaat ${buildMonths(fl)} ay sürer, ayda ${fmt(total/buildMonths(fl))}.`}</div>
       <div class="qsel" role="radiogroup" aria-label="${T('İnşaat kalitesi','Build quality')}"><span class="qsel-l">${T('İnşaat kalitesi','Build quality')}</span>
         ${Object.entries(QUAL).map(([k,x])=>{ const pk=dealProfit(l,N.deal.o,N.deal.c,k); return `<button class="qopt${N.q===k?' on':''}" role="radio" aria-checked="${N.q===k}" data-a="qual" data-c="${k}"><b>${x.name}</b><span>${x.fx}</span><em class="${pk>=0?'pos':'neg'}">${T('Beklenen kâr','Expected profit')} ${fmt(pk)}</em></button>`; }).join('')}</div>
-      <div class="proj"><div><span>${T('Senin satışın','Your sales')}</span><b class="num">${fmt(rev)}</b></div><div><span>${T('İnşaat maliyeti','Build cost')}</span><b class="num">${fmt(total)}</b></div>
+      <div class="proj"><div><span>${T('Senin satışın','Your sales')}</span><b class="num">${fmt(rev)}</b></div><div><span>${T('İnşaat maliyeti','Build cost')}${rentCostTag()}</span><b class="num">${fmt(total)}</b></div>
       <div class="tot"><span>${T('Beklenen kâr','Expected profit')}</span><b class="num ${prof>=0?'pos':'neg'}">${fmt(prof)}</b></div></div>
       ${prof<0?`<div class="note warn">${Object.keys(QUAL).some(k=>dealProfit(l,N.deal.o,N.deal.c,k)>=0)?T('Bu kaliteyle zarar edersin. Kârlı bir kalite seç ya da anlaşmayı bozup pazarlığa dön.','You lose money at this quality. Pick one that pays, or call the deal off and go back to haggling.'):T('Bu anlaşma hiçbir kalitede kâr bırakmıyor. Anlaşmayı bozup pazarlığa dönebilirsin.','This deal makes no money at any quality. You can call it off and go back to haggling.')}</div>`
         :short>0.5?`<div class="note">${T(`Kasan inşaatın tamamını karşılamıyor (${fmt(short)} eksik). Farkı inşaat sürerken maketten satışla kapatırsın; maketten satış piyasa fiyatının ${pc(presellK())} kadarını getirir${pl>0.005?` ve beklenen kârdan ${fmt(pl)} düşülmüştür`:''}.`,`Your cash doesn't cover the whole build (${fmt(short)} short). You'll bridge it with off-plan sales during the build, which bring in ${pc(presellK())} of the market price${pl>0.005?`; the expected profit already counts that ${fmt(pl)} discount`:''}.`)}</div>`:''}
@@ -3075,7 +3097,7 @@ function updatePreview(){
     cv.textContent=f==null?T('Nakdin kaç daire ettiği ev sahibinin mizacına bağlı (mahalle gözcüsü gösterir).','How many units cash is worth depends on the owner\'s temper (a scout reveals it).')
       :N.c?T(`Bu nakit ev sahibi için yaklaşık ${nr(f)} daire eder; sana maliyeti ${nr(N.c/estSale(l.d,'std'))} daire.`,`To this owner the cash is worth about ${nr(f)} units; it costs you ${nr(N.c/estSale(l.d,'std'))}.`)
       :T('Nakit eklersen ev sahibi daha az daireye razı olur.','Add cash and the owner settles for fewer units.'); }
-  $('#projBox').innerHTML=`<div><span>${T('Senin satışın','Your sales')}</span><b class="num">${fmt(rev)}</b></div><div><span>${T('İnşaat maliyeti','Build cost')}</span><b class="num">${fmt(total)}</b></div>
+  $('#projBox').innerHTML=`<div><span>${T('Senin satışın','Your sales')}</span><b class="num">${fmt(rev)}</b></div><div><span>${T('İnşaat maliyeti','Build cost')}${rentCostTag()}</span><b class="num">${fmt(total)}</b></div>
     <div><span>${T('Ek ödeme','Sweetener')}</span><b class="num">${N.c?fmt(N.c):'—'}</b></div><div><span>${T('Süre','Duration')}</span><b class="num">${buildMonths(fl)} ${T('ay','mo')}</b></div>`;
   const sl=$('#oSl'); if(sl) sl.style.setProperty('--thc',prof>=0?'var(--ok)':'var(--bad)');
   const vr=$('#oRes'); if(vr){ vr.className='verdict'+(prof<0?' neg':'');
@@ -3577,7 +3599,7 @@ document.addEventListener('click',e=>{
     case 'tstep':{ const r=$('#tB'); if(r){ r.value=+r.value+(+b.dataset.c)*0.5; r.dispatchEvent(new Event('input',{bubbles:true})); } break; }
     case 'upcat': UPCAT=b.dataset.c; render(); break;
     case 'buy':{ const u=UPG.find(x=>x.id===id), lvl=up(id), c=upCost(u,lvl);
-      if(upgOn(u)&&!upMax(u)&&S.cash>=c){S.cash-=c;S.up[id]=lvl+1;emit('upgrade');addLog(T(`Alındı: ${u.name} (seviye ${S.up[id]}).`,`Bought: ${u.name} (level ${S.up[id]}).`),'good');if(false)refill();save();render();} break; }
+      if(upgOn(u)&&!upMax(u)&&!upWait(u)&&S.cash>=c){S.cash-=c;S.up[id]=lvl+1;emit('upgrade');addLog(T(`Alındı: ${u.name} (seviye ${S.up[id]}).`,`Bought: ${u.name} (level ${S.up[id]}).`),'good');if(false)refill();save();render();} break; }
     case 'rush': if(!e.detail) rush(+id,e); break; /* pointer taps are handled by the pointer handler below */
     case 'dec': decide(+id,b.dataset.c,e); break;
     case 'qual': if(N){ N.q=b.dataset.c; N.sure2=false; renderNeg(); } break;
