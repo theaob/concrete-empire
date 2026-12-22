@@ -23,11 +23,15 @@ const out = await page.evaluate(async (hours) => {
   for (let t = 1; t <= hours * 3600; t++) {
     step();
     if (t % 5 === 0) {
-      // crews and upgrades: cheapest first, keep 75 % of cash
+      // crews and upgrades: cheapest first, keep what the running site still needs plus 75 % of the rest.
+      // Nobody sells flats off-plan for you (since the estate manager stopped doing it), so a stalled site gets
+      // one tap of the off-plan button, like a player would.
+      const reserve = S.projects.filter(p => p.status === 'build' && p.kind !== 'tender').reduce((a, p) => a + m2Left(p) * costPerM2(p), 0);
+      for (const p of S.projects) if (p.status === 'build' && p.stalled && p.kind !== 'tender' && p.sold < p.dev) presellN(p, 1);
       for (let k = 0; k < 4; k++) {
         const opts = [...CREWS.filter(c => typeof crewOk !== 'function' || crewOk(c)).map(c => ({ c: crewCost(c), f: () => { S.cash -= crewCost(c); S.crew[c.id] = crewN(c.id) + 1; } })),
           ...UPG.filter(u => upgOn(u) && !upMax(u) && (typeof upWait !== 'function' || !upWait(u))).map(u => ({ c: upCost(u, up(u.id)), f: () => { S.cash -= upCost(u, up(u.id)); S.up[u.id] = up(u.id) + 1; } }))];
-        opts.sort((a, b) => a.c - b.c); if (opts[0].c <= S.cash * 0.25) opts[0].f(); else break;
+        opts.sort((a, b) => a.c - b.c); if (opts[0].c <= (S.cash - reserve) * 0.25) opts[0].f(); else break;
       }
       // tenders: when the site is free, take every other one at the commission's best margin
       if (!busy() && firmLv() >= TENDER_LV && (S.tenders || []).length && (alt++ % 2 === 0)) {

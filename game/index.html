@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px);touch-action:pan-x pan-y}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Concrete Empire</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>/* Rubik (SIL Open Font License 1.1), embedded so the APK, which has no internet, shows it too. */
@@ -1430,7 +1430,7 @@ const lvUpf=L=>Math.floor((L-1)/2);
 /* Plot size follows your cash (Onur, 2026-12): a plot has as many blocks as your cash pays for (at least one), and
    no more than your crews build in MIN_SECS. Level sets the floors and flats per floor. Before, blocks were gated by
    level (blockCap), so cash piled up and never mattered. blockCap still sizes tenders and mega projects (lvRate). */
-const CASH_K=1;
+const CASH_K=1, FL_MIN=2, FIT_K=0.9;
 const blockCap=L=>Math.max(1,Math.floor(1+(L-2)/2));
 function sizeClass(U){ return U<=12?T('Apartman','Apartment block'):U<=30?T('Büyük apartman','Large block'):U<=60?T('Site','Complex'):U<=120?T('Rezidans','Residence'):U<=250?T('Kule','Tower'):U<=1000?T('Gökdelen','Skyscraper'):U<=10000?T('Toplu konut','Housing estate'):U<=100000?T('Uydu kent','Satellite town'):T('Yeni şehir','New city'); }
 const BIG_FLAVOR=T(['Eski fabrika arazisi','Kentsel dönüşüm adası, altı eski bina','Boşaltılmış eski otogar arsası','Kooperatif arazisi, tapular hazır','Sanayi sitesinin taşındığı parsel','Eski askeri lojman alanı','Ana cadde üzerinde köşe ada','Yıkılmış sinema ve pasaj arsası'],['Old factory grounds','Urban renewal block, six old buildings','Vacated old bus terminal plot','Co-op land, deeds ready','Plot left by a relocated industrial park','Former military housing site','Corner block on the main street','Demolished cinema and arcade plot']);
@@ -1443,7 +1443,15 @@ function gainXp(n){
 }
 function genListing(){
   const d=pickDistrict(),D=DISTRICTS[d],type=pick(Object.keys(TYPES)),T=TYPES[type];
-  const L=firmLv(), fl=ri(D.fl)+lvFloors(L), upf=Math.min(6,ri(D.upf)+lvUpf(L)), bU=(fl+Math.floor(E('arch')+1e-9))*upf, big=bigOn(),
+  const L=firmLv(), big=bigOn(), arch=Math.floor(E('arch')+1e-9), uc=unitCost(d), cap=S.cash*FIT_K;
+  /* Nobody sells flats off-plan for you, so a plot whose single block costs more than your cash gets fewer floors,
+     then fewer flats a floor (each down to FL_MIN), until it fits with a little room for price swings. The estate
+     manager only signs what the cash on hand pays for; `small` marks a plot that couldn't be cut down far enough. */
+  let fl=ri(D.fl)+lvFloors(L), upf=Math.min(6,ri(D.upf)+lvUpf(L)), small=false;
+  if((fl+arch)*upf*uc>cap){ fl=Math.max(FL_MIN,Math.min(fl,Math.floor(cap/(upf*uc)+1e-9)-arch));
+    if((fl+arch)*upf*uc>cap) upf=Math.max(FL_MIN,Math.min(upf,Math.floor(cap/((fl+arch)*uc)+1e-9)));
+    small=(fl+arch)*upf*uc>cap; }
+  const bU=(fl+arch)*upf,
     blocks=Math.max(1,Math.min(big?Math.round(lvRate()*ri(BIG_SECS)/(bU*100)):Math.ceil(m2ps()*MIN_SECS/(bU*100)),Math.floor(S.cash*CASH_K/(bU*unitCost(d))+1e-9)));
   /* The owner's bottom line is a share, but deals are struck in whole flats (rounded up). Keep it at or below
      the last flat count that still leaves a profit of ~3 points, so no plot is a guaranteed loss. */
@@ -1455,7 +1463,7 @@ function genListing(){
   const b=itiPts(), res=Math.min(Math.max(20,rf(T.res)-b),Math.max(1,capF)/U*100), ask=Math.max(res+2,Math.min(85,res+rf(T.gap))), pat=Math.max(2,T.pat+itiPat()+Math.max(0,up('scout')-2));
   const used=new Set(S.listings.map(l=>l.name));
   let name=pick(NAMES); for(let i=0;i<5&&used.has(name);i++) name=pick(NAMES);
-  return {id:S.nextId++,d,type,name,flav:fl*upf*blocks>30?pick(BIG_FLAVOR):pick(FLAVOR),fl,upf,blocks,res,ask,ask0:ask,itiB:b,pat,patMax:pat,ttl:ri([6,10]),talked:false,chat:[],...(big?{big:1}:{})};
+  return {id:S.nextId++,d,type,name,flav:fl*upf*blocks>30?pick(BIG_FLAVOR):pick(FLAVOR),fl,upf,blocks,small,res,ask,ask0:ask,itiB:b,pat,patMax:pat,ttl:ri([6,10]),talked:false,chat:[],...(big?{big:1}:{})};
 }
 /* Onur (2026-12-22): housing no longer ends at TENDER_LV. From then on plots are big projects (sites, residences,
    mixed-use estates): sized like tenders, from what the firm can build at its level (lvRate) for BIG_SECS seconds,
@@ -3048,7 +3056,7 @@ function renderNeg(){
       <div class="proj"><div><span>${T('Senin satışın','Your sales')}</span><b class="num">${fmt(rev)}</b></div><div><span>${T('İnşaat maliyeti','Build cost')}${rentCostTag()}</span><b class="num">${fmt(total)}</b></div>
       <div class="tot"><span>${T('Beklenen kâr','Expected profit')}</span><b class="num ${prof>=0?'pos':'neg'}">${fmt(prof)}</b></div></div>
       ${prof<0?`<div class="note warn">${Object.keys(QUAL).some(k=>dealProfit(l,N.deal.o,N.deal.c,k)>=0)?T('Bu kaliteyle zarar edersin. Kârlı bir kalite seç ya da anlaşmayı bozup pazarlığa dön.','You lose money at this quality. Pick one that pays, or call the deal off and go back to haggling.'):T('Bu anlaşma hiçbir kalitede kâr bırakmıyor. Anlaşmayı bozup pazarlığa dönebilirsin.','This deal makes no money at any quality. You can call it off and go back to haggling.')}</div>`
-        :short>0.5?`<div class="note">${T(`Kasan inşaatın tamamını karşılamıyor (${fmt(short)} eksik). Farkı inşaat sürerken maketten satışla kapatırsın; maketten satış piyasa fiyatının ${pc(presellK())} kadarını getirir${pl>0.005?` ve beklenen kârdan ${fmt(pl)} düşülmüştür`:''}.`,`Your cash doesn't cover the whole build (${fmt(short)} short). You'll bridge it with off-plan sales during the build, which bring in ${pc(presellK())} of the market price${pl>0.005?`; the expected profit already counts that ${fmt(pl)} discount`:''}.`)}</div>`:''}
+        :short>0.5?`<div class="note">${T(`Kasan inşaatın tamamını karşılamıyor (${fmt(short)} eksik). Kasa bitince şantiye durur; farkı maketten daire satarak ya da hibeyle kapatırsın. Maketten satış piyasa fiyatının ${pc(presellK())} kadarını getirir${pl>0.005?` ve beklenen kârdan ${fmt(pl)} düşülmüştür`:''}.`,`Your cash doesn't cover the whole build (${fmt(short)} short). When cash runs out the site stops; bridge the gap by selling units off-plan or with a grant. Off-plan sales bring in ${pc(presellK())} of the market price${pl>0.005?`; the expected profit already counts that ${fmt(pl)} discount`:''}.`)}</div>`:''}
       <div class="row"><button class="btn" data-a="sign">${N.sure2?T('Zararına imzala: emin misin?','Sign at a loss: are you sure?'):T('İmzala ve temeli at','Sign & break ground')}</button><button class="link" data-a="undeal">${T('Anlaşmayı boz (1 sabır)','Call the deal off (1 patience)')}</button></div>`;
   } else {
     const last=l.last, frac=n=>clamp(n/U,0,1).toFixed(4), stop=(clamp((be+0.5)/U,0,1)*100).toFixed(2);
@@ -3226,13 +3234,15 @@ function signDeal(l,o,c,q){
    A plot nobody haggles over for AUTO_SECS seconds is signed by the estate manager, so the firm keeps building
    unattended (and while the game is closed). The manager settles halfway between the owner's ask and their bottom
    line — haggling yourself still gets the better share — and never signs a deal that would lose money or that
-   cash plus off-plan sales couldn't finance; such a plot is passed over for the next one.
-   While a build runs short of cash the manager also sells flats off-plan, just enough to keep the site working. */
+   the cash on hand can't pay for; such a plot is passed over for the next one. The one exception is a plot already
+   cut to the smallest size (l.small) while nothing is building: it is signed if off-plan sales could finance it, so
+   the firm isn't left idle for good. The manager never sells flats off-plan itself: when cash runs out the site
+   stops until you sell off-plan yourself or take a grant. */
 const AUTO_SECS=20, AUTO_K=0.5, AUTO_MARGIN=1.05;
 const autoOn=()=>S.auto!==false;
 function autoPlan(l){
   const U=unitsOf(l), total=U*unitCost(l.d)*AUTO_MARGIN, pr=saleMul()*price(l.d)*(1+E('design'));
-  const lo=clamp(resF(l),1,U-1), ok=o=>(U-o)*pr-preLoss(U*unitCost(l.d),pr,U-o,S.cash)>=total&&S.cash+(U-o)*pr*presellK()>=total;
+  const lo=clamp(resF(l),1,U-1), cost=U*unitCost(l.d), ok=o=>S.cash>=cost?(U-o)*pr>=total:!!l.small&&(U-o)*pr-preLoss(cost,pr,U-o,S.cash)>=total&&S.cash+(U-o)*pr*presellK()>=total;
   let o=clamp(Math.ceil((effRes(l)+(l.ask-effRes(l))*AUTO_K)/100*U-1e-9),lo,Math.max(lo,Math.min(askF(l),U-1)));
   while(o>lo&&!ok(o)) o--;
   return ok(o)?o:null;
@@ -3256,12 +3266,6 @@ function autoDeal(){
 function presellN(p,n){
   n=Math.min(n,p.dev-p.sold); if(n<=0) return 0;
   const amt=n*priceOf(p)*presellK(); earn(amt); p.income+=amt; p.sold+=n; emit('presell',{n}); emit('sale',{n,amt}); return amt;
-}
-function autoPresell(p){
-  if(!autoOn()||p.kind==='tender'||p.sold>=p.dev) return;
-  const need=Math.min(siteM2(p)*boostMul('speed'),m2Left(p))*costPerM2(p)-S.cash; if(need<=0) return;
-  const n=Math.min(p.dev-p.sold,Math.ceil(need/(priceOf(p)*presellK())-1e-9)), amt=presellN(p,n);
-  if(amt) addLog(T(`Emlak müdürü ${aptOf(p)} şantiyesi durmasın diye maketten ${n} daire sattı: ${fmt(amt)}.`,`Your estate manager sold ${n} ${n===1?'unit':'units'} off-plan to keep ${aptOf(p)} going: ${fmt(amt)}.`),'good');
 }
 function autoTenderHTML(){
   if(!autoOn()) return `<div class="auto off"><span>${T('Emlak müdürü kapalı: ihaleleri yalnızca sen imzalarsın.','Estate manager is off: only you sign tenders.')}</span><button class="sw" role="switch" aria-checked="false" data-a="auto" data-c="on" aria-label="${T('Emlak müdürü','Estate manager')}"><i></i></button></div>`;
@@ -3423,7 +3427,6 @@ function step(){
     if(p.status==='build'){
       /* Running on rent alone means some ticks have cash and some don't: only call it stalled after
          3 dry ticks in a row, so the site doesn't flicker between working and stopped. */
-      autoPresell(p);
       if(work(p,siteM2(p)*boostMul('speed'))===false){ p.dry=(p.dry||0)+1; if(p.dry>=3&&!p.stalled){ p.stalled=true; emit('stall'); addLog(T(`${aptOf(p)} taksiti için nakit yok. Şantiye durdu.`,`No cash for the ${aptOf(p)} instalment. Site stopped.`),'badt'); } }
       else p.dry=0;
     } else if(p.status==='sell'||p.status==='rent'){
@@ -3657,6 +3660,11 @@ document.addEventListener('input',e=>{
   if(e.target.id==='oN'){ const l=negListing(); if(!l) return; const v=Math.round(+e.target.value); if(e.target.value!==''&&isFinite(v)){ N.o=clamp(v,0,unitsOf(l)); updatePreview(); } }
   if(e.target.id==='sC'){N.c=+e.target.value;updatePreview()}
 });
+// no zooming: pinch (iOS Safari ignores user-scalable=no), trackpad pinch / ctrl+wheel and ctrl +/- on desktop
+['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale!==undefined&&e.scale!==1))e.preventDefault()},{passive:false});
+document.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','=','-','0'].includes(e.key))e.preventDefault()});
 document.addEventListener('keydown',e=>{
   if((e.key==='Enter'||e.key===' ')&&e.target.dataset?.a==='rush'){ e.preventDefault(); rush(+e.target.dataset.id,null); }
   if(e.key==='Escape'&&N) closeNeg();

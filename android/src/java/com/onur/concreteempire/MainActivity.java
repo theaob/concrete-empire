@@ -39,6 +39,10 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100);
+        // no pinch / double-tap zoom in the game
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
         // Play Games and AdMob bring network permissions with them; the game page itself stays offline as before
         // (rewarded ads open in AdMob's own full-screen activity, not in this WebView).
         s.setBlockNetworkLoads(true);

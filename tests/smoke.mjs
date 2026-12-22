@@ -792,6 +792,27 @@ for (const lang of ['tr', 'en']) {
   if (!ok) { console.error('[multitap] multi-touch check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
+// No zoom: a two-finger pinch on a phone must leave the page at scale 1.
+{
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(500);
+  const cdp = await ctx.newCDPSession(page);
+  const T = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const P = d => [{ x: 180 - d, y: 400, id: 1 }, { x: 180 + d, y: 400, id: 2 }];
+  await T('touchStart', P(20));
+  for (let k = 1; k <= 10; k++) await T('touchMove', P(20 + k * 10));
+  await T('touchEnd', []);
+  await page.waitForTimeout(400);
+  const scale = await page.evaluate(() => visualViewport.scale);
+  const ok = scale === 1 && !errors.length;
+  console.log(`[nozoom] scale after pinch=${scale}`);
+  if (!ok) { console.error('[nozoom] pinch zoomed the page' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
 // Daily tasks after a new company: a full wipe and a refound draw tasks and rewards for the new, small firm.
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
@@ -841,6 +862,33 @@ for (const lang of ['tr', 'en']) {
   const ok = Object.values(r).every(Boolean) && !errors.length;
   console.log(`[cashplot] ${Object.entries(r).map(([k, v]) => `${k}=${v}`).join(', ')}`);
   if (!ok) { console.error('[cashplot] plot size by cash check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
+// No money from nowhere: the estate manager never sells your flats off-plan. A site short of cash stops; plots are cut
+// down to what cash pays for, and the manager passes over a plot the cash on hand can't pay for.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.lv = 6; S.auto = true; S.cash = 1e4; S.listings = [];
+    const cost = l => unitsOf(l) * unitCost(l.d);
+    const l = genListing(); S.listings = [l]; const p = signDeal(l, Math.max(1, resF(l)), 0, 'std');
+    S.cash = 0; const earned = P.all || 0; for (let i = 0; i < 10; i++) step();
+    const stops = p.stalled && p.sold === 0 && (P.all || 0) === earned;
+    S.projects = []; S.cash = 50;
+    const small = Array.from({ length: 30 }, genListing), shrunk = small.every(x => x.small || cost(x) <= S.cash);
+    const big = genListing(); big.small = false; big.blocks = 40; S.cash = cost(big) * 0.5;
+    const passes = autoPlan(big) == null;
+    return { stops, shrunk, passes };
+  });
+  const ok = Object.values(r).every(Boolean) && !errors.length;
+  console.log(`[nopresell] ${Object.entries(r).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+  if (!ok) { console.error('[nopresell] no auto off-plan check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
 // Rented buildings make new housing builds dearer: +RENT_COST each, capped at RENT_COST_MAX; rent itself is unchanged.
