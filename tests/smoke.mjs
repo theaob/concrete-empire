@@ -713,19 +713,20 @@ for (const lang of ['tr', 'en']) {
     clearInterval(window.__kkTimer); S.cash = 1e12;
     const ids = () => [...document.querySelectorAll('#upgrades [data-a="buy"]')].map(b => b.dataset.id);
     S.lv = TENDER_LV - 1; render(); const before = ids();
-    S.lv = TENDER_LV; S.projects = S.projects.filter(p => !(p.rentN > 0)); render(); const after = ids();
+    S.lv = TENDER_LV; S.projects = S.projects.filter(p => !(p.rentN > 0)); const crew0 = { ...S.crew }; S.crew.orbital = 100; render(); const after = ids();
     const hidden = before.includes('crew') && !after.includes('crew') && ['scout', 'lawyer', 'stock', 'presale', 'rentm'].every(id => after.includes(id));
     const kept = ['talk', 'arch', 'supp', 'rush', 'sales', 'design', 'pr', 'watch'].every(id => after.includes(id));
     const s0 = up('crew'); const fake = document.createElement('button'); fake.dataset.a = 'buy'; fake.dataset.id = 'crew'; document.body.appendChild(fake); fake.click(); fake.remove();
     const noBuy = up('crew') === s0;
+    S.crew = { ...crew0 }; render(); const crewBack = !crewFull() && ids().includes('crew'); S.crew.orbital = 100; render();
     S.projects.push({ id: S.nextId++, status: 'rent', d: 'sub', q: 'std', U: 4, rentN: 4, dev: 4, sold: 0 }); render();
     const rentKept = ids().includes('rentm');
     S.tDone = MEGA_T; S.lv = MEGA_LV; S.mega = { n: MEGA.length, st: 0, wk: 0, on: false, cost: null, paid: 0, ad: false, v: 2 }; render();
     const res = !document.getElementById('resWrap').hidden && !!document.querySelector('#upView #research .techs') && !document.querySelector('#mega .techs');
-    return { before: before.length, after: after.length, hidden, kept, noBuy, rentKept, res };
+    return { before: before.length, after: after.length, crewBack, hidden, kept, noBuy, rentKept, res };
   });
-  const ok = r.hidden && r.kept && r.noBuy && r.rentKept && r.res && !errors.length;
-  console.log(`[upgrades] shown below/at tenders=${r.before}/${r.after}, only night shift hidden, housing kept=${r.hidden}, others kept=${r.kept}, hidden not buyable=${r.noBuy}, letting agency kept with rent=${r.rentKept}, research in upgrades tab=${r.res}`);
+  const ok = r.crewBack && r.hidden && r.kept && r.noBuy && r.rentKept && r.res && !errors.length;
+  console.log(`[upgrades] shown below/at tenders=${r.before}/${r.after}, night shift hidden while crews outrun the level=${r.hidden}, back when crews fall behind=${r.crewBack}, others kept=${r.kept}, hidden not buyable=${r.noBuy}, letting agency kept with rent=${r.rentKept}, research in upgrades tab=${r.res}`);
   if (!ok) { console.error('[upgrades] upgrades tab check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
@@ -1060,6 +1061,31 @@ for (const lang of ['tr', 'en']) {
   const ok = Object.values(r).every(Boolean) && !errors.length;
   console.log(`[review] ${Object.entries(r).map(([k, v]) => `${k}=${v}`).join(', ')}`);
   if (!ok) { console.error('[review] review fixes check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
+// Cookie Clicker-style curve: past TENDER_LV each level makes projects LV_G× bigger; a firm whose crews fall behind
+// gets plots sized from its crews (no stall); brand points ignore the level growth; the crew ladder goes on past the orbital base.
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.cash = 1e15;
+    const at = L => { S.lv = L; return lvRate(); };
+    const grows = at(41) / at(40) >= LV_G && at(TENDER_LV) / at(TENDER_LV - 1) < LV_G;
+    S.lv = 40; S.crew = { kalfa: 10 }; S.listings = []; S.projects = []; const l = genListing();
+    const bm2 = (l.fl + Math.floor(E('arch') + 1e-9)) * l.upf * 100, sized = l.big && l.blocks * bm2 <= Math.max(bm2, m2ps() * BIG_SECS[1] * 1.5) && l.blocks * bm2 < lvRate() * BIG_SECS[0];
+    S.runEarned = 0; S.runBrand = 0; earn(1e6 * lvGrow(40)); const brandOk = Math.abs(brandEarned() - 1e6) < 1;
+    S.res = { rp: 0, got: ['orbital'] }; S.mega = { n: 0 }; S.space = { n: 0 };
+    const ladder = crewOk(CREWS.find(c => c.id === 'nano')) && !crewOk(CREWS.find(c => c.id === 'kuantum')) && !crewOk(CREWS.find(c => c.id === 'dyson'));
+    return { grows, sized, brandOk, ladder, crewG: CREW_G === 1.15 };
+  });
+  const ok = Object.values(r).every(Boolean) && !errors.length;
+  console.log(`[curve] ${Object.entries(r).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+  if (!ok) { console.error('[curve] level growth check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
 await browser.close();
