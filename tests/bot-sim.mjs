@@ -19,18 +19,21 @@ const out = await page.evaluate(async (hours) => {
   const log = [], ms = {}, mark = (k, t) => { if (ms[k] == null) ms[k] = t; };
   S.auto = true; let alt = 0;
   const hr = t => (t / 3600).toFixed(2);
-  let lastAll = P.all || 0;
+  let lastAll = P.all || 0, buys = 0;
   for (let t = 1; t <= hours * 3600; t++) {
     step();
     if (t % 5 === 0) {
       // crews and upgrades: cheapest first, keep what the running site still needs plus 75 % of the rest.
       // Nobody sells flats off-plan for you (since the estate manager stopped doing it), so a stalled site gets
       // one tap of the off-plan button, like a player would.
-      const reserve = S.projects.filter(p => p.status === 'build' && p.kind !== 'tender').reduce((a, p) => a + m2Left(p) * costPerM2(p), 0);
+      // saving up: while a mega project stage or a planet phase waits for cash, keep that money too
+      const save = (typeof megaOpen === 'function' && megaOpen() && !megaDone() && !megaOffer().on ? megaOffer().cost || 0 : 0)
+        + (typeof spaceOpen === 'function' && spaceOpen() && !spaceOffer().on ? spaceOffer().cost || 0 : 0);
+      const reserve = save + S.projects.filter(p => p.status === 'build' && p.kind !== 'tender').reduce((a, p) => a + m2Left(p) * costPerM2(p), 0);
       for (const p of S.projects) if (p.status === 'build' && p.stalled && p.kind !== 'tender' && p.sold < p.dev) presellN(p, 1);
       for (let k = 0; k < 4; k++) {
-        const opts = [...CREWS.filter(c => typeof crewOk !== 'function' || crewOk(c)).map(c => ({ c: crewCost(c), f: () => { S.cash -= crewCost(c); S.crew[c.id] = crewN(c.id) + 1; } })),
-          ...UPG.filter(u => upgOn(u) && !upMax(u) && (typeof upWait !== 'function' || !upWait(u))).map(u => ({ c: upCost(u, up(u.id)), f: () => { S.cash -= upCost(u, up(u.id)); S.up[u.id] = up(u.id) + 1; } }))];
+        const opts = [...CREWS.filter(c => typeof crewOk !== 'function' || crewOk(c)).map(c => ({ c: crewCost(c), f: () => { buys++; S.cash -= crewCost(c); S.crew[c.id] = crewN(c.id) + 1; } })),
+          ...UPG.filter(u => upgOn(u) && !upMax(u) && (typeof upWait !== 'function' || !upWait(u))).map(u => ({ c: upCost(u, up(u.id)), f: () => { buys++; S.cash -= upCost(u, up(u.id)); S.up[u.id] = up(u.id) + 1; } }))];
         opts.sort((a, b) => a.c - b.c); if (opts[0].c <= (S.cash - reserve) * 0.25) opts[0].f(); else break;
       }
       // tenders: when the site is free, take every other one at the commission's best margin
@@ -61,8 +64,8 @@ const out = await page.evaluate(async (hours) => {
     }
     if (t % 3600 === 0) {
       const all = P.all || 0;
-      log.push(`h${t / 3600}: lv ${firmLv()} cash ${fmt(S.cash)} earned/h ${fmt(all - lastAll)} rate ${fmt(megaRate())}/s brand pts ${brandTotal()} mega ${S.mega ? S.mega.n : 0}${typeof spaceOpen === 'function' && spaceOpen() ? ` | planets ${spaceDone()} phase ${S.space.st} ships ${S.space.ships} ore ${fmtM2(S.space.ore)}${S.space.ore0 ? '/' + fmtM2(S.space.ore0) : ''} ${S.space.on ? 'on' : S.cash < (S.space.cost || 0) ? 'need cash' : 'need ore'}` : ''}`);
-      lastAll = all;
+      log.push(`h${t / 3600}: lv ${firmLv()} cash ${fmt(S.cash)} earned/h ${fmt(all - lastAll)} rate ${fmt(megaRate())}/s brand pts ${brandTotal()} buys ${buys} crews/level cap ${(m2ps() / lvRate()).toFixed(2)} mega ${S.mega ? S.mega.n : 0}${typeof spaceOpen === 'function' && spaceOpen() ? ` | planets ${spaceDone()} phase ${S.space.st} ships ${S.space.ships} ore ${fmtM2(S.space.ore)}${S.space.ore0 ? '/' + fmtM2(S.space.ore0) : ''} ${S.space.on ? 'on' : S.cash < (S.space.cost || 0) ? 'need cash' : 'need ore'}` : ''}`);
+      lastAll = all; buys = 0;
     }
     for (const L of [10, 20, 25, 30, 35, 40, 45, 50]) if (firmLv() >= L) mark('lv' + L, t);
     if (t % 20000 === 0) await new Promise(r => setTimeout(r, 0));

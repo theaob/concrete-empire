@@ -1195,8 +1195,8 @@ const upMax=u=>upLocked(u)||(u.max!=null&&up(u.id)>=u.max);
    come back after a refound drops the firm below TENDER_LV). The letting agency stays while rent comes in. */
 /* Firm level the next level of u waits for (0 = none). */
 const upWait=u=>{ const n=u.lvReq&&!upMax(u)?u.lvReq(up(u.id)):0; return n>firmLv()?n:0; };
-/* Housing runs all game now; only the night shift (raw crew speed) is hidden once plots build at the level rate. */
-const upgOn=u=>!upLocked(u)&&(u.id!=='crew'||firmLv()<TENDER_LV);
+/* Housing runs all game now; the night shift (raw crew speed) is hidden only while crews already outrun what the level lets a site use (crewFull). */
+const upgOn=u=>!upLocked(u)&&(u.id!=='crew'||firmLv()<TENDER_LV||!crewFull());
 const presellK=()=>Math.min(0.95,0.7+E('presale'));
 const RANKS=[[0,T('Mahalle müteahhidi','Neighbourhood developer')],[50,T('İlçe müteahhidi','District developer')],[150,T('Şehir müteahhidi','City developer')],[500,T('Silüet kralı','Skyline king')],[1500,T('Holding baronu','Holding baron')]];
 /* Endless: past the last title, every ×3 of net worth adds a new tier. */
@@ -1232,7 +1232,7 @@ const dateStr=m=>MONTHS[m%12]+' '+(2027+Math.floor(m/12));
 let S=null, N=null;
 
 function newGame(){
-  S={crew:{kalfa:6,usta:4},runEarned:0,m2Run:0,month:0,cash:15*(1+BR_CASH*brEff()),market:1,mHist:[1],listings:[],projects:[],up:{talk:0,arch:0,crew:0,supp:0,sales:0,scout:0,site:0},rep:0,iti:50,lv:1,xp:0,lvMig2:1,mat:{c:4200,s:27500,ch:[4200],sh:[27500]},profit:0,log:[],nextId:1,rank:0,tDone:0,pub:0};
+  S={crew:{kalfa:6,usta:4},runEarned:0,runBrand:0,m2Run:0,month:0,cash:15*(1+BR_CASH*brEff()),market:1,mHist:[1],listings:[],projects:[],up:{talk:0,arch:0,crew:0,supp:0,sales:0,scout:0,site:0},rep:0,iti:50,lv:1,xp:0,lvMig2:1,mat:{c:4200,s:27500,ch:[4200],sh:[27500]},profit:0,log:[],nextId:1,rank:0,tDone:0,pub:0};
   refill(true);
   addLog(T('₺15 mn, bir baret ve ev sahibi numaralarıyla dolu bir telefon. Bir parsel seç.',`${fmt(15)}, a hard hat and a phone full of landowners' numbers. Pick a plot.`));
 }
@@ -1313,14 +1313,22 @@ const CREWS=[
   {id:'prefab',name:T('Prefabrik fabrikası','Prefab factory'),m2:45000,c0:2700000,what:T('Duvarlar fabrikada hazırlanır.','Walls are made in the factory.')},
   {id:'robot',name:T('Robot inşaat hattı','Robotic build line'),m2:250000,c0:33500000,what:T('Gece gündüz durmadan çalışır.','Works day and night, nonstop.')},
   {id:'baski',name:T('3B baskı fabrikası','3D-printing plant'),m2:1400000,c0:413000000,inst:'baski',what:T('Binaları katman katman basar.','Prints buildings layer by layer.')},
-  {id:'orbital',name:T('Yörünge montaj üssü','Orbital assembly base'),m2:8000000,c0:5200000000,res:'orbital',what:T('Kuleleri modüller hâlinde gökten indirir.','Drops towers from the sky in modules.')}
+  {id:'orbital',name:T('Yörünge montaj üssü','Orbital assembly base'),m2:8000000,c0:5200000000,res:'orbital',what:T('Kuleleri modüller hâlinde gökten indirir.','Drops towers from the sky in modules.')},
+  /* Past the orbital base the ladder goes on, like an idle game's: each tier ~12× the price for ~5.6× the speed.
+     Level growth (lvGrow) outruns the old ten tiers by ~hour 30, so these keep crews worth buying in the space era. */
+  {id:'nano',name:T('Nano montaj sürüsü','Nano-assembly swarm'),m2:45000000,c0:62000000000,what:T('Milyarlarca robot betonu molekül molekül dizer.','Billions of robots lay concrete molecule by molecule.')},
+  {id:'kuantum',name:T('Kuantum yapı ağı','Quantum build grid'),m2:250000000,c0:750000000000,mega:1,what:T('Binayı planından doğrudan yerine kurar.','Builds straight from the blueprint into place.')},
+  {id:'dyson',name:T('Dyson iskelesi','Dyson scaffold'),m2:1400000000,c0:9000000000000,pl:2,what:T('Güneşin gücüyle şehirleri bir haftada diker.','Raises whole cities in a week on the power of a star.')}
 ];
-const CREW_G=1.2;
+/* ×1.15 per crew owned, as in Cookie Clicker (was ×1.2). */
+const CREW_G=1.15;
 const crewN=id=>(S.crew&&S.crew[id])||0;
 /* c.res / c.inst: the crew can only be bought once the research centre (space technologies) or the construction
    technologies institute has researched that technology. Crews already owned keep working. */
-const crewOk=c=>(!c.res||((S.res&&S.res.got)||[]).includes(c.res))&&(!c.inst||instHas(c.inst));
+const crewOk=c=>(!c.res||((S.res&&S.res.got)||[]).includes(c.res))&&(!c.inst||instHas(c.inst))&&(!c.mega||megaDone())&&(!c.pl||spaceDone()>=c.pl);
 const crewLockTxt=c=>c.inst?T(`Enstitüde ${INST.find(x=>x.id===c.inst).name} araştırılınca açılır`,`Unlocks once the institute researches ${INST.find(x=>x.id===c.inst).name}`)
+  :c.mega?T('Son mega proje bitince açılır','Unlocks once the last mega project is done')
+  :c.pl?T(`${c.pl} gezegen dönüştürülünce açılır`,`Unlocks after ${c.pl} planets are terraformed`)
   :T('Araştırma merkezinde araştırılınca açılır','Unlocks once researched at the research centre');
 const instCrew=id=>CREWS.find(c=>c.inst===id);
 const crewCost=c=>Math.round(c.c0*Math.pow(CREW_G,crewN(c.id))*100)/100;
@@ -1352,7 +1360,14 @@ const MIN_BUILD=30;
    seconds. Tenders and mega projects are sized from this too, so crews bought past it don't snowball the economy
    (before, tender contracts grew with raw speed: a bot made 217 brand points in 5 h). */
 function lvRate(){ const L=firmLv(), a=Math.floor(E('arch')+1e-9);
-  return Math.max(...Object.values(DISTRICTS).map(D=>(D.fl[1]+lvFloors(L)+a)*Math.min(6,D.upf[1]+lvUpf(L))))*blockCap(L)*100/MIN_BUILD; }
+  return Math.max(...Object.values(DISTRICTS).map(D=>(D.fl[1]+lvFloors(L)+a)*Math.min(6,D.upf[1]+lvUpf(L))))*blockCap(L)*100/MIN_BUILD*lvGrow(L); }
+/* Cookie Clicker-style curve (Onur, 2026-12): every order of magnitude should take about the same time. Before this,
+   lvRate grew only ~5 % a level past TENDER_LV (polynomial in L), so income rose ×3 between level 20 and 40 (~20 h)
+   and crews were worth nothing after level 20. Now each level past TENDER_LV makes projects LV_G× bigger, so income
+   grows ~×1.4 an hour all game (bot: ×10 every ~7 h), and crews must keep up: tenders and big plots are sized from
+   what the crews really build (useM2), so a firm that falls behind gets smaller jobs instead of stalling. */
+const LV_G=1.25;
+const lvGrow=L=>Math.pow(LV_G,Math.max(0,L-TENDER_LV));
 const useM2=()=>Math.min(m2ps(),lvRate());
 /* Tenders build at the level rate; a contract signed before this cap (sized from raw speed) still ends within 4 min. */
 const siteM2=p=>!p||!p.m2Tot?m2ps():Math.min(m2ps(),p.kind==='tender'||p.big?Math.max(lvRate(),p.m2Tot/240):p.m2Tot/MIN_BUILD);   // big plots build like tenders
@@ -1393,14 +1408,17 @@ function boostsHTML(){
 const yidRate=()=>S.projects.reduce((t,p)=>t+(p.kind==='tender'&&p.status==='operate'?p.total*p.rate/12*tenMul()*megaMul('yid')/WEEKS:0),0);
 const rentRate=()=>boostMul('rent')*S.projects.reduce((t,p)=>t+((p.status==='sell'||p.status==='rent')&&p.rentN>0?rentOf(p)/WEEKS:0),0);
 { const v=document.getElementById('appVer'); if(v) v.textContent=`${GAME_NAME} · ${T('Sürüm','Version')} ${APP_VERSION}`; }
-function earn(amt){ S.cash+=amt; S.runEarned=(S.runEarned||0)+amt; P.all=(P.all||0)+amt; }
+function earn(amt){ S.runBrand=brandEarned()+amt/lvGrow(firmLv()); S.cash+=amt; S.runEarned=(S.runEarned||0)+amt; P.all=(P.all||0)+amt; }
 const BRAND_BASE=5000;
 /* Brand points come from what the current firm earned, and a refound adds all of them on top of the held points
    (held 50, this firm earned 51 → 101). Before, points came from all-time earnings and a refound only paid the
    difference, so a second run had to out-earn every earlier run to get anything. A firm founded before any refound
    (or before runEarned existed) counts all-time earnings, which are the same money. */
 const runEarned=()=>P.resets?(S.runEarned||0):Math.max(S.runEarned||0,P.all||0);
-const brandPending=()=>Math.floor(Math.cbrt(runEarned()/BRAND_BASE)+1e-9);
+/* Brand points count earnings with the level growth (lvGrow) taken out: past TENDER_LV every level makes projects
+   LV_G× bigger, and raw earnings would hand out twice the points every run (bot: 22 → 17,600 points in 60 h). */
+const brandEarned=()=>S.runBrand??runEarned();
+const brandPending=()=>Math.floor(Math.cbrt(brandEarned()/BRAND_BASE)+1e-9);
 const brandTotal=()=>brand()+brandPending();
 const m2s=v=>v<10?nr(v):fmtM2(v);   // small crew speeds keep a decimal, so 25 × 2,4 = 61 adds up
 function fmtM2(v){ if(v>=1e9) return DEC((v/1e9).toFixed(2))+T(' mr','B'); if(v>=1e6) return DEC((v/1e6).toFixed(2))+T(' mn','M'); return NUM(v); }
@@ -1495,7 +1513,7 @@ function genListing(){
     if((fl+arch)*upf*uc>cap) upf=Math.max(FL_MIN,Math.min(upf,Math.floor(cap/((fl+arch)*uc)+1e-9)));
     small=(fl+arch)*upf*uc>cap; }
   const bU=(fl+arch)*upf,
-    blocks=Math.max(1,Math.min(big?Math.round(lvRate()*ri(BIG_SECS)/(bU*100)):Math.ceil(m2ps()*MIN_SECS/(bU*100)),Math.floor(S.cash*CASH_K/(bU*unitCost(d))+1e-9)));
+    blocks=Math.max(1,Math.min(big?Math.round(useM2()*ri(BIG_SECS)/(bU*100)):Math.ceil(m2ps()*MIN_SECS/(bU*100)),Math.floor(S.cash*CASH_K/(bU*unitCost(d))+1e-9)));
   /* The owner's bottom line is a share, but deals are struck in whole flats (rounded up). Keep it at or below
      the last flat count that still leaves a profit of ~3 points, so no plot is a guaranteed loss. */
   const U=(fl+Math.floor(E('arch')+1e-9))*upf*blocks, Pr=estSale(d,'std',big);
@@ -3132,7 +3150,7 @@ function render(){
     return `<div class="crew${hidden?' veil':''}"><div class="crew-n"><b>${hidden?'???':c.name}</b>
       <em>${ok||hidden?T(`${n} adet · her biri ${m2s(each)} m²/sn${n?` · toplam ${m2s(each*n)}`:''}`,`${n} owned · ${m2s(each)} m²/s each${n?` · total ${m2s(each*n)}`:''}`)
         :(n?T(`${n} adet · `,`${n} owned · `):'')+crewLockTxt(c)}</em></div>
-      <button class="btn" data-a="crew" data-id="${c.id}" ${S.cash<cost||hidden||!ok?'disabled':''}>${ok||hidden?fmt(cost):'🔒 '+T('Araştırma','Research')}</button></div>`; }).join('');
+      <button class="btn" data-a="crew" data-id="${c.id}" ${S.cash<cost||hidden||!ok?'disabled':''}>${ok||hidden?fmt(cost):'🔒 '+(c.pl?T('Uzay','Space'):c.mega?T('Mega','Mega'):T('Araştırma','Research'))}</button></div>`; }).join('');
   { const sp=!fold&&S.projects.find(p=>p.status==='build'&&siteCapped(p));
     if(sp) out['#crews']=`<p class="note" style="grid-column:1/-1;margin:0">${T(`Şantiye tam hızda: ${fmtM2(siteM2(sp))} m²/sn kullanılıyor.`,`Site at full speed: using ${fmtM2(siteM2(sp))} m²/s.`)}</p>`+out['#crews']; }
   $('#m2tot').textContent=`${fmtM2(m2ps())} ${T('M²/SN','M²/S')}`;
@@ -3140,7 +3158,7 @@ function render(){
   // pending points only count after a refound, so show them (and the bonus they'd give) next to the held values
   const nxt=k=>pend?`<small title="${T('Yeniden kurunca','After refounding')}">→ ${pc(k,bt)}</small>`:'';
   out['#brand']=`<div class="brand-top"><div><span>${T('Marka puanı','Brand points')}</span><b class="num">${brand()}${pend?`<small title="${T('Bekleyen','Pending')}">+${pend}</small>`:''}</b></div><div><span>${T('İnşaat hızı','Build speed')}</span><b class="num">${pc(BR_SPD,brand())}${nxt(BR_SPD)}</b></div><div><span>${T('Tüm gelirler','All income')}</span><b class="num">${pc(BR_INC,brand())}${nxt(BR_INC)}</b></div><div><span>${T('Deneyim','Experience')}</span><b class="num">${pc(BR_XP,brand())}${nxt(BR_XP)}</b></div></div>
-    <dl class="kv"><dt>${T('Bu şirketin kazancı','This firm earned')}</dt><dd>${fmt(S.runEarned||0)}</dd><dt>${T(`${pend+1}. puana kalan`,`To point #${pend+1}`)}</dt><dd>${fmt(Math.max(0,BRAND_BASE*Math.pow(pend+1,3)-runEarned()))}</dd></dl>
+    <dl class="kv"><dt>${T('Bu şirketin kazancı','This firm earned')}</dt><dd>${fmt(S.runEarned||0)}</dd><dt>${T(`${pend+1}. puana kalan`,`To point #${pend+1}`)}</dt><dd>${fmt(Math.max(0,BRAND_BASE*Math.pow(pend+1,3)-brandEarned())*lvGrow(firmLv()))}</dd></dl>
     <div class="row">${S.confirmReb?`<button class="btn" data-a="rebuild2">${T('Eminim, yeniden kur','Sure, refound')}${pend?T(` · +${pend} marka`,` · +${pend} brand`):''}</button><button class="link" data-a="rebuildx">${T('Vazgeç','Cancel')}</button>`
       :`<button class="btn${pend?'':' ghost'}" data-a="rebuild">${T('Şirketi yeniden kur','Refound the firm')}${pend?T(` · +${pend} marka puanı`,` · +${pend} brand ${pend===1?'point':'points'}`):''}</button>`}</div>
     ${pend?'':`<p class="note">${T('Henüz marka puanı yok.','No brand points yet.')}</p>`}`;
