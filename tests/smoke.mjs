@@ -901,7 +901,7 @@ for (const lang of ['tr', 'en']) {
   await ctx.close();
 }
 // No money from nowhere: the estate manager never sells your flats off-plan. A site short of cash stops; plots are cut
-// down to what cash pays for, and the manager passes over a plot the cash on hand can't pay for.
+// down to what cash pays for (×LUMP_K on levels 2–9), and the manager passes over a plot the cash on hand can't pay for.
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
   await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
@@ -917,14 +917,50 @@ for (const lang of ['tr', 'en']) {
     S.cash = 0; const earned = P.all || 0; for (let i = 0; i < 10; i++) step();
     const stops = p.stalled && p.sold === 0 && (P.all || 0) === earned;
     S.projects = []; S.cash = 50;
-    const small = Array.from({ length: 30 }, genListing), shrunk = small.every(x => x.small || cost(x) <= S.cash);
-    const big = genListing(); big.small = false; big.blocks = 40; S.cash = cost(big) * 0.5;
+    const small = Array.from({ length: 30 }, genListing), shrunk = small.every(x => x.small || cost(x) <= S.cash * cashK());
+    const big = genListing(); big.small = false; big.blocks = 40; S.cash = cost(big) / cashK() * 0.5;
     const passes = autoPlan(big) == null;
     return { stops, shrunk, passes };
   });
   const ok = Object.values(r).every(Boolean) && !errors.length;
   console.log(`[nopresell] ${Object.entries(r).map(([k, v]) => `${k}=${v}`).join(', ')}`);
   if (!ok) { console.error('[nopresell] no auto off-plan check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
+  await ctx.close();
+}
+// Early levels pay each construction stage in one lump when it starts; a site short of the next stage's bill waits at
+// once, the grant ad covers that gap, and from LUMP_LV on sites pay week by week again.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    clearInterval(window.__kkTimer); S.lv = 3; S.auto = false; S.cash = 1e4; S.projects = []; S.listings = [];
+    const l = genListing(); S.listings = [l]; const p = signDeal(l, Math.max(1, resF(l)), 0, 'std'); S.listings = [];
+    const due0 = stageDue(p), c0 = S.cash; step();
+    const lumpPaid = due0 > 0 && Math.abs(c0 - S.cash - due0) < 1e-6 && Math.abs(p.paidM2 - PHASES[1][0] * p.m2Tot) < 1e-6;
+    const c1 = S.cash; step(); const freeInStage = S.cash === c1 && p.m2Done > 0;
+    while (p.m2Done < p.paidM2 - 1e-6) step();
+    S.cash = stageDue(p) * 0.4; step();
+    const waits = p.stalled && p.due > 0 && /stage needs/.test(NEWS[0]?.t || '');
+    render(); const shown = /Stage bill/.test(document.body.innerText) && !!document.querySelector('[data-a="grant"]');
+    const g = grantOffer(p); takeGrant(p.id); step();
+    const grantCovers = g >= p.due - 1e-9 || !p.stalled; const resumed = !p.stalled && p.paidM2 > PHASES[1][0] * p.m2Tot;
+    S.lv = LUMP_LV; while (p.m2Done < p.paidM2 - 1e-6 && p.status === 'build') step();
+    S.cash = 1e6; S.week = 0; const c2 = S.cash, d2 = p.m2Done, cpm = costPerM2(p); step();
+    const weekly = p.status !== 'build' || (p.m2Done > d2 && Math.abs((c2 - S.cash) / ((p.m2Done - d2) * cpm) - 1) < 1e-6);
+    // a site a few hundred lira short still gets a grant button
+    S.lv = 12; const l2 = genListing(); const q = signDeal(l2, 1, 0, 'std'); q.m2Done = q.m2Tot - 1; S.cash = 0;
+    const tiny = grantOffer(q) >= 0.5;
+    S.lv = 1; S.projects = []; S.cash = 15; const lv1 = Array.from({ length: 20 }, genListing).every(x => x.small || unitsOf(x) * unitCost(x.d) <= S.cash);
+    return { lumpPaid, freeInStage, waits, shown, grantCovers, resumed, weekly, tiny, lv1 };
+  });
+  const ok = Object.values(r).every(Boolean) && !errors.length;
+  console.log(`[lump] ${Object.entries(r).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+  if (!ok) { console.error('[lump] stage lump-sum check failed' + (errors.length ? ':\n  ' + errors.join('\n  ') : '')); failed = true; }
   await ctx.close();
 }
 // Rented buildings make new housing builds dearer: +RENT_COST each, capped at RENT_COST_MAX; rent itself is unchanged.
