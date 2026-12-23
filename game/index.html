@@ -1486,16 +1486,13 @@ const lvUpf=L=>Math.floor((L-1)/2);
    no more than your crews build in MIN_SECS. Level sets the floors and flats per floor. Before, blocks were gated by
    level (blockCap), so cash piled up and never mattered. blockCap still sizes tenders and mega projects (lvRate). */
 const CASH_K=1, FL_MIN=2, FIT_K=0.9;
-/* With stages paid in lump sums (LUMP_LV), plots on levels 2 to LUMP_LV−1 come up to LUMP_K × your cash, so a later
-   stage needs money you don't have yet: wait for sales, sell a flat off-plan, or watch the grant ad. Level 1 (the
-   first plots of a new player) still fits the cash. The estate manager signs such a plot when the cash covers 1/LUMP_K of it. */
-const LUMP_K=1.5;
+/* With stages paid in lump sums (LUMP_LV), plots on levels 2 to LUMP_LV−1 come up to LUMP_K × your cash (Onur picked 2×),
+   so a later stage needs money you don't have yet: wait for sales of earlier flats, sell a flat off-plan, or watch the
+   grant ad. With nothing left to sell, only the off-plan sale or the ad gets the site going. Level 1 (a new player's
+   first plots) still fits the cash. The estate manager signs such a plot when the cash covers 1/LUMP_K of it. */
+const LUMP_K=2;
 const cashK=()=>{ const L=firmLv(); return L>=2&&L<LUMP_LV?LUMP_K:1; };
-/* Flats of finished buildings still waiting for a buyer, at list price: money that comes in on its own. */
-const pendSales=()=>S.projects.reduce((a,p)=>p.kind==='tender'||!DISTRICTS[p.d]?a:a+(p.status==='sell'?Math.max(0,toSell(p)-p.sold):p.status==='decide'?(p.dev-p.sold)*({sell:1,half:0.5}[policy()]||0):0)*priceOf(p),0);
-/* What a plot may cost: the cash, or up to LUMP_K × cash while sales already under way will cover the rest, so
-   waiting always gets the site going again and the ad only saves the wait. */
-const plotBudget=()=>cashK()>1?Math.max(S.cash,Math.min(S.cash*cashK(),S.cash+0.8*pendSales())):S.cash;
+const plotBudget=()=>S.cash*cashK();
 const blockCap=L=>Math.max(1,Math.floor(1+(L-2)/2));
 function sizeClass(U){ return U<=12?T('Apartman','Apartment block'):U<=30?T('Büyük apartman','Large block'):U<=60?T('Site','Complex'):U<=120?T('Rezidans','Residence'):U<=250?T('Kule','Tower'):U<=1000?T('Gökdelen','Skyscraper'):U<=10000?T('Toplu konut','Housing estate'):U<=100000?T('Uydu kent','Satellite town'):T('Yeni şehir','New city'); }
 const BIG_FLAVOR=T(['Eski fabrika arazisi','Kentsel dönüşüm adası, altı eski bina','Boşaltılmış eski otogar arsası','Kooperatif arazisi, tapular hazır','Sanayi sitesinin taşındığı parsel','Eski askeri lojman alanı','Ana cadde üzerinde köşe ada','Yıkılmış sinema ve pasaj arsası'],['Old factory grounds','Urban renewal block, six old buildings','Vacated old bus terminal plot','Co-op land, deeds ready','Plot left by a relocated industrial park','Former military housing site','Corner block on the main street','Demolished cinema and arcade plot']);

@@ -900,7 +900,7 @@ for (const lang of ['tr', 'en']) {
   await ctx.close();
 }
 // No money from nowhere: the estate manager never sells your flats off-plan. A site short of cash stops; plots are cut
-// down to what cash pays for, and the manager passes over a plot the cash on hand can't pay for.
+// down to what cash pays for (×LUMP_K on levels 2–9), and the manager passes over a plot the cash on hand can't pay for.
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
   await ctx.addInitScript(() => localStorage.setItem('kk-tycoon-lang-v1', 'en'));
@@ -916,8 +916,8 @@ for (const lang of ['tr', 'en']) {
     S.cash = 0; const earned = P.all || 0; for (let i = 0; i < 10; i++) step();
     const stops = p.stalled && p.sold === 0 && (P.all || 0) === earned;
     S.projects = []; S.cash = 50;
-    const small = Array.from({ length: 30 }, genListing), shrunk = small.every(x => x.small || cost(x) <= S.cash);
-    const big = genListing(); big.small = false; big.blocks = 40; S.cash = cost(big) * 0.5;
+    const small = Array.from({ length: 30 }, genListing), shrunk = small.every(x => x.small || cost(x) <= S.cash * cashK());
+    const big = genListing(); big.small = false; big.blocks = 40; S.cash = cost(big) / cashK() * 0.5;
     const passes = autoPlan(big) == null;
     return { stops, shrunk, passes };
   });
@@ -949,8 +949,8 @@ for (const lang of ['tr', 'en']) {
     const g = grantOffer(p); takeGrant(p.id); step();
     const grantCovers = g >= p.due - 1e-9 || !p.stalled; const resumed = !p.stalled && p.paidM2 > PHASES[1][0] * p.m2Tot;
     S.lv = LUMP_LV; while (p.m2Done < p.paidM2 - 1e-6 && p.status === 'build') step();
-    S.cash = 1e6; const c2 = S.cash, d2 = p.m2Done; step();
-    const weekly = p.status !== 'build' || (p.m2Done > d2 && Math.abs((c2 - S.cash) - (p.m2Done - d2) * costPerM2(p)) < 1e-6);
+    S.cash = 1e6; S.week = 0; const c2 = S.cash, d2 = p.m2Done, cpm = costPerM2(p); step();
+    const weekly = p.status !== 'build' || (p.m2Done > d2 && Math.abs((c2 - S.cash) / ((p.m2Done - d2) * cpm) - 1) < 1e-6);
     // a site a few hundred lira short still gets a grant button
     S.lv = 12; const l2 = genListing(); const q = signDeal(l2, 1, 0, 'std'); q.m2Done = q.m2Tot - 1; S.cash = 0;
     const tiny = grantOffer(q) >= 0.5;
