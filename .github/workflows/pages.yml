@@ -1,8 +1,7 @@
 name: Pages
 
-# Publishes the website and the web version of the game to GitHub Pages:
+# Publishes the website to GitHub Pages (the game itself is Android-only, no browser version):
 #   https://theaob.github.io/concrete-empire/              -> landing page (docs/index.html)
-#   https://theaob.github.io/concrete-empire/play/         -> the game
 #   https://theaob.github.io/concrete-empire/privacy.html  -> privacy policy (Play Console links here)
 #   https://theaob.github.io/concrete-empire/terms.html    -> terms of service
 # Needs Settings > Pages > Build and deployment > Source: "GitHub Actions" (one-time).
@@ -10,7 +9,7 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: ['game/**', 'docs/**', '.github/workflows/pages.yml']
+    paths: ['docs/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -32,9 +31,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Assemble site
         run: |
-          mkdir -p _site/play
+          mkdir -p _site
           cp -r docs/. _site/
-          cp game/index.html _site/play/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
